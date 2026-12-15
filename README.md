@@ -7,6 +7,9 @@ framework, no `next/font`, system UI stack. Each page has its own root layout:
   components.
 - `/zetamath`: a timed arithmetic drill, accounts, graphs of every run, stats on
   where the time goes, and tricks.
+- `/trader`: practice for trading-firm online tests. Every firm's process, a
+  simulator of each test it gives, lessons, and stats that find weak spots. Same
+  accounts and login as `/zetamath`.
 
 ```bash
 npm run dev
@@ -21,6 +24,7 @@ npm run dev
 | `src/app/(home)/layout.tsx` | Home metadata, OpenGraph/Twitter cards, and the `Person` JSON-LD block. |
 | `src/app/global-not-found.tsx` | The 404 for unmatched URLs, since there is no shared root layout. |
 | `src/app/(zetamath)/` | `/zetamath`: see below. |
+| `src/app/(trader)/` | `/trader`: see below. |
 | `src/app/icon.png`, `apple-icon.png` | Favicon and touch icon (headshot). |
 | `public/BrendanLo_Resume.pdf` | Resume, linked from the top row. |
 | `public/robots.txt`, `sitemap.xml` | Hand-written; `sitemap.xml` has a `lastmod` to bump. |
@@ -40,6 +44,8 @@ domains means editing each of these by hand:
 | Path | What to change |
 | :--- | :--- |
 | `src/app/(zetamath)/layout.tsx` | `metadataBase` |
+| `src/app/(trader)/layout.tsx` | `metadataBase` |
+| `src/app/(zetamath)/zetamath/_server/session.ts` | `SITE`, the domain the login cookie is shared across |
 | `src/app/(home)/layout.tsx` | `metadataBase`, the OpenGraph `url`, and the JSON-LD `url` |
 | `public/sitemap.xml` | `<loc>` |
 | `public/robots.txt` | the `Sitemap:` line |
@@ -113,9 +119,18 @@ deleted through the site.
 - **Short names.** z.brendanlo.dev and the others show zetamath at their own
   address, no redirect: z.brendanlo.dev/stats is the stats tab. Each is one of the
   Vercel project's domains, under a wildcard DNS record on Vercel's nameservers,
-  so a new one goes in `_lib/hosts.ts` and the project's domains. A login, and
-  the runs a browser has not saved yet, belong to the address they were made on.
+  so a new one goes in `_lib/hosts.ts` and the project's domains. The runs a
+  browser has not saved yet belong to the address they were played on.
   `z.localhost:3000` tries them out locally.
+- **One login for the whole site.** The cookie (`brendanlo_session`, in
+  `_server/session.ts`) is for path `/` and, on brendanlo.dev, the whole domain,
+  so logging in on z.brendanlo.dev logs in on brendanlo.dev/trader and
+  trader.brendanlo.dev too, and logging out anywhere logs out everywhere. Off
+  brendanlo.dev (localhost, previews) it stays with the host. The old
+  `zetamath_session` cookie (path `/zetamath`, one host) is moved over the first
+  time a request sees it, unless this browser has had the new cookie
+  (`brendanlo_moved`, which logging out keeps, says so): then the old one is
+  thrown away and its login ended, so logging out stays logged out.
 - **Local.** `npm run dev` runs the same migrations in a Postgres inside the
   process and keeps it in `.data/` (gitignored). The owner there is `blo` /
   `localhost`. Preview deployments have no database; `ZETAMATH_DB_URL` and
@@ -128,6 +143,38 @@ deleted through the site.
 - The stats tab keeps its view in the address (`?span=week&day=2026-11-26`), so a
   reload or a link lands on the same period.
 
+## /trader
+
+Practice for the online tests trading firms give, written up from tradermath.org
+(read firm by firm, December 2026) and checked against the firms' own pages,
+Glassdoor, Reddit, WallStreetOasis and candidates' write-ups. Anyone can practise;
+logged out, attempts stay in the browser. With a zetamath account they are kept
+and graphed, and can be handed over from the browser after logging in.
+
+| Path (under `src/app/(trader)/trader/`) | What's in it |
+| :--- | :--- |
+| `_content/firms/` | One guide per firm (`types.ts` is the shape): process, every test with its real numbers and how to max it, interviews, a plan, sources. `index.ts` lists them. |
+| `_content/lessons/` | One lesson per area of question (mental math, sequences, probability, estimation, arbitrage, likelihood, market making, cognitive): tactics by payoff, every kind of question worked, benchmarks, a routine. |
+| `_lib/skills.ts` | Every skill a question can test. Ids are stored in attempts, so never renamed. |
+| `_lib/drills.ts` | Every simulator and drill: each firm test's question count, clock, per-question clock, scoring (negative marking too), skip rule, engine and style. Focus drills (`focus-<skill>`) drill one skill. Ids are stored, never renamed. |
+| `_lib/questions.ts` | The question kinds, the seeded random source, grading, interval scoring and the arbitrage check. |
+| `_lib/engines/` | The question makers: math, sequence, probability, interval, rank, orderbook, memory, and `mix` for tests with sections. Every answer is computed. |
+| `_lib/market.ts` | The market-making games' logic. |
+| `_lib/attempts.ts` | An attempt (one finished test) and its per-question items `[skill, ms, outcome, points]`, and their validation. |
+| `_lib/stats.ts` | Per-test series, per-skill accuracy and speed, weak spots, firm readiness, streaks. |
+| `_lib/hosts.ts` | trader.brendanlo.dev and trading.brendanlo.dev, which `next.config.ts` rewrites to these pages. brendanlo.dev/trading redirects here. |
+| `api/attempts/` | Read and record attempts, through `zetamath_trader_read` and `zetamath_trader_save`. |
+| `_components/` | The runner (any engine's test, exactly as timed and scored), inputs per kind of question, the review, the market game, stats, firm progress. |
+
+- **Database.** The same Supabase project and accounts as zetamath: one table,
+  `zetamath.trader_attempts`, and two functions, in
+  `supabase/migrations/20261215000000_trader.sql`. Same limits as runs: 20,000
+  attempts an account, 1,000 and `answers_limit()` items a day, the owner apart.
+- **Short names.** trader.brendanlo.dev and trading.brendanlo.dev must be domains
+  of the Vercel project, and origins of the Google client, like zetamath's.
+- `npm run test:trader` checks the database functions; `scripts/verify-trader-*.mts`
+  check each engine's answers, the market game and the stats.
+
 ## Deploy
 
 Vercel, from `main` (`vercel.json` pins the framework preset and the cron). The
@@ -137,6 +184,7 @@ only environment variables are Google sign-in's two (see /zetamath above).
 npm run build           # next build
 npm run lint            # eslint
 npm run test:zetamath   # the database and the tricks
+npm run test:trader     # /trader's database functions and engines
 ```
 
 ## Other files
