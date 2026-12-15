@@ -1,0 +1,255 @@
+import type { FirmGuide } from "./types.ts";
+
+/* Susquehanna (SIG): tradermath's three practice tests and guide, checked
+ * against SIG's own campus pages and postings, TradingInterview,
+ * EverythingQuant, QuantVault, Quantt and Glassdoor. Every sample answer was
+ * recomputed; the logic puzzle was checked to have one solution. */
+export const sig: FirmGuide = {
+  slug: "sig",
+  name: "Susquehanna (SIG)",
+  short: "SIG",
+  kind: "Options market maker (prop)",
+  hq: "Bala Cynwyd, PA (outside Philadelphia)",
+  offices: ["Chicago", "Bala Cynwyd (Philadelphia)", "New York"],
+  about:
+    "SIG was founded in 1987 by a group of friends from SUNY Binghamton, Jeff Yass among them, and trades only its own capital. It is one of the largest options market makers in the world and a big ETF market maker, and it is known for teaching decisions through poker and game theory. The trading campus is in Bala Cynwyd outside Philadelphia; trading interns also sit in Chicago and New York.",
+  roles: [
+    "Quantitative Trader intern (Chicago, Bala Cynwyd, New York)",
+    "Quantitative Research and Quantitative Systematic Trading (New York)",
+    "Software Developer",
+    "Equity Analyst / Equity Research",
+    "Discovery Programs (students two or more years from graduating)",
+  ],
+  timeline:
+    "US internship postings go up about a year ahead, around late June (Summer 2027 QT on about 30 June 2026), and close when full; test invites went out in waves in late May, August and October 2026. Typical flow: test within days, recruiter call a week later, 1–2 trader rounds a week apart, final day, offer 1–2 weeks after; 2–4 weeks in all, sometimes 8. Discovery Programs recruit in the autumn (the New York one closed 16 Nov 2026).",
+  process: [
+    {
+      stage: "Discovery Program (early years)",
+      what: "SIG's program for students two or more years from graduating, which SIG describes as a first taste of the internship interviews; it can fast-track you into internship recruiting.",
+      format: "Its US test: 75 minutes on HackerRank, 11 math questions and 1 coding problem (see below).",
+    },
+    {
+      stage: "Application",
+      what: "Online, to the posting for the office you want. The test link usually arrives within days, often before anyone reads the CV closely, so be ready before you apply.",
+      format: "Summer 2027 Chicago QT intern: $7,600 a week base for 10 weeks, plus signing bonus and housing; visa sponsorship available.",
+    },
+    {
+      stage: "Online assessment",
+      what: "Most trading candidates get the 60-minute Problem Solving Assessment; some get the 20-minute Quantitative Evaluation; equity research candidates get their own test. All are covered below.",
+      format: "HackerRank since mid-2026 (Mercer | Mettl before, same style; math only, no coding). 3 to 7 days to start. Leaving the browser tab can end it.",
+    },
+    {
+      stage: "Recruiter call",
+      what: "Resume, why trading, why SIG and what is happening in markets, with at least one probability or EV question dropped in.",
+      format: "20–45 minutes; some reports had 3–5 short problems.",
+      tips: [
+        "Treat it as a technical screen and have pen and paper ready.",
+        "A generic 'fast-paced markets' answer lands badly: tie why-SIG to game theory, poker-style decision training or options market making.",
+      ],
+    },
+    {
+      stage: "Coding test (some offices)",
+      what: "A short CodeSignal screen in C++ or Python after the recruiter call, mostly reported in New York; not universal for QT. Developer roles get about 4 problems in about 70 minutes.",
+      tips: ["Ask your recruiter whether your office uses it. NY systematic and QR tracks add a take-home dataset task you defend in front of traders."],
+    },
+    {
+      stage: "Trader interviews",
+      what: "One or two video rounds with a trader, often senior: probability and EV, Markov chains, betting games, CV questions and sometimes a quick market. Payoffs get changed mid-question.",
+      format: "About 60 minutes each; strong candidates are sometimes sent straight to the final, so the count says nothing about how you are doing.",
+    },
+    {
+      stage: "Superday",
+      what: "Mostly in Bala Cynwyd (Chicago applicants may interview in Chicago): back-to-back EV rounds played with real cards and dice, a make-a-market game, in some offices a group auction board game against other candidates, a roughly 30-minute HR talk, and a meal with young traders.",
+      format: "One day; offer 1–2 weeks later.",
+      tips: ["They watch composure and running commentary as much as arithmetic: keep talking while you compute."],
+    },
+  ],
+  tests: [
+    {
+      name: "Problem Solving Assessment",
+      official: "SIG Problem Solving Assessment (HackerRank, formerly Mettl)",
+      drill: "sig-problem-solving",
+      when: "Within days of applying; the default for trading candidates and interns.",
+      format:
+        "17 questions in 60 minutes (about 3.5 min each), typed exact answers (lowest-terms fractions, integers, sometimes a dollar or percent format); calculator, pen and paper allowed; no negative marking described; flag and move back and forth freely; our simulator locks each answer once given, and only a skipped question comes back at the end. It covers the probability and EV part only; the real test also has logic puzzles, a calculus optimisation and sequences.",
+      covers: ["Continuous probability", "Order statistics", "Expected value", "Lattice paths", "Gambler's ruin", "Bayes", "Calculus optimisation", "Logic puzzles"],
+      samples: [
+        { q: "Three numbers are drawn independently and uniformly from [0, 5]. Chance the smallest is between 1 and 3?", a: "56/125", how: "P(all above 1) − P(all above 3) = (4/5)³ − (2/5)³ = 64/125 − 8/125." },
+        { q: "Two people each arrive at a uniform time in a 30-minute window and stay 6 minutes. Chance they meet?", a: "9/25", how: "On the unit square they miss only in two corner triangles: 1 − (24/30)² = 1 − 16/25." },
+        { q: "Cards numbered 1 to 50; 4 are dealt. A ticket costs $1 and pays out $x if they come out strictly increasing or strictly decreasing. Fair x?", a: "12", how: "All 4! = 24 orders are equally likely and 2 are monotone, so P = 1/12 and a fair payout is 12 times the stake. The 50 is a distraction." },
+        { q: "You have $4 and bet $1 on fair coin flips until you have $10 or nothing. Chance you reach $10?", a: "2/5", how: "Fair gambler's ruin: start ÷ target = 4/10." },
+        { q: "Each of A, B, C always tells the truth or always lies. A: 'B lies.' B: 'Exactly two of us tell the truth.' C: 'A and B are the same kind.' Who tells the truth?", a: "Only A", how: "A's claim makes A and B opposite kinds, so C lies. That leaves exactly one truth-teller, so B lies, so A tells the truth." },
+      ],
+      traps: [
+        "Unreduced fractions or rounded decimals where an exact value is asked",
+        "Mixing P(min > a) = (1 − a/L)ⁿ with P(max < a) = (a/L)ⁿ",
+        "Treating a meeting problem as one-dimensional: it is 1 − (1 − w/T)²",
+        "Distractor numbers (deck size, number of rounds)",
+        "Sinking 10 minutes into question 3 and starving the hard tail",
+      ],
+      strategy: [
+        "Clear the first 8–9 (quicker probability and EV) in 20–25 minutes and keep the rest for the multi-step tail.",
+        "Flag anything with no clear way in after 90 s and come back to it.",
+        "Read the answer format before solving: lowest-terms fraction, integer or decimal.",
+        "Keep templates ready: complements; 'all above' or 'all below' for min and max; area on the unit square for two uniforms; first-step equations for walks; C(m + n, n) for lattice paths.",
+        "Write the expression on paper before touching the calculator, so a keystroke slip is easy to spot.",
+        "Never leave a box empty: no penalty is described.",
+        "Close every other tab and click through the platform's sample test first (the invite says HackerRank or Mettl).",
+      ],
+      target: "15+ of 17. No cutoff is published; prep sites say passers usually miss at most a couple.",
+    },
+    {
+      name: "Quantitative Evaluation",
+      official: "SIG Quantitative Evaluation",
+      drill: "sig-quant-eval",
+      when: "Instead of the long test for a minority of trading candidates.",
+      format:
+        "About 16 typed answers in 20 minutes (75 s each) with no going back; answers in a set format ($xx.xx, lowest-terms fraction, whole percent with no sign); calculator allowed; no penalty described. Our simulator mixes probability and quick arithmetic; the real one also has data tables, algebra and geometry.",
+      covers: ["Probability and statistics", "Bayes", "EV of dice games", "Data tables", "Algebra and geometry"],
+      samples: [
+        { q: "Each round you roll three 8-sided dice and are paid the sum; there are 5 rounds. Expected payout for one round? ($xx.xx)", a: "$13.50", how: "A d8 averages 4.5, three of them 13.5. The 5 rounds are a distraction." },
+        { q: "12% of members code; 30% of all members like puzzles; 55% of coders like puzzles. A member likes puzzles: chance they code? (whole percent)", a: "22", how: "0.55 × 0.12 / 0.30 = 0.066 / 0.30." },
+        { q: "A price rises 20% and then falls 15%. Net change? (whole percent)", a: "2", how: "1.20 × 0.85 = 1.02." },
+      ],
+      traps: ["Answering for every round when one is asked", "Ignoring the format: 13.5 for $13.50, 0.22 for 22", "Bayes the wrong way round (reporting 55)", "Miscounting table cells near a threshold"],
+      strategy: [
+        "75 s and no review: commit to an answer and never leave one blank.",
+        "Read the last sentence first: what is asked, and in what format.",
+        "Know dice means cold: a dN averages (N + 1)/2, k of them k(N + 1)/2.",
+        "Bayes is one calculator line: P(B | A) × P(A) / P(B).",
+        "Practise it apart from the long test: it is faster and broader.",
+      ],
+      target: "No cutoff reported; 12+ of 16 is a solid run.",
+    },
+    {
+      name: "Discovery Program test",
+      official: "SIG Discovery Program assessment (HackerRank)",
+      when: "For early-year applicants to a Discovery Program.",
+      format:
+        "75 minutes: 11 math questions and 1 coding problem; calculator allowed; move freely between questions; scoring and cutoff not reported. No simulator of its own: the math is the Problem Solving Assessment's kind.",
+      covers: ["Probability and EV", "Counting", "One coding problem"],
+      samples: [
+        { q: "A fair die pays $10 if it shows 5 or 6 and costs you $4 otherwise. Expected profit?", a: "$0.67 (2/3)", how: "10 × 1/3 − 4 × 2/3 = 10/3 − 8/3." },
+        { q: "Shortest paths along the lines of a grid 5 blocks wide and 3 tall, corner to opposite corner?", a: "56", how: "Any order of 5 rights and 3 ups: C(8, 3)." },
+        { q: "Cards 1 to 20; five draws with replacement. Expected number of primes drawn?", a: "2", how: "8 primes up to 20 (2, 3, 5, 7, 11, 13, 17, 19): 5 × 8/20." },
+      ],
+      traps: ["Leaving too little time for the coding problem", "Rounding where an exact fraction is asked"],
+      strategy: [
+        "Split the clock: about 45 minutes for the 11 math questions, 30 for the code; navigation is free, so flag and return.",
+        "Practise the math on /trader/drills/sig-problem-solving.",
+        "Have one language ready (Python or C++) for a short, clean solution with edge cases tested.",
+      ],
+    },
+    {
+      name: "Equity Research test",
+      official: "SIG Equity Research Assessment",
+      when: "For equity research and equity analyst candidates only.",
+      format: "20 typed answers in 30 minutes (90 s each): numbers for valuation, a letter A–D for concepts; no penalty described.",
+      covers: ["Scenario-tree EV", "Options on discrete outcomes", "Free cash flow and dividends", "Capital structure"],
+      samples: [
+        { q: "A token is worth 60 with chance 20%, 30 with 30%, else 0. Fair price of the right to buy it at 25 once its value is known?", a: "8.5", how: "Only states above 25 pay: 0.2 × 35 + 0.3 × 5." },
+        { q: "Of debt, free cash flow, revenue and operating profit, which tells you most about whether a company could begin paying a dividend?", a: "Free cash flow", how: "Dividends come out of the cash left after capex. Flip the wording to 'most restricts' and the answer becomes debt." },
+        { q: "A team wins 70% of the time. After a win its rating is 8 or 6 (50/50); after a loss, 3 (40%) or 1 (60%). Fair rating?", a: "5.44", how: "Collapse branches first: win 7, loss 1.8. Then 0.7 × 7 + 0.3 × 1.8." },
+      ],
+      traps: ["Pricing the option at the asset's expected value", "Counting out-of-the-money states as negative", "'Best indicator' vs 'most likely to restrict' wording flips the answer"],
+      strategy: ["Collapse trees from the bottom up and write each branch value down.", "Call = Σ p × max(V − K, 0); put = Σ p × max(K − V, 0).", "Free cash flow = operating cash flow − capex; leverage and covenants limit payouts."],
+    },
+  ],
+  interviews: [
+    {
+      round: "Recruiter call",
+      format: "20–45 minutes mixing CV, motivation and markets with spoken probability.",
+      topics: ["Resume walk-through", "Why trading, why SIG", "Markets you follow", "A quick probability or logic question"],
+      examples: [
+        { q: "A pen holds ducks and rabbits: 50 heads, 140 feet. Ducks × rabbits?", a: "Extra feet 140 − 100 = 40 means 20 rabbits, so 30 ducks: 600." },
+        { q: "What does a market maker do, and how does SIG make money in options?", a: "Quotes both sides and earns the spread, hedges the delta, and manages inventory and risk across many options." },
+      ],
+    },
+    {
+      round: "Trader interviews",
+      format: "About 60 minutes by video, usually with a senior trader; 1–2 rounds.",
+      topics: ["Probability and EV", "Markov chains", "Gambler's ruin", "Lattice paths", "Bayes", "Your CV"],
+      examples: [
+        { q: "A die pays its face; you may pay $1.50 to reroll once. Worth? When do you reroll?", a: "A reroll is worth 3.50 − 1.50 = 2, so reroll only a 1. Value (2 + 2 + 3 + 4 + 5 + 6)/6 = 11/3 ≈ $3.67." },
+        { q: "A bag has 2 fair coins and 1 double-headed coin. You draw one and flip three heads. Chance it is double-headed?", a: "4/5: prior odds 1 : 2, likelihood 8 : 1, so 8 : 2." },
+        { q: "The market rises 60% of days. A signal says up on 80% of up days and 30% of down days. It says up: chance of a rise?", a: "0.48 / (0.48 + 0.12) = 4/5." },
+        { q: "On average, how many rolls of a die until all six faces have shown?", a: "6 × (1 + 1/2 + … + 1/6) = 14.7 (coupon collector)." },
+      ],
+    },
+    {
+      round: "Superday: EV games and making markets",
+      format: "In person with real cards, dice and coins; you price games and quote aloud while the rules change.",
+      topics: ["EV of dice, card and coin games", "Make a market and requote", "Poker decisions", "Bet sizing", "Put-call parity"],
+      examples: [
+        { q: "Make a market on the larger of two dice; then you are told one die shows 3.", a: "Fair 161/36 ≈ 4.47, so about 4.2 / 4.8. With a 3 showing the max is 3 half the time, else 4, 5 or 6: fair (3 × 3 + 4 + 5 + 6)/6 = 4, so re-centre near 3.7 / 4.3 and skew if one side keeps trading." },
+        { q: "You think you win 25% of the time. The pot is $60 and your opponent bets $20. Call?", a: "Yes: you risk 20 to win 80, so you need 20/100 = 20%. EV = 0.25 × 80 − 0.75 × 20 = +$5." },
+        { q: "You win even-money bets 55% of the time. What share of your bankroll do you bet?", a: "Kelly 2p − 1 = 10%; bet less, since the edge is an estimate." },
+        { q: "Stock 50, the 45-strike call is 7, no rates or dividends. The put?", a: "About 2: C − P = S − K = 5." },
+      ],
+    },
+    {
+      round: "Superday: group auction game",
+      format: "A board game in the room with other candidates, built on auctions and bidding.",
+      topics: ["Bids you can justify", "Updating on others' bids", "Winner's curse", "Staying pleasant under competition"],
+      examples: [
+        { q: "Candidates bid in rounds for items whose value depends on hidden information.", a: "Bid from a stated value estimate, shade for the winner's curse, update on what the table reveals. They judge reasoning and demeanour, not just winning." },
+      ],
+    },
+    {
+      round: "HR / fit",
+      format: "About 30 minutes at the end of the superday.",
+      topics: ["Why trading, why SIG", "Weaknesses and your edge", "Teamwork", "Strategy games you play"],
+      examples: [
+        { q: "Why would you do better than the other new traders in your class?", a:"One concrete trait with evidence (a game you are good at, a decision record), plus how you keep improving it." },
+      ],
+    },
+  ],
+  screensFor: [
+    "Expected-value thinking and decisions under uncertainty (the poker and game-theory culture)",
+    "Exact, clean probability: continuous, conditional and combinatorial",
+    "Composure and thinking aloud under deliberate pressure",
+    "Turning a fair value into a sensible two-way market and updating it",
+    "Strategic play: bidding, adverse selection, bet sizing",
+    "Coachability and teamwork alongside competitiveness",
+  ],
+  plan: [
+    "Before applying (the test arrives within days): /trader/learn/prob plus chapter 4 (probability) of Zhou's A Practical Guide to Quantitative Finance Interviews and Fifty Challenging Problems in Probability.",
+    "Focus drills to 11 of 12: /trader/drills/focus-prob.cond, focus-prob.ev, focus-prob.comb, focus-prob.markov and focus-prob.geom.",
+    "By hand, since our simulator does not cover them: order statistics of uniforms, unit-square problems (meetings, sums), lattice paths with blocked cells, single-variable optimisation, and knights-and-knaves, age and seating puzzles (find the self-contradicting statement first).",
+    "Timed: 3–4 full runs of /trader/drills/sig-problem-solving with exact fractions, logging misses by topic, then /trader/drills/sig-quant-eval separately.",
+    "Recruiter and trader rounds: solve problems aloud and record yourself to cut silences; give a value and a price you would play at before the details.",
+    "Superday: /trader/learn/mm, then /trader/drills/mm-dice, mm-cards and mm-mixed; learn pot odds, Kelly and the AKQ toy poker game (bet the ace, check the king, bluff the queen at the right rate).",
+    "Options basics: put-call parity, payoff diagrams, delta and why market makers hedge (Zhou chapter 6).",
+    "HR: a why-SIG tied to game theory or options, stories for a mistake, a hard call and teamwork, and the strategy games you play.",
+    "Two or more years from graduating: apply to a Discovery Program in the autumn.",
+  ],
+  disagreements: [
+    "Test length: most 2026 sources say 17 questions in 60 minutes; JobTestPrep says 9 in 60, an older UK page 14 in 20, and techinterview.org says interns get about 20 minutes. We take 17 in 60 as the main test with a 16-in-20 variant; the 9 and 14 figures look out of date.",
+    "Platform: older guides say Mettl, mid-2026 accounts say HackerRank. Both are right for their dates; SIG switched around July–August 2026 with the same style of question.",
+    "Calculator: techinterview.org says the test is mostly mental; JobTestPrep, EverythingQuant, TradingInterview and an October 2026 invite say a calculator is allowed. We trust the invite.",
+    "Poker: some say there is live poker on the superday or an evening; QuantVault says recent reports show AKQ-style EV games instead, and others say poker is training after you join. Expect poker-theory questions, not a compulsory table.",
+    "Process length: QuantVault calls it 8–11 rounds over about 2 months; most intern reports say 2–4 weeks (up to 8). The extra rounds mostly belong to New York systematic and QR tracks.",
+    "Where the market-making game sits: QuantVault lists it as its own stage, others inside the final day. Be ready for it from the first trader interview.",
+  ],
+  sources: [
+    { label: "tradermath: SIG practice", url: "https://www.tradermath.org/practice/firms/sig" },
+    { label: "tradermath: SIG Problem Solving Assessment", url: "https://www.tradermath.org/online-assessments/susquehanna-international-group/problem-solving-assessment/lobby" },
+    { label: "tradermath: SIG Quantitative Evaluation", url: "https://www.tradermath.org/online-assessments/susquehanna-international-group/sig-quantitative-evaluation/lobby" },
+    { label: "tradermath: SIG Equity Research", url: "https://www.tradermath.org/online-assessments/susquehanna-international-group/equity-research/lobby" },
+    { label: "tradermath: SIG interview guide", url: "https://www.tradermath.org/articles/sig-interview-guide" },
+    { label: "tradermath: SIG firm page", url: "https://www.tradermath.org/firms/sig" },
+    { label: "tradermath: SIG brainteasers", url: "https://www.tradermath.org/brainteasers?firm=SIG" },
+    { label: "SIG: trading campus programs", url: "https://sig.com/campus-programs/trading/" },
+    { label: "SIG: trading careers", url: "https://sig.com/careers/trading/" },
+    { label: "SIG: office locations", url: "https://sig.com/who-we-are/office-locations/" },
+    { label: "TradingInterview: SIG Quantitative Evaluation", url: "https://www.tradinginterview.com/the-sig-quantitative-evaluation/" },
+    { label: "EverythingQuant: SIG trading guide", url: "https://everythingquant.com/guides/sig/?role=trading" },
+    { label: "QuantVault: SIG online assessment", url: "https://quantvault.org/sig-online-assessment-practice.html" },
+    { label: "QuantVault: SIG superday", url: "https://quantvault.org/sig-onsite-superday-interview.html" },
+    { label: "Quantt: SIG interview", url: "https://www.quantt.co.uk/resources/sig-interview" },
+    { label: "techinterview.org: how Susquehanna interviews traders", url: "https://www.techinterview.org/post/3233477252/how-susquehanna-interviews-traders/?format=md" },
+    { label: "JobTestPrep: SIG online assessment", url: "https://jobtestprep.com/sig-online-assessment" },
+    { label: "Simplify: SIG Quantitative Trader Intern (Chicago)", url: "https://simplify.jobs/p/e367e6e4-6527-42b7-b13f-3c7f8acb1a20" },
+  ],
+  checked: "2026-12",
+};
