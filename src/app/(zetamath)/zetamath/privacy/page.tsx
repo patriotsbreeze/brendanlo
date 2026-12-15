@@ -34,10 +34,14 @@ export default function Page() {
             your runs: when each was played and the clock&rsquo;s time zone, the score, the settings,
             the time per operation, and each answer with how long it took and how many tries.
           </li>
+          <li>
+            if you use trader (brendanlo.dev/trader), the same account keeps your tests there: when
+            each was taken, which test, the score, and each question&rsquo;s skill, time and result.
+          </li>
           <li>a hash of each browser&rsquo;s login, for up to 180 days.</li>
           <li>log-in attempts, for about 15 minutes, to slow down guessing.</li>
         </ul>
-        <p>nobody else can open your runs or your graphs.</p>
+        <p>nobody else can open your runs, your tests or your graphs.</p>
       </section>
 
       <section className="accountPart">
@@ -53,8 +57,10 @@ export default function Page() {
       <section className="accountPart">
         <h2>in your browser</h2>
         <p>
-          one cookie keeps you logged in, and is only sent to zetamath. your settings, who was
-          logged in last, and runs not yet saved are kept in this browser&rsquo;s local storage.
+          two cookies, sent only to brendanlo.dev (zetamath and trader share the login): one keeps
+          you logged in, the other only remembers that this browser has logged in here, so an old
+          login can&rsquo;t come back after you log out. your settings, who was logged in last, and
+          runs not yet saved are kept in this browser&rsquo;s local storage.
         </p>
       </section>
 
@@ -69,7 +75,7 @@ export default function Page() {
       <section className="accountPart">
         <h2>deleting it</h2>
         <p>
-          the account tab deletes your account and every run in it at once, for good. there are no
+          the account tab deletes your account and every run and test in it at once, for good. there are no
           backups to bring it back from. to ask anything else, reach brendan through the links on{" "}
           <a href="https://brendanlo.dev">brendanlo.dev</a>.
         </p>
