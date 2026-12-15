@@ -807,6 +807,8 @@ await test("a stranger can reach nothing else", async () => {
     [
       "answers", "change_password", "delete_account", "google_unlink", "keep_awake", "log_in", "log_out",
       "read", "save", "sign_up",
+      // /trader's, on the same accounts: scripts/test-trader-db.mts.
+      "trader_read", "trader_save",
     ].map((n) => `zetamath_${n}`),
   );
   const serverOnly = await db.query<{ proname: string }>(
