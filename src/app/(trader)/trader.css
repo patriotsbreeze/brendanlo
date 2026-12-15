@@ -1,0 +1,1467 @@
+/* What only /trader uses, on top of zetamath.css (same variables and classes:
+ * .button, .link, .note, .fields, .chart, .tooltip, ...). Keep to those
+ * variables: --ink, --ink-muted, --soft, --rule, --field, --red, --grid. */
+
+/* Six tabs: let them wrap on a phone rather than run off the edge. */
+.trader .tabs {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 2px 16px;
+}
+
+.trader .tabs a:last-child {
+  min-width: 3.35rem;
+}
+
+/* ----------------------------------------------------------- shared bits */
+
+.section {
+  margin: 0 0 36px;
+}
+
+/* A page's opening paragraph, then whatever comes next, apart. */
+.lede + .section,
+.lede + .callout,
+.lede + .tsNext {
+  margin-top: 28px;
+}
+
+.section > h2 {
+  margin-bottom: 10px;
+}
+
+.kicker {
+  margin: 0 0 6px;
+  color: var(--soft);
+  font-size: 0.75rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 4px 18px;
+  margin: 0 0 12px;
+}
+
+.facts dt {
+  color: var(--soft);
+}
+
+.facts dd {
+  margin: 0;
+  color: var(--ink);
+}
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 12px;
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+}
+
+.cards > li {
+  margin: 0;
+}
+
+.card {
+  display: block;
+  height: 100%;
+  padding: 12px 14px;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  color: inherit;
+  text-decoration: none;
+}
+
+a.card:hover {
+  border-color: var(--ink);
+}
+
+.card h3 {
+  margin-bottom: 2px;
+}
+
+.card .note {
+  margin: 0;
+}
+
+.pill {
+  display: inline-block;
+  margin: 0 4px 4px 0;
+  padding: 0 7px;
+  border: 1px solid var(--rule);
+  border-radius: 99px;
+  color: var(--ink-muted);
+  font-size: 0.75rem;
+  line-height: 1.6;
+  white-space: nowrap;
+}
+
+.meter {
+  position: relative;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--field);
+  overflow: hidden;
+}
+
+.meter > span {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: 3px;
+  background: var(--ink);
+}
+
+.meter.low > span {
+  background: var(--red);
+}
+
+.table {
+  width: 100%;
+  margin: 0 0 12px;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.table th,
+.table td {
+  padding: 5px 8px 5px 0;
+  border-bottom: 1px solid var(--rule);
+  text-align: left;
+  vertical-align: top;
+}
+
+.table th {
+  color: var(--soft);
+  font-weight: 400;
+}
+
+.table .r {
+  text-align: right;
+}
+
+.callout {
+  margin: 0 0 14px;
+  padding: 10px 14px;
+  border-left: 3px solid var(--ink);
+  background: var(--field);
+}
+
+.callout.red {
+  border-left-color: var(--red);
+}
+
+.steps-list {
+  counter-reset: step;
+  margin: 0 0 14px;
+  padding: 0;
+  list-style: none;
+}
+
+.steps-list > li {
+  position: relative;
+  margin: 0 0 14px;
+  padding-left: 30px;
+}
+
+.steps-list > li::before {
+  counter-increment: step;
+  content: counter(step);
+  position: absolute;
+  top: 1px;
+  left: 0;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--ink);
+  color: var(--bg);
+  font-size: 0.75rem;
+  line-height: 20px;
+  text-align: center;
+}
+
+details.more > summary {
+  cursor: pointer;
+  color: var(--ink);
+}
+
+details.more[open] > summary {
+  margin-bottom: 8px;
+}
+
+/* ---- firm and lesson pages ---- */
+
+.testGuide,
+.skillLesson {
+  margin: 0 0 26px;
+  padding-bottom: 18px;
+  border-bottom: 1px solid var(--rule);
+}
+
+.testGuide:last-child,
+.skillLesson:last-child {
+  border-bottom: 0;
+}
+
+.testGuide h3 .note {
+  font-weight: 400;
+}
+
+.lessonBox {
+  margin: 0 0 24px;
+  padding: 10px 14px;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+}
+
+/* ---- stats ---- */
+
+/* Next up: the one thing to do now, on the stats tab and the overview. */
+.tsNext {
+  margin-bottom: 30px;
+}
+
+.tsNext h2 {
+  margin-bottom: 4px;
+}
+
+.tsNext > p:not(.kicker) {
+  max-width: 38rem;
+}
+
+.tsNextActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 18px;
+  margin: 10px 0 0;
+}
+
+.tsNext a.button {
+  display: inline-block;
+  text-decoration: none;
+}
+
+.tsEmptyNext {
+  margin-top: 26px;
+}
+
+.tsWhose {
+  margin-bottom: 18px;
+}
+
+.tsFilters {
+  justify-content: space-between;
+}
+
+.tsNone {
+  margin-bottom: 46px;
+}
+
+/* A meter the whole width, or in a line of text or a table cell. */
+.meter.tsWide {
+  display: block;
+  margin: 2px 0 4px;
+}
+
+.meter.tsMeter {
+  display: inline-block;
+  width: 4rem;
+  margin-right: 8px;
+  vertical-align: 0.1em;
+}
+
+/* Skills, by area. */
+.tsSkills td,
+.tsSkills th {
+  vertical-align: middle;
+}
+
+.rows.tsSkills .tsArea th {
+  padding-top: 16px;
+  color: var(--ink);
+  font-weight: 500;
+}
+
+.rows.tsSkills tbody:first-of-type .tsArea th {
+  padding-top: 6px;
+}
+
+.rows.tsSkills th.tsSkillName {
+  color: var(--ink-muted);
+  white-space: normal;
+  min-width: 9rem;
+}
+
+.tsRight {
+  white-space: nowrap;
+}
+
+.rows .tsSlow {
+  color: var(--red);
+}
+
+.tsSkills abbr {
+  text-decoration: none;
+  cursor: help;
+}
+
+/* Weak spots: zetamath's numbered list, the worst in red. */
+.tsWeak > li.tsTop::before,
+.tsWeak > li.tsTop h3 {
+  color: var(--red);
+}
+
+.tsWeak > li.tsTop {
+  box-shadow: inset 3px 0 0 var(--red);
+  padding-left: calc(1.6rem + 8px);
+}
+
+.tsWeak > li.tsTop::before {
+  left: 11px;
+}
+
+.tsScore {
+  margin-left: auto;
+  white-space: nowrap;
+}
+
+.tsWhy {
+  max-width: 40rem;
+  margin: 4px 0 6px;
+}
+
+/* Each test over time. */
+.tsDrill {
+  margin-bottom: 30px;
+}
+
+.tsDrill figcaption {
+  display: block;
+}
+
+.tsDrill h3 {
+  margin: 0;
+}
+
+.chart.tsChart {
+  min-height: 190px;
+}
+
+.tsShareLine {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 1.5px;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.dot.tsLast {
+  fill: var(--ink);
+}
+
+.tsTarget {
+  stroke: var(--ink-muted);
+  stroke-width: 1px;
+  stroke-dasharray: 4 4;
+}
+
+.tsTargetLabel {
+  fill: var(--soft);
+  font-size: 11px;
+  stroke: var(--bg);
+  stroke-width: 4px;
+  paint-order: stroke;
+}
+
+/* Firm readiness. */
+.tsReady {
+  margin: 0 0 10px;
+  padding: 0;
+  list-style: none;
+}
+
+.tsReady > li {
+  margin: 0 0 18px;
+}
+
+.tsReadyHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 16px;
+  margin-bottom: 4px;
+}
+
+.tsReadyHead h3 {
+  margin: 0;
+}
+
+.tsReadyPct b {
+  color: var(--ink);
+  font-weight: 500;
+}
+
+.tsReadyTests {
+  margin: 6px 0 0;
+}
+
+.tsReadyTests th {
+  width: 40%;
+  color: var(--ink-muted);
+}
+
+.tsReadyTests td,
+.tsReadyTests th {
+  vertical-align: middle;
+}
+
+.tsReadyBar {
+  width: 5rem;
+}
+
+.tsNotStarted {
+  max-width: 40rem;
+}
+
+/* Practice: a square a day, darker the more questions. */
+.tsActivity {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 12px 36px;
+}
+
+.tsStrip {
+  display: block;
+  flex: none;
+  overflow: visible;
+}
+
+.tsDay {
+  fill: var(--field);
+  stroke: var(--rule);
+  stroke-width: 1px;
+}
+
+.tsL1 {
+  fill: #d4d4d4;
+  stroke: none;
+}
+
+.tsL2 {
+  fill: #a3a3a3;
+  stroke: none;
+}
+
+.tsL3 {
+  fill: #5e5e5e;
+  stroke: none;
+}
+
+.tsL4 {
+  fill: var(--ink);
+  stroke: none;
+}
+
+.tsDay.tsToday {
+  stroke: var(--red);
+  stroke-width: 1.5px;
+}
+
+.tsActivityFacts {
+  margin: 0;
+}
+
+@media (max-width: 640px) {
+  .tsScore {
+    margin-left: 0;
+  }
+
+  .tsReadyTests th {
+    width: auto;
+  }
+}
+
+/* ---- runner ---- */
+/* The drill runner (_components/Runner.tsx and its inputs), its review, and
+ * the drills pages. Everything is prefixed run* or drill*. */
+
+.runner {
+  margin-top: 28px;
+  scroll-margin-top: 16px;
+}
+
+/* Focus lands here between questions; the outline would flash every time. */
+.runner:focus,
+.runStage:focus,
+.runReview h2.score:focus {
+  outline: none;
+}
+
+.runIntro {
+  padding-top: 18px;
+  border-top: 1px solid var(--rule);
+}
+
+.runIntro ul {
+  max-width: 38rem;
+  margin-bottom: 12px;
+}
+
+.runIntro .startRow {
+  margin-top: 18px;
+}
+
+/* -- the test */
+
+.runTop {
+  padding-top: 8px;
+}
+
+.runTop .status {
+  flex-wrap: wrap;
+  gap: 2px 14px;
+}
+
+.runQClock.low b {
+  color: var(--red);
+}
+
+.runBar {
+  position: relative;
+  height: 2px;
+  margin-top: 6px;
+  background: var(--rule);
+  overflow: hidden;
+}
+
+.runBar > span {
+  position: absolute;
+  inset: 0;
+  background: var(--ink);
+  transform-origin: left center;
+  transition: transform 0.1s linear;
+}
+
+.runBar.per {
+  margin-top: 3px;
+}
+
+.runBar.per > span {
+  background: var(--soft);
+}
+
+.runBar.per.low > span {
+  background: var(--red);
+}
+
+/* The same room for every question, so the answer area does not jump. */
+.runStage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-height: 20rem;
+  padding-top: clamp(20px, 6vh, 56px);
+}
+
+.runPrompt {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 6.5rem;
+  margin: 0 0 22px;
+  color: var(--ink);
+  text-align: center;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+  text-wrap: balance;
+}
+
+.runPrompt.big {
+  font-size: clamp(2rem, 8vw, 3.4rem);
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+}
+
+.runPrompt.mid {
+  font-size: clamp(1.25rem, 4.2vw, 1.75rem);
+  line-height: 1.35;
+  letter-spacing: -0.01em;
+}
+
+/* Word problems read like text. */
+.runPrompt.long {
+  display: block;
+  max-width: 38rem;
+  font-size: 1.0625rem;
+  line-height: 1.55;
+  text-align: left;
+  text-wrap: pretty;
+}
+
+.runPrompt.runCount {
+  font-size: clamp(3rem, 12vw, 5rem);
+}
+
+.runInput {
+  display: flex;
+  justify-content: center;
+  width: 100%;
+}
+
+.runNote {
+  min-height: 1.6em;
+  margin: 12px 0 0;
+  color: var(--red);
+  font-size: 0.8125rem;
+  text-align: center;
+}
+
+.runFoot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 18px;
+  min-height: 48px;
+  margin-top: 18px;
+  padding-top: 12px;
+  border-top: 1px solid var(--rule);
+}
+
+.runFoot .quit {
+  margin-top: 0;
+}
+
+.button.runSkip {
+  background: var(--bg);
+  color: var(--ink);
+}
+
+.button.runSkip:hover {
+  background: var(--field);
+}
+
+.runSkip kbd {
+  margin-left: 6px;
+  padding: 0 5px;
+  border: 1px solid var(--rule);
+  border-radius: 3px;
+  color: var(--soft);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+}
+
+/* -- multiple choice */
+
+.runChoices {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  width: 100%;
+  max-width: 34rem;
+}
+
+.runChoices.many {
+  grid-template-columns: repeat(auto-fit, minmax(6.5rem, 1fr));
+  max-width: 42rem;
+}
+
+.runChoice {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+  padding: 10px 14px;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--ink);
+  font: inherit;
+  font-size: 1.125rem;
+  font-variant-numeric: tabular-nums;
+  text-align: left;
+  cursor: pointer;
+}
+
+.runChoice:hover {
+  border-color: var(--ink);
+}
+
+.runChoice:active {
+  background: var(--field);
+}
+
+.runChoice:disabled {
+  color: var(--soft);
+  cursor: default;
+}
+
+.runChoiceKey {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+  color: var(--soft);
+  font-size: 0.75rem;
+  line-height: 20px;
+  text-align: center;
+}
+
+.runChoiceText {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Letters and digits that look alike (O and 0, I and 1) apart. */
+.runChoiceMono {
+  font-family: var(--font-mono);
+}
+
+/* -- a typed answer */
+
+.runNumber {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.runNumber input.runNumberField {
+  width: 9ch;
+  padding: 0 0.1em;
+  border: 0;
+  border-bottom: 2px solid var(--ink);
+  border-radius: 0;
+  font-size: clamp(1.75rem, 6vw, 2.5rem);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.runNumber input.runNumberField:focus {
+  outline: none;
+}
+
+.runNumberHint {
+  margin: 8px 0 0;
+  color: var(--soft);
+  font-size: 0.8125rem;
+}
+
+.runNumberHint.bad {
+  color: var(--red);
+}
+
+/* -- the review */
+
+.runReview {
+  padding-top: 8px;
+}
+
+.runReview .lede {
+  max-width: 40rem;
+}
+
+.runActions {
+  margin: 20px 0 6px;
+}
+
+.runGuest {
+  margin-top: 10px;
+}
+
+.runQuestions {
+  margin-top: 40px;
+}
+
+.runQuestionsHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 16px;
+  margin-bottom: 8px;
+}
+
+.runQuestionsHead h2 {
+  margin: 0;
+}
+
+.runList {
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--rule);
+  list-style: none;
+}
+
+.runList > li {
+  margin: 0;
+  padding: 10px 0 10px 14px;
+  border-bottom: 1px solid var(--rule);
+  border-left: 3px solid transparent;
+}
+
+.runList > li.miss {
+  border-left-color: var(--red);
+}
+
+.runList > li.skipped {
+  border-left-color: var(--rule);
+}
+
+.runListHead {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+  color: var(--soft);
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.runVerdict {
+  color: var(--ink);
+}
+
+.miss .runVerdict {
+  color: var(--red);
+}
+
+.runTime {
+  margin-left: auto;
+}
+
+.runListPrompt {
+  margin: 4px 0 8px;
+  color: var(--ink);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.runShown {
+  font-family: var(--font-mono);
+  letter-spacing: 0.08em;
+}
+
+.runAnswers {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 2px 14px;
+  margin: 0 0 6px;
+  font-variant-numeric: tabular-nums;
+}
+
+.runAnswers dt {
+  color: var(--soft);
+}
+
+.runAnswers dd {
+  margin: 0;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.runAnswers dd.off {
+  color: var(--red);
+  text-decoration: line-through;
+  text-decoration-thickness: 1px;
+}
+
+.runAnswers dd.none {
+  color: var(--soft);
+}
+
+.runExplain {
+  max-width: 40rem;
+}
+
+/* -- the drills pages */
+
+.jumpLinks {
+  margin: 12px 0 30px;
+}
+
+.drillGroup {
+  margin: 0 0 24px;
+}
+
+.drillGroup > h3 {
+  margin-bottom: 8px;
+  font-size: 0.9375rem;
+}
+
+.drillGroup > .note {
+  margin-bottom: 8px;
+}
+
+a.card:has(.drillMine) {
+  display: flex;
+  flex-direction: column;
+}
+
+.drillShape {
+  margin: 0 0 4px;
+  color: var(--ink-muted);
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.drillShape > span > span {
+  white-space: nowrap;
+}
+
+.card .drillMine {
+  margin: auto 0 0;
+  padding-top: 10px;
+  color: var(--ink);
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.drillRows {
+  max-width: 36rem;
+}
+
+.drillRows th[scope="row"] {
+  color: var(--ink);
+}
+
+.drillRows .r {
+  width: 4.5rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .runBar > span {
+    transition: none;
+  }
+}
+/* ---- end runner ---- */
+
+/* ---- orderbook + recall inputs ---- */
+
+/* A card per product or bundle: sell at the bid (red), buy at the ask
+ * (green), a badge beside each side counting the units, which takes one back
+ * when tapped. */
+.ob {
+  --buy: #1d6b3a;
+  --buy-soft: #ebf4ee;
+  --sell-soft: #f9ecee;
+}
+
+.obCards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 10px;
+  margin: 0 0 14px;
+  padding: 0;
+  list-style: none;
+}
+
+.obCards > li {
+  margin: 0;
+}
+
+.obCard {
+  padding: 10px 12px;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+}
+
+.obName {
+  margin: 0;
+  overflow-wrap: anywhere;
+  color: var(--ink);
+  font-weight: 500;
+}
+
+.obKind {
+  margin: 0 0 8px;
+  color: var(--soft);
+  font-size: 0.75rem;
+}
+
+.obSides {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.obSide {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.obTrade {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 6px;
+  border: 1px solid;
+  border-radius: 6px;
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.obTrade b {
+  font-weight: 600;
+}
+
+.obTrade.sell {
+  border-color: var(--red);
+  background: var(--sell-soft);
+  color: var(--red);
+}
+
+.obTrade.buy {
+  border-color: var(--buy);
+  background: var(--buy-soft);
+  color: var(--buy);
+}
+
+.obTrade:hover:not(:disabled) {
+  filter: brightness(0.95);
+}
+
+.obTrade:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.obCount {
+  flex: none;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 12px;
+  color: var(--bg);
+  font: inherit;
+  font-size: 0.8125rem;
+  line-height: 24px;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.obCount.sell {
+  background: var(--red);
+}
+
+.obCount.buy {
+  background: var(--buy);
+}
+
+.obCount[aria-hidden="true"] {
+  visibility: hidden;
+}
+
+.obTally {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 18px;
+  margin: 0 0 14px;
+  padding: 8px 12px;
+  border-radius: 6px;
+  background: var(--field);
+  font-variant-numeric: tabular-nums;
+}
+
+.obTally b {
+  color: var(--ink);
+  font-weight: 500;
+}
+
+.obCash {
+  margin: 0;
+}
+
+.obNet {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.obNet li {
+  margin: 0;
+}
+
+.obNet .short,
+.obNet .short b {
+  color: var(--red);
+}
+
+.obActions {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+
+.obActions .link:disabled {
+  color: var(--soft);
+  text-decoration: none;
+  cursor: default;
+}
+
+/* Recall: the code big, a bar running down while it shows, then the box. */
+.recallShow {
+  min-height: 3.4rem;
+  margin: 14px 0 6px;
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: clamp(1.8rem, 7vw, 2.6rem);
+  line-height: 1.3;
+  letter-spacing: 0.08em;
+  text-align: center;
+}
+
+.recallGone {
+  color: var(--soft);
+  font-family: var(--font-sans);
+  font-size: 0.875rem;
+  letter-spacing: 0;
+}
+
+.recallTrack {
+  height: 3px;
+  max-width: 16rem;
+  margin: 0 auto 18px;
+}
+
+.recallClock {
+  display: block;
+  height: 100%;
+  border-radius: 2px;
+  background: var(--ink);
+  transform-origin: left;
+  animation-name: recallClock;
+  animation-timing-function: linear;
+  animation-fill-mode: forwards;
+}
+
+@keyframes recallClock {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .recallClock {
+    animation: none;
+  }
+}
+
+.recallRow {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+}
+
+.recallAnswer {
+  width: 12ch;
+  font-family: var(--font-mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+/* ---- end orderbook + recall inputs ---- */
+
+/* ---- market game ---- */
+
+.mmIntro > ul {
+  margin-bottom: 16px;
+}
+
+.rows.mmGames {
+  width: auto;
+  margin-bottom: 18px;
+}
+
+.mmPlay .status {
+  margin-bottom: 18px;
+}
+
+.mmPlay .kicker {
+  margin-bottom: 2px;
+}
+
+.mmSetup {
+  margin: 0 0 2px;
+  color: var(--ink);
+}
+
+.mmRules {
+  margin: 0;
+}
+
+.mmParts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 16px 0 12px;
+  padding: 0;
+  list-style: none;
+}
+
+.mmParts > li {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 4.75rem;
+  margin: 0;
+  padding: 6px 10px 4px;
+  border: 1px solid var(--ink);
+  border-radius: 6px;
+}
+
+.mmParts > li span {
+  color: var(--soft);
+  font-size: 0.75rem;
+  white-space: nowrap;
+}
+
+.mmParts > li b {
+  color: var(--ink);
+  font-size: 1.5rem;
+  font-weight: 500;
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+}
+
+.mmParts > li.mmHidden {
+  border-color: var(--rule);
+  background: var(--field);
+}
+
+.mmParts > li.mmHidden b {
+  color: var(--soft);
+}
+
+.mmBook {
+  margin: 0 0 8px;
+  font-variant-numeric: tabular-nums;
+}
+
+.mmBook b {
+  color: var(--ink);
+  font-weight: 500;
+}
+
+.mmLog {
+  margin: 0 0 4px;
+  padding-left: 1.5em;
+  font-variant-numeric: tabular-nums;
+}
+
+.mmLog li {
+  margin: 0 0 2px;
+}
+
+.mmQuote {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px 12px;
+  margin: 18px 0 0;
+}
+
+.mmQuote label {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  color: var(--soft);
+  font-size: 0.8125rem;
+}
+
+.mmQuote input {
+  width: 6.5rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.mmQuote .button {
+  padding-top: 5px;
+  padding-bottom: 5px;
+}
+
+.mmHelp {
+  flex-basis: 100%;
+  min-height: 1.6em;
+  margin: 0;
+  color: var(--soft);
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.mmHelp.mmBad {
+  color: var(--red);
+}
+
+.mmReview {
+  margin-top: 18px;
+}
+
+.mmRoundScore {
+  margin: 0 0 4px;
+  color: var(--ink);
+}
+
+.mmRoundScore b {
+  margin-right: 0.15em;
+  font-size: 2rem;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+}
+
+.rows.mmSteps,
+.rows.mmRounds {
+  margin-bottom: 12px;
+}
+
+.rows.mmRounds td.note {
+  min-width: 16rem;
+  font-size: 0.8125rem;
+}
+
+.mmCoach {
+  color: var(--ink);
+}
+
+.mmSummary .stats {
+  margin-top: 22px;
+  margin-bottom: 26px;
+}
+
+.mmSummary .stats .note {
+  display: block;
+}
+
+@media (max-width: 640px) {
+  .mmSummary .stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .mmQuote input {
+    width: 5.5rem;
+  }
+}
+
+/* ---- interval + rank inputs ---- */
+
+.bounds {
+  margin: 0;
+}
+
+.boundRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px 12px;
+}
+
+.bound {
+  display: grid;
+  gap: 2px;
+}
+
+.bound label {
+  color: var(--soft);
+  font-size: 0.8125rem;
+}
+
+.bound input[type="text"] {
+  width: 9.5rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.bound input[aria-invalid="true"] {
+  border-color: var(--red);
+}
+
+.boundTo {
+  padding-bottom: 6px;
+  color: var(--soft);
+}
+
+.boundGo {
+  margin-bottom: 3px;
+}
+
+.boundNote {
+  min-height: 1.6em;
+  margin: 8px 0 2px;
+  color: var(--ink-muted);
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.ranker > .note {
+  margin-bottom: 8px;
+}
+
+.rankList {
+  margin: 0 0 14px;
+  padding: 0;
+  border-top: 1px solid var(--rule);
+  list-style: none;
+}
+
+.rankList > li {
+  display: grid;
+  grid-template-columns: 1.4rem minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 4px 8px;
+  margin: 0;
+  padding: 7px 2px;
+  border-bottom: 1px solid var(--rule);
+}
+
+.rankList > li:focus-visible {
+  outline-offset: -2px;
+  background: var(--field);
+}
+
+.rankPos {
+  color: var(--soft);
+  font-variant-numeric: tabular-nums;
+}
+
+.rankText {
+  color: var(--ink);
+}
+
+.rankMove {
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+  background: var(--bg);
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+
+.rankMove:hover:not(:disabled) {
+  border-color: var(--ink);
+}
+
+.rankMove:disabled {
+  color: var(--rule);
+  cursor: default;
+}
+
+/* ---- end interval + rank inputs ---- */

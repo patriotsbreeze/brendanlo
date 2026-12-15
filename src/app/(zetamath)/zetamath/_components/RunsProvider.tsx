@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { unsynced as traderUnsynced } from "../../../(trader)/trader/_lib/browser";
 import { parseAccount, refusalWords, type Account } from "../_lib/accounts";
 import { accountHint, unsynced } from "../_lib/browser";
 import type { GoogleProof } from "../_lib/google";
@@ -322,7 +323,11 @@ export function RunsProvider({ children }: { children: React.ReactNode }) {
         });
         if (reply.error === "wrong") return "that's not your password.";
         if (reply.error) return refusalWords(reply.error);
-        if (account) unsynced.forget(account.username);
+        if (account) {
+          unsynced.forget(account.username);
+          // Trader's queue too, or a new account under this name would get them.
+          traderUnsynced.forget(account.username);
+        }
         accountHint.set(null);
         await load();
         return null;
