@@ -15,7 +15,7 @@ import {
   type Question,
   type Rng,
 } from "../_lib/questions";
-import { SKILL_IDS } from "../_lib/skills";
+import { KIND_TAG, SKILL_IDS } from "../_lib/skills";
 import { ChoiceInput, typing } from "./ChoiceInput";
 import { IntervalInput } from "./IntervalInput";
 import { NumberInput } from "./NumberInput";
@@ -245,7 +245,14 @@ function result(spec: DrillSpec, live: Live): { attempt: Attempt; asked: Asked[]
           },
         ],
   );
-  const items: Item[] = asked.map((a) => [a.q.skill, Math.min(3_600_000, a.ms), a.outcome, round3(a.points)]);
+  // The skill with the question's kind after it, so the stats can say which
+  // kind; a tag that is not one is left off rather than losing the attempt.
+  const items: Item[] = asked.map((a) => [
+    a.q.tag && KIND_TAG.test(a.q.tag) ? `${a.q.skill}.${a.q.tag}` : a.q.skill,
+    Math.min(3_600_000, a.ms),
+    a.outcome,
+    round3(a.points),
+  ]);
   const attempt: Attempt = {
     id: crypto.randomUUID(),
     ...stamp(),

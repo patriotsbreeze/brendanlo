@@ -13,7 +13,12 @@ import type { ChoiceQ, Engine, EngineOptions, NumberQ, Question, RecallQ, Rng } 
  *
  * Every answer is worked out here from what the question shows, with exact
  * fractions for arithmetic; scripts/verify-trader-orderbook-memory.mts works
- * each one out again from the question's text alone. */
+ * each one out again from the question's text alone.
+ *
+ * Each question's tag (its kind, named in _lib/kinds/memory.ts) is the
+ * variant it was drawn as: the order and characters of a recall, picked or
+ * counted for speed, an expression or a box for target, and boxes or pairs,
+ * picked or counted, for switch. */
 
 export const MEMORY_SKILLS = ["cog.memory", "cog.speed", "cog.target", "cog.switch"] as const;
 
@@ -89,7 +94,8 @@ function recall(r: Rng, level: Level): RecallQ {
             .reverse()
             .join(", ")}).`
         : `it was ${show}, so in order it is ${answer}: run through the digits ${mode === "up" ? "from 0 up to 9" : "from 9 down to 0"} and type each one you saw.`;
-  return { kind: "recall", skill: "cog.memory", prompt, explain, show, showMs, answer };
+  const tag = mode === "up" || mode === "down" ? `sorted-${mode}` : `${mode}-${digitsOnly ? "digits" : "code"}`;
+  return { kind: "recall", skill: "cog.memory", tag, prompt, explain, show, showMs, answer };
 }
 
 /* ------------------------------------------------------------- cog.speed */
@@ -192,6 +198,7 @@ function speed(r: Rng, level: Level, n: number, typed: boolean): ChoiceQ | Numbe
     return {
       kind: "number",
       skill: "cog.speed",
+      tag: "count-matches",
       prompt: `how many of these are exactly ${shown}?\n${rows.join("   ")}`,
       answer: right,
       explain: `${right} of the ${count} ${right === 1 ? "is" : "are"} ${shown}${off.length > 0 ? `; ${listOf(off)} ${off.length === 1 ? "is" : "are"} not` : ""}. compare a chunk of two or three characters at a time, and look hardest at the ones with lookalikes (O and 0, I and 1, S and 5).`,
@@ -207,6 +214,7 @@ function speed(r: Rng, level: Level, n: number, typed: boolean): ChoiceQ | Numbe
   return {
     kind: "choice",
     skill: "cog.speed",
+    tag: "pick-match",
     prompt: `which of these is exactly ${shown}?`,
     choices,
     answer,
@@ -353,6 +361,7 @@ function makes(r: Rng, level: Level, n: number): ChoiceQ | null {
     return {
       kind: "choice",
       skill: "cog.target",
+      tag: "make-target",
       prompt: `which of these makes ${target}, using ${listOf(given)} once each?`,
       choices,
       answer,
@@ -434,6 +443,7 @@ function box(r: Rng, level: Level): NumberQ {
     return {
       kind: "number",
       skill: "cog.target",
+      tag: "fill-box",
       prompt: `what number goes in the box?\n${show(e)} = ${v}`,
       answer: x,
       explain: `work back from ${v}, undoing the last step first: ${back.join(", ")}.`,
@@ -493,6 +503,7 @@ function switching(r: Rng, level: Level, n: number, typed: boolean): ChoiceQ | N
     return {
       kind: "number",
       skill: "cog.switch",
+      tag: `${pairs ? "pairs" : "boxes"}-count`,
       prompt: `${ruleLine}\nhow many of these are a yes?\n${shown.join("   ")}`,
       answer: count,
       explain: `${steps.join("; ")}. that is ${count} ${count === 1 ? "yes" : "yeses"}. say the rule to yourself each time the cue changes: the slips come right after a switch.`,
@@ -538,6 +549,7 @@ function switching(r: Rng, level: Level, n: number, typed: boolean): ChoiceQ | N
   return {
     kind: "choice",
     skill: "cog.switch",
+    tag: `${pairs ? "pairs" : "boxes"}-pick`,
     prompt: `${ruleLine}\nanswer each in turn:\n${shown.join("   ")}`,
     choices,
     answer,

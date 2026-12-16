@@ -26,7 +26,11 @@ import { checkArbitrage, type Card, type Engine, type EngineOptions, type Orderb
  *    the simplest there is (for arb.chain: no two cards will do).
  *
  * scripts/verify-trader-orderbook-memory.mts checks (1)–(3) again from the
- * outside, and searches for arbitrages by brute force. */
+ * outside, and searches for arbitrages by brute force.
+ *
+ * Each puzzle's tag (its kind, named in _lib/kinds/orderbook.ts) is the shape
+ * of its planted trade: how many fruits the bundle holds (arb.bundle), or
+ * which of the three chains it is (arb.chain). */
 
 export const ORDERBOOK_SKILLS = ["arb.bundle", "arb.chain"] as const;
 
@@ -62,6 +66,8 @@ type Core = {
   noSingle: string[];
   /** Fruits the core uses, the first ones of the puzzle's list. */
   used: number;
+  /** The question's tag: the shape of the planted trade. */
+  tag: string;
 };
 
 export type BuiltOrderbook = {
@@ -110,6 +116,7 @@ function bundleCore(r: Rng, level: number, fruits: string[]): Core {
     mispriced: r.chance(0.5) ? 0 : r.int(1, k),
     noSingle: [],
     used: k,
+    tag: `${k}-fruit`,
   };
 }
 
@@ -127,7 +134,7 @@ function chainCore(r: Rng, level: number, fruits: string[]): Core {
     const k = r.int(1, 3 - ya);
     const y: Holds = { [a]: ya, [b]: yb };
     const x: Holds = { [a]: ya + k, [b]: yb };
-    return { holds: [x, y, { [a]: 1 }], trade: [-s, s, s * k], mispriced: r.int(0, 1), noSingle: [b], used: 2 };
+    return { holds: [x, y, { [a]: 1 }], trade: [-s, s, s * k], mispriced: r.int(0, 1), noSingle: [b], used: 2, tag: "plus-fruit" };
   }
   if (shape === "two") {
     // X = Y + Z, two bundles, none of whose fruit is quoted on its own.
@@ -139,7 +146,7 @@ function chainCore(r: Rng, level: number, fruits: string[]): Core {
     else z = { [c]: r.int(2, 3) };
     const x: Holds = { ...y };
     for (const [f, n] of Object.entries(z)) x[f] = (x[f] ?? 0) + n;
-    return { holds: [x, y, z], trade: [-s, s, s], mispriced: r.int(0, 2), noSingle: [a, b, c], used: 3 };
+    return { holds: [x, y, z], trade: [-s, s, s], mispriced: r.int(0, 2), noSingle: [a, b, c], used: 3, tag: "two-bundles" };
   }
   // 2·X = Y + k·P: two of a small bundle against a bigger one and a product.
   const [a, b] = fruits;
@@ -148,7 +155,7 @@ function chainCore(r: Rng, level: number, fruits: string[]): Core {
   const k = 2 * xb - yb;
   const x: Holds = { [a]: 1, [b]: xb };
   const y: Holds = { [a]: 2, [b]: yb };
-  return { holds: [x, y, { [b]: 1 }], trade: [-2 * s, s, s * k], mispriced: r.int(0, 1), noSingle: [a], used: 2 };
+  return { holds: [x, y, { [b]: 1 }], trade: [-2 * s, s, s * k], mispriced: r.int(0, 1), noSingle: [a], used: 2, tag: "doubled" };
 }
 
 /** A card that is not part of the planted trade, quoted at fair. */
@@ -350,6 +357,7 @@ function attempt(r: Rng, skill: string, level: number, coreOnly: boolean, strict
     q: {
       kind: "orderbook",
       skill,
+      tag: core.tag,
       prompt: "find an arbitrage: buy and sell so that nothing you sell is left uncovered and the cash comes out ahead.",
       explain: trades + tip,
       cards,

@@ -9,6 +9,8 @@
  * - have exactly one "?" and one "=", in plain unicode (−, ×, ÷), nothing else;
  * - be tagged with the skill the rule in engines/math.ts gives, and one the
  *   drill asked for;
+ * - carry a kind tag (KIND_TAG) whose "skill.tag" is named in kinds/math.ts,
+ *   and over all of them, every kind named there comes up;
  * - multiple choice: the marked choice makes the equation true, exactly; no
  *   other choice does, nor fits the prompt read strictly left to right (a/b
  *   as a ÷ b, which is why a fraction that divides is in brackets); choices
@@ -25,7 +27,8 @@
 
 import { performance } from "node:perf_hooks";
 import { MATH_SKILLS, MATH_STYLES, mathDebug, mathEngine } from "../src/app/(trader)/trader/_lib/engines/math.ts";
-import { grade, rng, type EngineOptions, type Question } from "../src/app/(trader)/trader/_lib/questions.ts";
+import { MATH_KINDS } from "../src/app/(trader)/trader/_lib/kinds/math.ts";
+import { grade, KIND_TAG, rng, type EngineOptions, type Question } from "../src/app/(trader)/trader/_lib/questions.ts";
 import { SKILL_IDS } from "../src/app/(trader)/trader/_lib/skills.ts";
 
 let failures = 0;
@@ -267,6 +270,8 @@ function checkExplain(where: string, text: string) {
 const PROMPT_CHARS = /^[\d .\/%?=+−×÷√⁰¹²³⁴⁵⁶⁷⁸⁹()of]+$/;
 let checked = 0;
 const bySkill: Record<string, number> = {};
+/** How often each "skill.tag" came up. */
+const byKind: Record<string, number> = {};
 const positions: number[] = [0, 0, 0, 0, 0, 0, 0, 0];
 /** Where the answer ranks by size among 4 choices, smallest first, by skill. */
 const ranks: Record<string, number[]> = {};
@@ -280,6 +285,10 @@ function check(question: Question, options: EngineOptions, where: string) {
   if (!SKILL_IDS.has(qq.skill) || !(MATH_SKILLS as readonly string[]).includes(qq.skill)) fail("skill-unknown", `${at}: ${qq.skill}`);
   const asked = (options.skills ?? []).filter((s) => (MATH_SKILLS as readonly string[]).includes(s));
   if (asked.length && !asked.includes(qq.skill)) fail("skill-not-asked", `${at}: ${qq.skill} not in ${asked}`);
+  const kind = `${qq.skill}.${qq.tag}`;
+  if (typeof qq.tag !== "string" || !KIND_TAG.test(qq.tag)) fail("tag-format", `${at}: tag ${JSON.stringify(qq.tag)}`);
+  else if (!Object.hasOwn(MATH_KINDS, kind)) fail("tag-unnamed", `${at}: ${kind} is not in kinds/math.ts`);
+  else byKind[kind] = (byKind[kind] ?? 0) + 1;
   if ((qq.prompt.match(/\?/g) ?? []).length !== 1) fail("prompt-holes", at);
   if ((qq.prompt.match(/=/g) ?? []).length !== 1) fail("prompt-equals", at);
   if (!PROMPT_CHARS.test(qq.prompt) || /NaN|undefined|Infinity|e\+|-/.test(qq.prompt)) fail("prompt-chars", at);
@@ -533,6 +542,12 @@ for (const options of odd) {
 
 if (mathDebug.fallbacks) fail("fallback", `${mathDebug.fallbacks} questions fell back to the stock one`);
 
+// Every kind the stats can name is one the engine makes, and named plainly.
+for (const [kind, name] of Object.entries(MATH_KINDS)) {
+  if (!byKind[kind]) fail("kind-unseen", `${kind} never came up`);
+  if (!name || name.length > 40 || name !== name.toLowerCase()) fail("kind-name", `${kind}: "${name}"`);
+}
+
 // Nor where it ranks by size: no skill's answer may be mostly the middle one,
 // or never the biggest.
 for (const [skill, counts] of Object.entries(ranks)) {
@@ -549,6 +564,8 @@ const secs = ((performance.now() - started) / 1000).toFixed(1);
 console.log(`checked ${checked} questions (${choiceQs} multiple choice) in ${secs} s`);
 console.log(`by skill: ${MATH_SKILLS.map((s) => `${s.slice(5)} ${bySkill[s] ?? 0}`).join(", ")}`);
 console.log(`explanations: ${chains} equations checked`);
+const rarest = Object.entries(byKind).sort((x, y) => x[1] - y[1]).slice(0, 3).map(([k, n]) => `${k} ${n}`);
+console.log(`kinds: ${Object.keys(byKind).length} of ${Object.keys(MATH_KINDS).length} seen; rarest ${rarest.join(", ")}`);
 console.log(`answer positions (of 4+): ${fours.join(" / ")}`);
 console.log(`answer rank by size among 4, smallest first: ${Object.entries(ranks).map(([k, v]) => `${k.slice(5)} ${v.join("/")}`).join(", ")}`);
 times.sort((a, b) => a - b);

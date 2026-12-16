@@ -6,8 +6,8 @@ import type { Engine, EngineOptions, RankQ, Rng } from "../questions.ts";
  * probability is worked out exactly (fractions over BigInt), and any two in a
  * question differ by at least 0.02.
  *
- * Families:
- *   dice2, dice3   statements about one roll of two or three dice
+ * Families (a question's kind tag is the one that made it):
+ *   dice2, dice3  statements about one roll of two or three dice
  *   sixes          statements about the number of sixes in 4 to 6 dice, all
  *                  about the same roll (Optiver's "at least 2 sixes" against
  *                  "exactly 1 six")
@@ -788,9 +788,18 @@ export function makeRank(r: Rng, _i: number, options: EngineOptions = {}): MadeR
   for (let t = 0; t < 6 && last.includes(family); t++) family = r.pick(pool);
   recent.set(r, [family, ...last].slice(0, 3));
 
+  // The family that made it is its kind tag, stored with every answer, so a
+  // family is never renamed; each one's name is in _lib/kinds/rank.ts.
+  let tag: FamilyId = family;
   let built = build(r, family, lv, m) ?? build(r, family, lv, 3);
-  for (let t = 0; !built && t < 10; t++) built = build(r, r.pick(pool), lv, 3);
-  built ??= diceBuild(r, 2, 3, 1)!;
+  for (let t = 0; !built && t < 10; t++) {
+    tag = r.pick(pool);
+    built = build(r, tag, lv, 3);
+  }
+  if (!built) {
+    tag = "dice2";
+    built = diceBuild(r, 2, 3, 1)!;
+  }
 
   // Shown in a shuffled order that is never already the right one.
   // Every two are at least 0.02 apart, so floats sort them right.
@@ -803,6 +812,7 @@ export function makeRank(r: Rng, _i: number, options: EngineOptions = {}): MadeR
   const q: RankQ = {
     kind: "rank",
     skill: "rank.prob",
+    tag,
     prompt: built.prompt,
     items: shown.map((c) => c.text),
     order,

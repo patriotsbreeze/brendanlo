@@ -1,11 +1,13 @@
-import { SKILL_IDS } from "./skills.ts";
+import { splitKind } from "./skills.ts";
 
 /* What a finished test or drill is, as the browser, the API and the database
  * (zetamath.trader_attempts) agree. Kept small: the questions themselves are
  * not stored, only which skill each one tested, how long it took, and how it
  * went, which is all the stats need. */
 
-/** One question: [skill, ms, outcome, points]. outcome is 1 right, 0 wrong, -1
+/** One question: [skill, ms, outcome, points]. skill is the question's skill,
+ * with its kind after it when it has one ("prob.count.sum"; see splitKind).
+ * outcome is 1 right, 0 wrong, -1
  * skipped or out of time. points is what it scored, which under negative
  * marking can be below zero, and for an interval is a fraction of one. */
 export type Item = [skill: string, ms: number, outcome: 1 | 0 | -1, points: number];
@@ -46,7 +48,7 @@ const round3 = (n: number) => Math.round(n * 1000) / 1000;
 function parseItem(v: unknown): Item | null {
   if (!Array.isArray(v) || v.length !== 4) return null;
   const [skill, ms, outcome, points] = v as unknown[];
-  if (typeof skill !== "string" || !SKILL_IDS.has(skill)) return null;
+  if (typeof skill !== "string" || splitKind(skill) === null) return null;
   if (!finite(ms) || ms < 0 || ms > 3_600_000) return null;
   if (outcome !== 1 && outcome !== 0 && outcome !== -1) return null;
   if (!finite(points) || Math.abs(points) > 100) return null;

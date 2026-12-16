@@ -8,7 +8,10 @@
  * - that every number a problem says it shows is in its prompt;
  * - that the marked choice is the only closest one to the true value, that the
  *   choices are distinct, and that a typed answer is graded right;
- * - that the explanation states the answer, and that the engine is quick.
+ * - that the explanation states the answer, and that the engine is quick;
+ * - that every question, odd options and the fallback included, carries a kind
+ *   tag matching KIND_TAG whose `${skill}.${tag}` is named in
+ *   _lib/kinds/probability.ts, and that every named kind turns up.
  *
  * 3 seeds × 200 questions per skill, across styles, levels and choice counts.
  *
@@ -17,9 +20,10 @@
 
 import { build, FAMILIES, PROB_SKILLS, probabilityEngine } from "../src/app/(trader)/trader/_lib/engines/probability.ts";
 import type { Problem } from "../src/app/(trader)/trader/_lib/engines/probability.ts";
-import { grade, rng } from "../src/app/(trader)/trader/_lib/questions.ts";
+import { grade, KIND_TAG, rng } from "../src/app/(trader)/trader/_lib/questions.ts";
 import type { EngineOptions, Question } from "../src/app/(trader)/trader/_lib/questions.ts";
 import { SKILL_IDS } from "../src/app/(trader)/trader/_lib/skills.ts";
+import { PROBABILITY_KINDS } from "../src/app/(trader)/trader/_lib/kinds/probability.ts";
 
 let failures = 0;
 const fail = (msg: string) => {
@@ -1281,6 +1285,14 @@ const PER_SKILL = 200;
 
 const seen = new Map<string, number>();
 const kinds = { fraction: 0, decimal: 0, typed: 0 };
+/** Questions per `${skill}.${tag}`. */
+const kindSeen = new Map<string, number>();
+function checkTag(q: Question, where: string) {
+  if (typeof q.tag !== "string" || !KIND_TAG.test(q.tag)) return fail(`${where}: tag ${JSON.stringify(q.tag)} does not match KIND_TAG`);
+  const id = `${q.skill}.${q.tag}`;
+  if (!(id in PROBABILITY_KINDS)) fail(`${where}: kind ${id} is not named in kinds/probability.ts`);
+  kindSeen.set(id, (kindSeen.get(id) ?? 0) + 1);
+}
 let checked = 0;
 let slowest = 0;
 let totalMs = 0;
@@ -1315,6 +1327,8 @@ for (const [si, skill] of PROB_SKILLS.entries()) {
       checked++;
       seen.set(`${p.family}/${p.variant}`, (seen.get(`${p.family}/${p.variant}`) ?? 0) + 1);
       if (p.skill !== skill) fail(`${where}: asked for ${skill}, got ${p.skill}`);
+      checkTag(q, where);
+      if (q.tag !== p.tag) fail(`${where}: question tag ${q.tag} vs problem ${p.tag}`);
       for (const [k, v] of Object.entries(p.params)) if (!shows(p.prompt, v)) fail(`${where}: ${k} = ${v} is not in the prompt: ${p.prompt}`);
       let truth: R;
       try {
@@ -1349,11 +1363,27 @@ for (const [k, o] of odd.entries()) {
     const q = probabilityEngine.make(r, i, o);
     if (!q || !q.prompt || !PROB_SKILLS.includes(q.skill as (typeof PROB_SKILLS)[number])) fail(`odd options ${JSON.stringify(o)}: ${JSON.stringify(q)}`);
     if (q.kind === "choice" && (q.answer < 0 || q.answer >= q.choices.length)) fail(`odd options ${JSON.stringify(o)}: answer out of range`);
+    checkTag(q, `odd options ${JSON.stringify(o)} #${i}`);
   }
+}
+// The fallback, for when a family throws, is tagged too.
+{
+  const broken = { ...rng(1), next: () => { throw new Error("no randomness"); } };
+  checkTag(probabilityEngine.make(broken, 0, {}), "the fallback");
+}
+
+// Every named kind turns up, and its name reads well in a stats table.
+for (const [id, name] of Object.entries(PROBABILITY_KINDS)) {
+  const skill = id.slice(0, id.lastIndexOf("."));
+  const tag = id.slice(id.lastIndexOf(".") + 1);
+  if (!(PROB_SKILLS as readonly string[]).includes(skill) || !KIND_TAG.test(tag)) fail(`kinds/probability.ts: bad id ${id}`);
+  if (!name || name.length > 40 || name !== name.toLowerCase()) fail(`kinds/probability.ts: ${id} is named "${name}"`);
+  if (!kindSeen.has(id)) fail(`kinds/probability.ts: ${id} never came up`);
 }
 
 console.log(`${FAMILIES.length} families, ${checked} questions checked against brute force or exact chains; ${simCount} simulated (${TRIALS.toLocaleString("en-US")} trials each)`);
 console.log(`  choices: ${kinds.decimal} closest-decimal, ${kinds.fraction} fraction, ${kinds.typed} typed`);
+console.log(`  kinds: ${Object.keys(PROBABILITY_KINDS).length} named, ${kindSeen.size} seen, fewest ${Math.min(...kindSeen.values())} questions`);
 times_.sort((a, b) => a - b);
 const p99 = times_[Math.floor(times_.length * 0.99)] ?? 0;
 console.log(`  make: ${(totalMs / Math.max(1, checked)).toFixed(3)} ms average, ${p99.toFixed(2)} ms at the 99th percentile, ${slowest.toFixed(2)} ms slowest (a busy machine or a GC pause shows up here)`);

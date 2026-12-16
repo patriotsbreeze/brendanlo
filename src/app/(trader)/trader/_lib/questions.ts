@@ -51,7 +51,14 @@ type Base = {
   prompt: string;
   /** How to get it fast, shown after the test: one or two sentences. */
   explain: string;
+  /** The kind of question within its skill, for the stats ("sum" in
+   * prob.count: sums of dice). Matches KIND_TAG, and is stored with the skill
+   * as "prob.count.sum", so a tag once used is never renamed or reused. Its
+   * name is in _lib/kinds. */
+  tag?: string;
 };
+
+export { KIND_TAG } from "./skills.ts";
 
 /** Multiple choice. `answer` indexes `choices`. */
 export type ChoiceQ = Base & { kind: "choice"; choices: string[]; answer: number };

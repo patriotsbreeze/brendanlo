@@ -20,12 +20,17 @@
  *     answer that repeats the last term, no rule that collapses into a plain
  *     step or ratio under another skill's name, no stalls or repeats in the
  *     alternating and two-series families, and the series that decides a
- *     two-series answer shows four terms unless it is a constant step. */
+ *     two-series answer shows four terms unless it is a constant step;
+ *   - every question (odd options and the fallback too) has a kind tag that
+ *     matches KIND_TAG, and its `${skill}.${tag}` is named in
+ *     _lib/kinds/sequence.ts; each maker always gives the same tag and no two
+ *     makers share one; and every named kind turns up. */
 
-import { rng } from "../src/app/(trader)/trader/_lib/questions.ts";
+import { KIND_TAG, rng } from "../src/app/(trader)/trader/_lib/questions.ts";
 import type { Question } from "../src/app/(trader)/trader/_lib/questions.ts";
 import { SKILL_IDS, skillsIn } from "../src/app/(trader)/trader/_lib/skills.ts";
 import { ENGINES } from "../src/app/(trader)/trader/_lib/engines/index.ts";
+import { SEQUENCE_KINDS } from "../src/app/(trader)/trader/_lib/kinds/sequence.ts";
 import { makeSequence, sequenceEngine, sequenceQuestion, showTerm } from "../src/app/(trader)/trader/_lib/engines/sequence.ts";
 import type { Gen, Term } from "../src/app/(trader)/trader/_lib/engines/sequence.ts";
 
@@ -361,17 +366,45 @@ function checkEquations(text: string, where: string): number {
   return count;
 }
 
+// ---------------------------------------------------------------- kind tags
+
+const seenKinds = new Set<string>();
+
+/** The question's kind, `${skill}.${tag}`: the tag well formed and the kind named. */
+function checkTag(q: Question, where: string): string {
+  const kind = `${q.skill}.${q.tag}`;
+  if (typeof q.tag !== "string" || !KIND_TAG.test(q.tag)) fail(`${where}: bad tag ${JSON.stringify(q.tag)}`);
+  else if (!Object.prototype.hasOwnProperty.call(SEQUENCE_KINDS, kind)) fail(`${where}: kind ${kind} is not in SEQUENCE_KINDS`);
+  else seenKinds.add(kind);
+  return kind;
+}
+
 // ---------------------------------------------------------------- one question
 
 const termOf = (s: Shown): Term => ({ n: Number(s.n), d: Number(s.d) });
 const qOfTerm = (t: Term) => Q(t.n, t.d);
 
-type Tally = { questions: number; typed: number; equations: number; support: Record<number, number>; families: Map<string, number>; worstMs: number; strongCompetitors: number };
+type Tally = {
+  questions: number;
+  typed: number;
+  equations: number;
+  support: Record<number, number>;
+  families: Map<string, number>;
+  /** Each maker's kind, "seq.arith arith.second" -> "seq.arith.second". */
+  kindOf: Map<string, string>;
+  worstMs: number;
+  strongCompetitors: number;
+};
 
 function check(q: Question, gen: Gen | null, want: number, where: string, tally: Tally) {
   tally.questions++;
+  const kind = checkTag(q, where);
   if (!gen) return fail(`${where}: fell back to the fixed question`);
-  tally.families.set(`${gen.skill} ${gen.family}`, (tally.families.get(`${gen.skill} ${gen.family}`) ?? 0) + 1);
+  const fam = `${gen.skill} ${gen.family}`;
+  tally.families.set(fam, (tally.families.get(fam) ?? 0) + 1);
+  const had = tally.kindOf.get(fam);
+  if (had === undefined) tally.kindOf.set(fam, kind);
+  else if (had !== kind) fail(`${where}: ${fam} tagged both ${had} and ${kind}`);
   if (!SKILL_IDS.has(q.skill) || q.skill !== gen.skill || !q.skill.startsWith("seq.")) fail(`${where}: bad skill ${q.skill}`);
   const all = [q.prompt, q.explain, ...(q.kind === "choice" ? q.choices : [])].join(" | ");
   if (/NaN|undefined|Infinity|null|\[object/.test(all)) fail(`${where}: bad text ${all}`);
@@ -477,7 +510,7 @@ const skills = skillsIn("seq").map((s) => s.id);
 if (JSON.stringify([...sequenceEngine.skills].sort()) !== JSON.stringify([...skills].sort())) fail(`engine skills ${sequenceEngine.skills.join(",")} != ${skills.join(",")}`);
 if (ENGINES.sequence !== sequenceEngine) fail("ENGINES.sequence is not this engine");
 
-const tally: Tally = { questions: 0, typed: 0, equations: 0, support: {}, families: new Map(), worstMs: 0, strongCompetitors: 0 };
+const tally: Tally = { questions: 0, typed: 0, equations: 0, support: {}, families: new Map(), kindOf: new Map(), worstMs: 0, strongCompetitors: 0 };
 const timeOf = (f: () => void) => {
   const t0 = performance.now();
   f();
@@ -524,6 +557,15 @@ const FAMILIES = [
 ];
 for (const f of FAMILIES) if (!tally.families.has(f)) fail(`family ${f} never made a question`);
 for (const f of tally.families.keys()) if (!FAMILIES.includes(f)) fail(`unexpected family ${f}`);
+// One kind per maker, and every named kind is one a question carried.
+{
+  const byKind = new Map<string, string>();
+  for (const [fam, kind] of tally.kindOf) {
+    if (byKind.has(kind)) fail(`makers ${byKind.get(kind)} and ${fam} share the kind ${kind}`);
+    byKind.set(kind, fam);
+  }
+  for (const kind of Object.keys(SEQUENCE_KINDS)) if (!seenKinds.has(kind)) fail(`kind ${kind} is named but no question carried it`);
+}
 for (const skill of skills) {
   for (const level of [1, 2, 3] as const) {
     const r = rng(31 * level + skills.indexOf(skill));
@@ -556,6 +598,7 @@ for (const skill of skills) {
     for (let i = 0; i < 40; i++) {
       try {
         const q = sequenceEngine.make(r, i, o);
+        checkTag(q, `options ${JSON.stringify(o)}`);
         if (!q.prompt || !q.explain) fail(`options ${JSON.stringify(o)}: empty question`);
         if (q.kind === "choice" && (q.choices.length < 2 || q.answer < 0 || q.answer >= q.choices.length)) fail(`options ${JSON.stringify(o)}: bad choices`);
       } catch (e) {
@@ -567,8 +610,8 @@ for (const skill of skills) {
 
 console.log(`${tally.questions} questions (${tally.typed} typed), ${tally.equations} explanation equations checked, slowest ${tally.worstMs.toFixed(2)} ms`);
 console.log(`support for the answer (confirming terms beyond the rule's own): ${Object.entries(tally.support).map(([k, v]) => `${k === "6" ? "6+" : k}: ${v}`).join(", ")}`);
-console.log("families:");
-for (const [k, v] of [...tally.families.entries()].sort()) console.log(`  ${k.padEnd(28)} ${v}`);
+console.log(`families (${seenKinds.size} of ${Object.keys(SEQUENCE_KINDS).length} kinds seen):`);
+for (const [k, v] of [...tally.families.entries()].sort()) console.log(`  ${k.padEnd(28)} ${String(v).padStart(4)}  ${tally.kindOf.get(k)}`);
 if (failures > 0) {
   console.error(`${failures} failures`);
   process.exit(1);

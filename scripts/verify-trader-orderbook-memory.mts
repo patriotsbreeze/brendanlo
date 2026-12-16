@@ -28,10 +28,15 @@
  *  - no answer can be had without doing the task: the choice most like the
  *    others (target, switch) is the answer no more often than by chance, and
  *    the tightest spread does not point at the mispriced orderbook card;
- *  - no "a ÷ b × c" to misread, and no box step that takes back the last. */
+ *  - no "a ÷ b × c" to misread, and no box step that takes back the last.
+ * Both, every question above and from any options: a tag matching KIND_TAG
+ * whose "skill.tag" is a key of ORDERBOOK_KINDS or MEMORY_KINDS, and every
+ * key of those maps made at least once. */
 
-import { checkArbitrage, grade, rng, type Card, type Question } from "../src/app/(trader)/trader/_lib/questions.ts";
+import { checkArbitrage, grade, KIND_TAG, rng, type Card, type Question } from "../src/app/(trader)/trader/_lib/questions.ts";
 import { SKILL_IDS } from "../src/app/(trader)/trader/_lib/skills.ts";
+import { MEMORY_KINDS } from "../src/app/(trader)/trader/_lib/kinds/memory.ts";
+import { ORDERBOOK_KINDS } from "../src/app/(trader)/trader/_lib/kinds/orderbook.ts";
 import { buildOrderbook, orderbookEngine } from "../src/app/(trader)/trader/_lib/engines/orderbook.ts";
 import { makeMemory, memoryEngine } from "../src/app/(trader)/trader/_lib/engines/memory.ts";
 
@@ -40,6 +45,20 @@ const fail = (msg: string) => {
   failures++;
   if (failures <= 30) console.error("FAIL", msg);
 };
+
+/** How often each kind ("skill.tag") was made, by map; checked at the end. */
+const kindsSeen = new Map<Readonly<Record<string, string>>, Record<string, number>>([
+  [ORDERBOOK_KINDS, {}],
+  [MEMORY_KINDS, {}],
+]);
+/** The question has a tag of the right form that `kinds` names. */
+function checkKind(q: Question, kinds: Readonly<Record<string, string>>, where: string) {
+  if (typeof q.tag !== "string" || !KIND_TAG.test(q.tag)) return fail(`${where}: tag ${JSON.stringify(q.tag)}`);
+  const id = `${q.skill}.${q.tag}`;
+  if (!Object.hasOwn(kinds, id)) return fail(`${where}: kind ${id} has no name`);
+  const seen = kindsSeen.get(kinds)!;
+  seen[id] = (seen[id] ?? 0) + 1;
+}
 
 const SEEDS = [1, 20261215, 987654321];
 const PER_SKILL = 300;
@@ -159,6 +178,7 @@ for (const seed of SEEDS) {
         continue;
       }
       if (q.skill !== skill) fail(`${where}: skill ${q.skill}`);
+      checkKind(q, ORDERBOOK_KINDS, where);
       const { cards, example, maxUnits } = q;
       const n = cards.length;
       if (n < 3 || n > 6) fail(`${where}: ${n} cards`);
@@ -369,6 +389,7 @@ const family = (skill: string, name: string) => {
 
 function checkMemory(q: Question, where: string, wantChoices: number, exact = false) {
   if (!SKILL_IDS.has(q.skill)) fail(`${where}: unknown skill ${q.skill}`);
+  checkKind(q, MEMORY_KINDS, where);
   if (!q.prompt || !q.explain) fail(`${where}: empty prompt or explain`);
   if (/NaN|undefined|Infinity|(^|[\s(,])-\d/.test(q.prompt + q.explain + JSON.stringify("choices" in q ? q.choices : ""))) fail(`${where}: bad text "${q.prompt}" / "${q.explain}"`);
   if (q.kind === "choice") {
@@ -561,7 +582,10 @@ for (const engine of [orderbookEngine, memoryEngine]) {
       made.add(q.skill);
       if (!engine.skills.includes(q.skill)) fail(`${engine.id} ${JSON.stringify(options)}: skill ${q.skill}`);
       if (engine.id === "memory") checkMemory(q, `${engine.id} ${JSON.stringify(options)} #${i}`, 6);
-      else if (q.kind !== "orderbook" || checkArbitrage(q.cards, q.example.buy, q.example.sell) === null) fail(`${engine.id} ${JSON.stringify(options)}: bad puzzle`);
+      else {
+        if (q.kind !== "orderbook" || checkArbitrage(q.cards, q.example.buy, q.example.sell) === null) fail(`${engine.id} ${JSON.stringify(options)}: bad puzzle`);
+        checkKind(q, ORDERBOOK_KINDS, `${engine.id} ${JSON.stringify(options)} #${i}`);
+      }
     } catch (e) {
       fail(`${engine.id} ${JSON.stringify(options)} threw ${e}`);
     }
@@ -602,6 +626,10 @@ console.log(
   `orderbook: ${puzzles} puzzles; cards per example: bundle ${JSON.stringify(sizes["arb.bundle"])}, chain ${JSON.stringify(sizes["arb.chain"])}; profits ${JSON.stringify(profits)}; most draws for one puzzle ${maxTries}; ${bruteTrades.toLocaleString("en")} brute-force trades`,
 );
 console.log(`memory: ${memoryQs} questions; families ${JSON.stringify(seenFamilies)}`);
+for (const [kinds, seen] of kindsSeen) {
+  for (const id of Object.keys(kinds)) if (!seen[id]) fail(`kind ${id} is never made`);
+  console.log(`kinds: ${JSON.stringify(seen)}`);
+}
 {
   const spread = tells.spreadHit / tells.puzzles;
   const chance = tells.spreadChance / tells.puzzles;

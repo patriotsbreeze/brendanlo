@@ -35,7 +35,13 @@ import type { Engine, EngineOptions, Question, Rng } from "../questions.ts";
  * math.dec; a percentage is math.pct; a square, cube, power or root (or the same
  * number times itself) is math.sq; a product of two numbers that are both 11 or
  * more is math.big; an unknown left of "=" is math.missing; otherwise the
- * operation (math.add, .sub, .mul, .div). */
+ * operation (math.add, .sub, .mul, .div).
+ *
+ * Each question also carries a tag, the kind it is within its skill, for the
+ * stats (kinds/math.ts names them): the sizes of the numbers for the four
+ * operations and big products ("3d-2d"; "table" for a times-table fact, both
+ * factors 12 or less; "teens" for teen × teen), and the kind of decimal,
+ * fraction, percentage, power or missing operand otherwise. */
 
 export const MATH_SKILLS = [
   "math.add",
@@ -202,6 +208,9 @@ type Fmt = "dec" | "frac";
 /** A question before its choices are drawn. */
 type Made = {
   skill: MathSkill;
+  /** The kind of question within the skill, for the stats: "3d-2d", "root".
+   * Named in kinds/math.ts; stored with every answer, so never renamed. */
+  tag: string;
   prompt: string;
   answer: Rat;
   /** How the answer and the choices are written: decimals (whole numbers
@@ -223,12 +232,13 @@ type Ctx = { lv: number; missing: number; decimals: Record<DecKind, number> };
 
 const made = (
   skill: MathSkill,
+  tag: string,
   prompt: string,
   answer: Rat,
   explain: string,
   slips: Rat[][],
   more: { fmt?: Fmt; grid?: boolean; fits?: (x: Rat) => boolean } = {},
-): Made => ({ skill, prompt, answer, explain, slips, fmt: more.fmt ?? "dec", grid: more.grid ?? false, fits: more.fits });
+): Made => ({ skill, tag, prompt, answer, explain, slips, fmt: more.fmt ?? "dec", grid: more.grid ?? false, fits: more.fits });
 
 /** "a op b = c" with one of the three (0, 1 or 2) as "?". */
 function line(a: string, op: string, b: string, c: string, hole: number): string {
@@ -325,6 +335,9 @@ function noBorrow(a: number, b: number): number {
 }
 
 // ---------------------------------------------------------------- integers
+
+/** The two numbers' sizes, bigger first: "3d-2d" for 735 − 48. A question's tag. */
+const sizes = (a: number, b: number) => `${String(Math.max(a, b)).length}d-${String(Math.min(a, b)).length}d`;
 
 function addPair(r: Rng, lv: number): [number, number] {
   if (lv <= 1) return [ri(r, 12, 89), ri(r, 12, 89)];
@@ -453,7 +466,7 @@ function bigWay(a: number, b: number): string {
 function genAdd(r: Rng, c: Ctx): Made {
   const [a, b] = addTerms(r, c.lv);
   const s = a + b;
-  return made("math.add", `${a} + ${b} = ?`, I(s), addWay(a, b), [
+  return made("math.add", sizes(a, b), `${a} + ${b} = ?`, I(s), addWay(a, b), [
     Is(s - 10, s + 10),
     Is(s - 2, s + 2, s - 1, s + 1),
     Is(noCarry(a, b), s - 100, s + 100),
@@ -463,7 +476,7 @@ function genAdd(r: Rng, c: Ctx): Made {
 function genSub(r: Rng, c: Ctx): Made {
   const [a, b] = subTerms(r, c.lv);
   const d = a - b;
-  return made("math.sub", `${a} − ${b} = ?`, I(d), subWay(a, b), [
+  return made("math.sub", sizes(a, b), `${a} − ${b} = ?`, I(d), subWay(a, b), [
     Is(d - 10, d + 10),
     Is(d - 2, d + 2, d - 1, d + 1),
     Is(a + b, noBorrow(a, b)),
@@ -486,7 +499,7 @@ function genMul(r: Rng, c: Ctx): Made {
     a <= 15
       ? [Is(a * (b - 1), a * (b + 1)), Is((a - 1) * b, (a + 1) * b), Is(p - 10, p + 10), Is(p - 2, p + 2)]
       : [Is(p - 10, p + 10, p - 20, p + 20), Is(p - 100, p + 100), Is(a * (b - 1), a * (b + 1)), Is(p - 2, p + 2)];
-  return made("math.mul", prompt, I(p), mulWay(a, b), slips);
+  return made("math.mul", a <= 12 ? "table" : sizes(a, b), prompt, I(p), mulWay(a, b), slips);
 }
 
 function genDiv(r: Rng, c: Ctx): Made {
@@ -516,7 +529,8 @@ function genDiv(r: Rng, c: Ctx): Made {
   const a = b * q;
   // ±10 is a slip in a long division; in a table fact the slip is a neighbour.
   const far = q > 12 ? Is(q - 10, q + 10) : Is(q - 3, q + 3);
-  return made("math.div", `${a} ÷ ${b} = ?`, I(q), divWay(a, b, q), [Is(q - 1, q + 1), far, Is(q - 2, q + 2)]);
+  const tag = b <= 12 && q <= 12 ? "table" : sizes(a, b);
+  return made("math.div", tag, `${a} ÷ ${b} = ?`, I(q), divWay(a, b, q), [Is(q - 1, q + 1), far, Is(q - 2, q + 2)]);
 }
 
 function genBig(r: Rng, c: Ctx): Made {
@@ -537,6 +551,7 @@ function genBig(r: Rng, c: Ctx): Made {
     const [x, shown] = left ? [a, b] : [b, a];
     return made(
       "math.big",
+      "missing",
       left ? `? × ${shown} = ${p}` : `${shown} × ? = ${p}`,
       I(x),
       `? = ${p} ÷ ${shown}: ${divWay(p, shown, x)}`,
@@ -544,7 +559,7 @@ function genBig(r: Rng, c: Ctx): Made {
     );
   }
   const [x, y] = a >= b ? [a, b] : [b, a];
-  return made("math.big", `${a} × ${b} = ?`, I(p), bigWay(a, b), [
+  return made("math.big", Math.max(a, b) <= 19 ? "teens" : sizes(a, b), `${a} × ${b} = ?`, I(p), bigWay(a, b), [
     Is(p - 10, p + 10),
     Is(p - 100, p + 100),
     Is(x * (y - 1), x * (y + 1)),
@@ -562,6 +577,7 @@ function genMissing(r: Rng, c: Ctx): Made {
     const [x, shown] = first ? [b, a] : [a, b];
     return made(
       "math.missing",
+      "add",
       first ? `${a} + ? = ${s}` : `? + ${b} = ${s}`,
       I(x),
       `? = ${s} − ${shown} = ${x}`,
@@ -572,13 +588,13 @@ function genMissing(r: Rng, c: Ctx): Made {
     const [a, b] = subTerms(r, Math.min(lv, 2));
     const d = a - b;
     if (r.chance(0.5)) {
-      return made("math.missing", `${a} − ? = ${d}`, I(b), `? = ${a} − ${d} = ${b}`, [
+      return made("math.missing", "sub", `${a} − ? = ${d}`, I(b), `? = ${a} − ${d} = ${b}`, [
         Is(b - 10, b + 10),
         Is(b - 2, b + 2, b - 1, b + 1),
         Is(a + d),
       ]);
     }
-    return made("math.missing", `? − ${b} = ${d}`, I(a), `? = ${d} + ${b} = ${a}`, [
+    return made("math.missing", "sub", `? − ${b} = ${d}`, I(a), `? = ${d} + ${b} = ${a}`, [
       Is(a - 10, a + 10),
       Is(a - 2, a + 2, a - 1, a + 1),
       Is(Math.abs(d - b)),
@@ -598,7 +614,7 @@ function genMissing(r: Rng, c: Ctx): Made {
     const [x, shown] = r.chance(0.5) ? [f, g] : [g, f];
     const prompt = r.chance(0.5) ? `? × ${shown} = ${p}` : `${shown} × ? = ${p}`;
     const far = x > 12 ? Is(x - 10, x + 10) : Is(x - 3, x + 3);
-    return made("math.missing", prompt, I(x), `? = ${p} ÷ ${shown} = ${x}`, [Is(x - 1, x + 1), Is(x - 2, x + 2), far]);
+    return made("math.missing", "mul", prompt, I(x), `? = ${p} ÷ ${shown} = ${x}`, [Is(x - 1, x + 1), Is(x - 2, x + 2), far]);
   }
   let b = 9;
   let q = 6;
@@ -609,9 +625,9 @@ function genMissing(r: Rng, c: Ctx): Made {
   }
   const a = b * q;
   if (r.chance(0.6)) {
-    return made("math.missing", `? ÷ ${b} = ${q}`, I(a), `? = ${q} × ${b} = ${a}`, [Is(a - b, a + b), Is(a - 10, a + 10), Is(a - 2, a + 2)]);
+    return made("math.missing", "div", `? ÷ ${b} = ${q}`, I(a), `? = ${q} × ${b} = ${a}`, [Is(a - b, a + b), Is(a - 10, a + 10), Is(a - 2, a + 2)]);
   }
-  return made("math.missing", `${a} ÷ ? = ${q}`, I(b), `? = ${a} ÷ ${q} = ${b}`, [Is(b - 1, b + 1), Is(b - 2, b + 2), Is(b - 3, b + 3)]);
+  return made("math.missing", "div", `${a} ÷ ? = ${q}`, I(b), `? = ${a} ÷ ${q} = ${b}`, [Is(b - 1, b + 1), Is(b - 2, b + 2), Is(b - 3, b + 3)]);
 }
 
 // ---------------------------------------------------------------- decimals
@@ -670,6 +686,7 @@ function genDecAddSub(r: Rng, c: Ctx): Made {
           : (v) => less(b, v) && less(res, v) && less(v, mul(x, I(2)));
   return made(
     "math.dec",
+    "add-sub",
     line(S(a), op, S(b), S(res), hole),
     x,
     `${hole === 2 ? "" : "? = "}${S(p, k)} ${op2} ${S(q, k)} = ${S(x)}: in ${UNIT[k]}, ${digits(p, k)} ${op2} ${digits(q, k)} = ${digits(x, k)}`,
@@ -724,7 +741,7 @@ function genDecFriendly(r: Rng, c: Ctx): Made {
   const way = friendlyWay(x, top, bottom);
   if (r.chance(c.missing)) {
     if (r.chance(0.5)) {
-      return made("math.dec", `${S(x)} × ? = ${S(y)}`, f, `? = ${S(y)} ÷ ${S(x)} = ${S(f)}, since ${way}`, [near, around(f, -1, 1)], {
+      return made("math.dec", "friendly", `${S(x)} × ? = ${S(y)}`, f, `? = ${S(y)} ÷ ${S(x)} = ${S(f)}, since ${way}`, [near, around(f, -1, 1)], {
         grid: true,
       });
     }
@@ -732,12 +749,12 @@ function genDecFriendly(r: Rng, c: Ctx): Made {
       top === 1
         ? `? = ${S(y)} ÷ ${S(f)} = ${S(y)} × ${bottom} = ${S(x)}`
         : `? = ${S(y)} ÷ ${S(f)} = ${S(y)} × ${bottom} ÷ ${top} = ${S(mul(y, I(bottom)))} ÷ ${top} = ${S(x)}`;
-    return made("math.dec", `? × ${S(f)} = ${S(y)}`, x, back, [around(x, -1, 1, -2, 2), near.map((g) => div(y, g))], {
+    return made("math.dec", "friendly", `? × ${S(f)} = ${S(y)}`, x, back, [around(x, -1, 1, -2, 2), near.map((g) => div(y, g))], {
       grid: true,
     });
   }
   const prompt = r.chance(0.75) ? `${S(x)} × ${S(f)} = ?` : `${S(f)} × ${S(x)} = ?`;
-  return made("math.dec", prompt, y, way, [around(y, -1, 1, -2, 2), near.map((g) => mul(x, g))], { grid: true });
+  return made("math.dec", "friendly", prompt, y, way, [around(y, -1, 1, -2, 2), near.map((g) => mul(x, g))], { grid: true });
 }
 
 /** 0.7 × 60, 0.04 × 300, 0.12 × 0.3: digits first, then the point. */
@@ -754,11 +771,11 @@ function genDecPow10(r: Rng, c: Ctx): Made {
   const facts = `${d1} × ${d2} = ${d1 * d2}`;
   if (r.chance(c.missing)) {
     if (r.chance(0.5)) {
-      return made("math.dec", `${S(a)} × ? = ${S(p)}`, b, `? = ${S(p)} ÷ ${S(a)} = ${S(b)}, since ${facts}`, [around(b, -1, 1), shifts(b, 100)], {
+      return made("math.dec", "pow10", `${S(a)} × ? = ${S(p)}`, b, `? = ${S(p)} ÷ ${S(a)} = ${S(b)}, since ${facts}`, [around(b, -1, 1), shifts(b, 100)], {
         grid: true,
       });
     }
-    return made("math.dec", `? × ${S(b)} = ${S(p)}`, a, `? = ${S(p)} ÷ ${S(b)} = ${S(a)}, since ${facts}`, [around(a, -1, 1), shifts(a, 100)], {
+    return made("math.dec", "pow10", `? × ${S(b)} = ${S(p)}`, a, `? = ${S(p)} ÷ ${S(b)} = ${S(a)}, since ${facts}`, [around(a, -1, 1), shifts(a, 100)], {
       grid: true,
     });
   }
@@ -771,6 +788,7 @@ function genDecPow10(r: Rng, c: Ctx): Made {
   const asked = r.chance(0.7) ? `${S(a)} × ${S(b)}` : `${S(b)} × ${S(a)}`;
   return made(
     "math.dec",
+    "pow10",
     `${asked} = ?`,
     p,
     `digits first, ${facts}, then place the point: ${asked} = ${S(p)}`,
@@ -793,6 +811,7 @@ function genDecChain(r: Rng): Made {
   const shown = vals.map((v) => S(v)).join(" × ");
   return made(
     "math.dec",
+    "chain",
     `${shown} = ?`,
     p,
     `${terms.map((t) => t.d).join(" × ")} = ${dd}, then the zeros: ${shown} = ${S(p)}`,
@@ -824,6 +843,7 @@ function genDecFit(r: Rng, c: Ctx): Made {
     if (r.chance(0.6)) {
       return made(
         "math.dec",
+        "fit",
         `${a} × ? = ${S(cc)}`,
         x,
         `? = ${S(cc)} ÷ ${a}: ${a} × ${d} = ${a * d}, so ${a} × ${S(x)} = ${S(cc)}`,
@@ -833,6 +853,7 @@ function genDecFit(r: Rng, c: Ctx): Made {
     }
     return made(
       "math.dec",
+      "fit",
       `? × ${S(x)} = ${S(cc)}`,
       I(a),
       `? = ${S(cc)} ÷ ${S(x)} = ${S(mul(cc, ten(k)))} ÷ ${d} = ${a}`,
@@ -854,6 +875,7 @@ function genDecFit(r: Rng, c: Ctx): Made {
     const part = rat(m % 10, 10);
     return made(
       "math.dec",
+      "fit",
       `${a} × ? = ${S(cc)}`,
       x,
       `? = ${S(cc)} ÷ ${a} = ${S(x)}: ${a} × ${whole} = ${a * whole}, ${a} × ${S(part)} = ${S(mul(I(a), part))}, ${a * whole} + ${S(mul(I(a), part))} = ${S(cc)}`,
@@ -863,6 +885,7 @@ function genDecFit(r: Rng, c: Ctx): Made {
   }
   return made(
     "math.dec",
+    "fit",
     `? × ${S(x)} = ${S(cc)}`,
     I(a),
     `? = ${S(cc)} ÷ ${S(x)} = ${S(mul(cc, I(10)))} ÷ ${m} = ${a}`,
@@ -914,7 +937,7 @@ function genDecDiv(r: Rng, c: Ctx): Made {
       explain = `move both points ${k} place${k > 1 ? "s" : ""}: ${S(a)} ÷ ${S(b)} = ${S(mul(a, ten(k)))} ÷ ${S(mul(b, ten(k)))} = ${S(q)}`;
     }
   }
-  return made("math.dec", line(S(a), "÷", S(b), S(q), hole), x, explain, [around(x, -1, 1), around(x, -2, 2), shifts(x, 100)], {
+  return made("math.dec", "div", line(S(a), "÷", S(b), S(q), hole), x, explain, [around(x, -1, 1), around(x, -2, 2), shifts(x, 100)], {
     grid: true,
   });
 }
@@ -930,6 +953,7 @@ function genDecHalf(r: Rng, c: Ctx): Made {
     const q = rat(1, 4);
     return made(
       "math.dec",
+      "square",
       squared ? `${S(x)}² = ?` : `${S(x)} × ${S(x)} = ?`,
       y,
       `a half squared is the two whole numbers around it times each other, plus 0.25: ${n} × ${n + 1} + 0.25 = ${S(y)}`,
@@ -949,6 +973,7 @@ function genDecHalf(r: Rng, c: Ctx): Made {
   const y = mul(x, x);
   return made(
     "math.dec",
+    "square",
     squared ? `${S(x)}² = ?` : `${S(x)} × ${S(x)} = ?`,
     y,
     `${m}² = ${m * m}, then two places: ${S(x)} × ${S(x)} = ${S(y)}`,
@@ -976,6 +1001,7 @@ function genDecHard(r: Rng): Made {
   const one = (k: number) => [add(p, rat(k, 10)), sub(p, rat(k, 10))];
   return made(
     "math.dec",
+    "long-mul",
     `${S(a)} × ${S(b)} = ?`,
     p,
     `${S(a)} × ${whole} = ${S(mul(a, I(whole)))}, ${S(a)} × ${S(part)} = ${S(mul(a, part))}, ${S(mul(a, I(whole)))} + ${S(mul(a, part))} = ${S(p)}`,
@@ -1061,6 +1087,7 @@ function genFracAddSub(r: Rng, c: Ctx): Made {
   const op = plus ? "+" : "−";
   return made(
     "math.frac",
+    plus ? "add" : "sub",
     `${F(a)} ${op} ${F(b)} = ?`,
     res,
     `common denominator ${lcm(a.d, b.d)}: ${fracWay(a, op, b)}`,
@@ -1097,7 +1124,7 @@ function genFracMissing(r: Rng, c: Ctx): Made {
       explain = `? = ${fracWay(hi, "−", lo)}`;
       slips = [nearFrac(x), [add(hi, lo)], acrossSlip(hi, "−", lo), nearOver(x, lcm(u.d, v.d))];
     }
-    if (x.n > 0 && x.d > 1 && x.d <= lim) return made("math.frac", prompt, x, explain, slips, { fmt: "frac" });
+    if (x.n > 0 && x.d > 1 && x.d <= lim) return made("math.frac", "missing", prompt, x, explain, slips, { fmt: "frac" });
   }
   return genFracAddSub(r, c);
 }
@@ -1124,6 +1151,7 @@ function genFracMulDiv(r: Rng, c: Ctx): Made {
     const tail = res.n === a.n * b.n && res.d === a.d * b.d ? "" : ` = ${F(res)}`;
     return made(
       "math.frac",
+      "mul",
       `${F(a)} × ${F(b)} = ?`,
       res,
       `multiply across, then cancel: ${F(a)} × ${F(b)} = ${raw}${tail}`,
@@ -1136,6 +1164,7 @@ function genFracMulDiv(r: Rng, c: Ctx): Made {
   const turned = b.n === 1 ? `${b.d}` : `${b.d}/${b.n}`;
   return made(
     "math.frac",
+    "div",
     `${F(a)} ÷ (${F(b)}) = ?`,
     res,
     `flip and multiply: ${F(a)} ÷ (${F(b)}) = ${F(a)} × ${turned} = ${raw}${tail}`,
@@ -1156,6 +1185,7 @@ function genFracOf(r: Rng, c: Ctx, missing: boolean): Made {
   if (missing) {
     return made(
       "math.frac",
+      "of-missing",
       `${F(f)} of ? = ${k}`,
       I(N),
       p === 1 ? `? = ${k} × ${q} = ${N}` : `one part is ${k} ÷ ${p} = ${m}, so ? = ${m} × ${q} = ${N}`,
@@ -1164,6 +1194,7 @@ function genFracOf(r: Rng, c: Ctx, missing: boolean): Made {
   }
   return made(
     "math.frac",
+    "of",
     `${F(f)} of ${N} = ?`,
     I(k),
     p === 1 ? `${N} ÷ ${q} = ${m}` : `${N} ÷ ${q} = ${m}, ${m} × ${p} = ${k}`,
@@ -1181,6 +1212,7 @@ function genFracIntDiv(r: Rng, c: Ctx): Made {
   const ans = q * m;
   return made(
     "math.frac",
+    "int-div",
     `${N} ÷ (${F(f)}) = ?`,
     I(ans),
     p === 1
@@ -1263,7 +1295,7 @@ function genPct(r: Rng, c: Ctx): Made {
   const pct = (v: number) => rat(v * N, 100);
   if (r.chance(c.missing)) {
     if (r.chance(0.5)) {
-      return made("math.pct", `?% of ${N} = ${k}`, I(p), `${k} ÷ ${N} = ${S(rat(k, N))}, so ? = ${p}`, [
+      return made("math.pct", "find-pct", `?% of ${N} = ${k}`, I(p), `${k} ÷ ${N} = ${S(rat(k, N))}, so ? = ${p}`, [
         Is(p - 1, p + 1, p - 5, p + 5),
         shifts(I(p)),
         p < 100 ? Is(100 - p) : Is(p - 10, p + 10),
@@ -1271,6 +1303,7 @@ function genPct(r: Rng, c: Ctx): Made {
     }
     return made(
       "math.pct",
+      "find-whole",
       `${p}% of ? = ${k}`,
       I(N),
       `1% is ${k} ÷ ${p} = ${S(rat(k, p))}, so ? = ${S(rat(k, p))} × 100 = ${N}`,
@@ -1280,7 +1313,7 @@ function genPct(r: Rng, c: Ctx): Made {
   // A neighbouring percentage: whole ones first, so the answer is not the only
   // whole number among the choices.
   const nearby = [p - 1, p + 1, p - 2, p + 2, p - 5, p + 5].map(pct);
-  return made("math.pct", `${p}% of ${N} = ?`, I(k), pctWay(p, N, k), [
+  return made("math.pct", p > 100 ? "over-100" : "of", `${p}% of ${N} = ?`, I(k), pctWay(p, N, k), [
     nearby.filter((v) => v.d === 1),
     p > 50 && p < 100 ? [pct(100 - p)] : Is(k - 10, k + 10),
     shifts(I(k)),
@@ -1301,6 +1334,7 @@ function genSq(r: Rng, c: Ctx): Made {
     const s = x * x;
     return made(
       "math.sq",
+      "ends-in-5",
       asProduct ? `${x} × ${x} = ?` : `${x}² = ?`,
       I(s),
       `ends in 5: ${n} × ${n + 1} = ${n * (n + 1)}, then 25 makes ${s}`,
@@ -1328,6 +1362,7 @@ function genSq(r: Rng, c: Ctx): Made {
     const other = 2 * x - R;
     return made(
       "math.sq",
+      R === 100 ? "near-100" : "square",
       asProduct ? `${x} × ${x} = ?` : `${x}² = ?`,
       I(s),
       `go to ${R}: ${x}² = ${R} × ${other} + ${k}² = ${R * other} + ${k * k} = ${s}`,
@@ -1341,7 +1376,7 @@ function genSq(r: Rng, c: Ctx): Made {
       if (x !== 10) break;
     }
     const s = x ** 3;
-    return made("math.sq", `${x}³ = ?`, I(s), `${x}³ = ${x} × ${x * x} = ${s}`, [
+    return made("math.sq", "cube", `${x}³ = ?`, I(s), `${x}³ = ${x} × ${x * x} = ${s}`, [
       Is((x - 1) ** 3, (x + 1) ** 3),
       Is(s + x * x, s - x * x),
       Is(s - 10, s + 10),
@@ -1364,7 +1399,7 @@ function genSq(r: Rng, c: Ctx): Made {
       e % 2 === 0
         ? `${base}${sup(e)} = ${base}${sup(e / 2)} × ${base}${sup(e / 2)} = ${base ** (e / 2)} × ${base ** (e / 2)} = ${s}`
         : `${base}${sup(e)} = ${base} × ${base}${sup(e - 1)} = ${base} × ${base ** (e - 1)} = ${s}`;
-    return made("math.sq", `${base}${sup(e)} = ?`, I(s), way, [
+    return made("math.sq", "power", `${base}${sup(e)} = ?`, I(s), way, [
       Is(base ** (e - 1), base ** (e + 1)),
       Is(s - 10, s + 10, s - 20, s + 20),
       Is(s - base, s + base),
@@ -1381,6 +1416,7 @@ function genSq(r: Rng, c: Ctx): Made {
   const mirror = u === 5 ? [] : Is(T + 10 - u);
   return made(
     "math.sq",
+    "root",
     `√${s} = ?`,
     I(x),
     `between ${T}² = ${T * T} and ${T + 10}² = ${(T + 10) ** 2}, ending in ${s % 10}: ${x}² = ${s}`,
@@ -1546,7 +1582,7 @@ function build(r: Rng, options: EngineOptions, of?: MathSkill): Question {
   const skill = of ?? pickSkill(r, style, options.skills);
   const lv = Math.min(4, Math.max(1, level + (style.size?.[skill] ?? 0)));
   const m = GEN[skill](r, { lv, missing: style.missing, decimals: decimalMix(style, lv) });
-  const base = { skill: m.skill, prompt: m.prompt, explain: m.explain };
+  const base = { skill: m.skill, tag: m.tag, prompt: m.prompt, explain: m.explain };
   // Typed when asked, fractions too: the answer box takes "19/24" (or "1 5/24"),
   // and grades it exactly.
   if (n === 0) return { kind: "number", ...base, answer: value(m.answer) };
@@ -1562,7 +1598,7 @@ function one(r: Rng, options: EngineOptions, of?: MathSkill): Question {
     }
   }
   mathDebug.fallbacks++;
-  return { kind: "number", skill: "math.add", prompt: "48 + 37 = ?", answer: 85, explain: "round 37 up to 40: 48 + 40 − 3 = 88 − 3 = 85" };
+  return { kind: "number", skill: "math.add", tag: "2d-2d", prompt: "48 + 37 = ?", answer: 85, explain: "round 37 up to 40: 48 + 40 − 3 = 88 − 3 = 85" };
 }
 
 /** The prompts a test has asked so far, by its random source: a test passes the

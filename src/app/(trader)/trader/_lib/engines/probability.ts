@@ -222,9 +222,24 @@ type Made = {
   frac?: boolean;
 };
 
-export type Problem = Made & { family: string; skill: string; level: number };
+export type Problem = Made & { family: string; skill: string; level: number; tag: string };
 
+/** `id` is the skill's short name, a dot, then the family's own name
+ * ("count.sum" in prob.count). That own name is the tag its questions carry,
+ * which the stats keep for good: a family is never renamed, and a new one gets
+ * a new name and a line in _lib/kinds/probability.ts. */
 type Family = { id: string; skill: string; level: number; make: (r: Rng, lv: number) => Made };
+
+/** A family's tag for the stats: its id without the skill's short name, in
+ * kebab case ("count.sum" → "sum", "geom.first" → "first"). */
+function tagOf(f: Family): string {
+  const short = f.skill.slice(f.skill.indexOf(".") + 1);
+  const rest = f.id.startsWith(`${short}.`) ? f.id.slice(short.length + 1) : f.id;
+  return rest
+    .replace(/([a-z0-9])([A-Z])/g, "$1-$2")
+    .replace(/[^A-Za-z0-9-]+/g, "-")
+    .toLowerCase();
+}
 
 const byLevel = <T,>(lv: number, l1: T, l2: T, l3: T): T => (lv <= 1 ? l1 : lv === 2 ? l2 : l3);
 
@@ -2638,7 +2653,7 @@ function snug(v: Frac, dp: number, tight: boolean): boolean {
 }
 
 function typed(p: Problem): Question {
-  const base = { skill: p.skill, explain: p.explain };
+  const base = { skill: p.skill, tag: p.tag, explain: p.explain };
   const x = toNumber(p.value);
   if (p.kind === "int") return { ...base, kind: "number", prompt: `${p.prompt}\nanswer with a whole number.`, answer: x };
   const ax = Math.abs(x);
@@ -2725,7 +2740,7 @@ export function toQuestion(p: Problem, r: Rng, o: EngineOptions = {}): Question 
   const want = o.choices ?? 4;
   if (!(want > 0)) return typed(p);
   const n = Math.min(6, Math.max(2, Math.round(want)));
-  const base = { skill: p.skill, explain: p.explain };
+  const base = { skill: p.skill, tag: p.tag, explain: p.explain };
   if ((p.kind ?? "prob") === "prob" && p.frac && !p.tight && p.value.d <= BigInt(400) && r.chance(o.style === "optiver" ? 0.3 : 0.4)) {
     const f = fractionChoices(p, r, n);
     if (f) return { ...base, kind: "choice", prompt: p.prompt, choices: f.choices, answer: f.answer };
@@ -2770,7 +2785,7 @@ export function makeProblem(r: Rng, o: EngineOptions = {}): Problem {
   const family = r.pick(families);
   const made = family.make(r, lv);
   const explain = made.explain.replace(/= ≈/g, "≈").replace(/(\d+\/\d+) = \1(?![\d/])/g, "$1");
-  return { ...made, explain, family: family.id, skill, level: lv };
+  return { ...made, explain, family: family.id, skill, level: lv, tag: tagOf(family) };
 }
 
 /** Both the problem (with its exact answer and numbers, for checking) and the
@@ -2780,9 +2795,11 @@ export function build(r: Rng, o: EngineOptions = {}): { problem: Problem; questi
   return { problem, question: toQuestion(problem, r, o) };
 }
 
+// A count.differ question, so it carries that family's tag.
 const FALLBACK: Question = {
   kind: "choice",
   skill: "prob.count",
+  tag: "differ",
   prompt: "two fair 8-sided dice are rolled. what is the probability that they show different numbers?",
   choices: ["1/8", "7/9", "7/8", "63/64"],
   answer: 2,

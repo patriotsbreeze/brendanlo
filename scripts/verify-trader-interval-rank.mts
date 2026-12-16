@@ -13,12 +13,18 @@
  * Rank: 3 seeds × 300 questions. Every statement's probability is counted
  * again by brute force (every roll, every flip sequence, every hand; a walk
  * step by step), the order is a permutation, it is the order of those
- * probabilities, and neighbours are at least 0.02 apart. */
+ * probabilities, and neighbours are at least 0.02 apart.
+ *
+ * Kinds: every question of both engines has a tag matching KIND_TAG, its
+ * "skill.tag" is named in _lib/kinds/interval.ts or _lib/kinds/rank.ts, and
+ * every kind named there comes up. */
 
-import { grade, intervalPoints, rng, type IntervalQ } from "../src/app/(trader)/trader/_lib/questions.ts";
+import { grade, intervalPoints, KIND_TAG, rng, type IntervalQ } from "../src/app/(trader)/trader/_lib/questions.ts";
 import { SKILL_IDS } from "../src/app/(trader)/trader/_lib/skills.ts";
 import { intervalEngine, makeInterval, parseAmount, type IntervalSpec } from "../src/app/(trader)/trader/_lib/engines/interval.ts";
 import { makeRank, rankEngine, type RankEvent } from "../src/app/(trader)/trader/_lib/engines/rank.ts";
+import { INTERVAL_KINDS } from "../src/app/(trader)/trader/_lib/kinds/interval.ts";
+import { RANK_KINDS } from "../src/app/(trader)/trader/_lib/kinds/rank.ts";
 
 let failures = 0;
 const fail = (msg: string) => {
@@ -27,6 +33,19 @@ const fail = (msg: string) => {
 };
 
 const SEEDS = [1, 2, 3];
+
+/** The kinds seen, by "skill.tag". */
+const kindsSeen = new Set<string>();
+/** A question's tag is well formed and its kind is one `kinds` names. */
+function checkKind(where: string, q: { skill: string; tag?: string }, kinds: Readonly<Record<string, string>>) {
+  if (q.tag === undefined || !KIND_TAG.test(q.tag)) {
+    fail(`${where}: tag ${JSON.stringify(q.tag)}`);
+    return;
+  }
+  const id = `${q.skill}.${q.tag}`;
+  kindsSeen.add(id);
+  if (!Object.hasOwn(kinds, id)) fail(`${where}: kind ${id} has no name in _lib/kinds`);
+}
 const PER = 300;
 const B = BigInt;
 
@@ -411,6 +430,10 @@ for (const skill of intervalEngine.skills) {
         continue;
       }
       if (q.skill !== skill || !SKILL_IDS.has(q.skill)) fail(`${where}: skill ${q.skill}`);
+      checkKind(where, q, INTERVAL_KINDS);
+      // The tag is the family that made it ("prob.doubleSix" -> "double-six").
+      const family = spec.family === "fermi.factorialDigits" ? "fermi.digits" : spec.family;
+      if (q.tag !== family.split(".")[1].replace(/[A-Z]/g, (c) => "-" + c.toLowerCase())) fail(`${where}: tag ${q.tag}`);
       if (!q.prompt || !q.explain || /NaN|undefined|Infinity|null/.test(q.prompt + q.explain)) fail(`${where}: text "${q.prompt}" / "${q.explain}"`);
       const a = q.answer;
       if (!Number.isFinite(a)) fail(`${where}: answer ${a}`);
@@ -707,6 +730,8 @@ for (const seed of SEEDS) {
     const served = rankEngine.make(again, i, options);
     if (JSON.stringify(served) !== JSON.stringify(q)) fail(`${where}: the engine served a different question for the same seed`);
     if (q.kind !== "rank" || q.skill !== "rank.prob") fail(`${where}: ${q.kind} ${q.skill}`);
+    checkKind(where, q, RANK_KINDS);
+    if (q.tag !== fam.replace(/^cards\d$/, "cards")) fail(`${where}: tag ${q.tag} for ${fam}`);
     if (!q.prompt || !q.explain || /NaN|undefined|Infinity/.test(q.prompt + q.explain + q.items.join(""))) fail(`${where}: text`);
     const n = q.items.length;
     if (n < 3 || n > 4) fail(`${where}: ${n} items`);
@@ -748,12 +773,17 @@ for (const seed of SEEDS) {
 
 // ----------------------------------------------------------------- report
 
+for (const id of Object.keys({ ...INTERVAL_KINDS, ...RANK_KINDS })) {
+  if (!kindsSeen.has(id)) fail(`kind ${id} is named in _lib/kinds but never came up`);
+}
+
 times.sort((a, b) => a - b);
 const p99 = times[Math.floor(times.length * 0.99)];
 if (p99 > 5) fail(`making a question takes ${p99.toFixed(2)} ms at the 99th percentile`);
 
 for (const [skill, fams] of families) console.log(`${skill}: ${[...fams].sort().join(", ")}`);
 console.log(`rank.prob: ${[...rankFamilies].map(([f, c]) => `${f} ×${c}`).join(", ")} (${walkPeriodic} walks with a node it cannot be on)`);
+console.log(`kinds: ${kindsSeen.size} seen, ${Object.keys(INTERVAL_KINDS).length} interval and ${Object.keys(RANK_KINDS).length} rank named`);
 console.log(
   `${intervalCount} interval and ${rankCount} rank questions; make() median ${times[Math.floor(times.length / 2)].toFixed(3)} ms, p99 ${p99.toFixed(2)} ms, max ${times.at(-1)!.toFixed(2)} ms`,
 );
