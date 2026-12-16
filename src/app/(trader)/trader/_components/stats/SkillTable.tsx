@@ -1,5 +1,7 @@
 "use client";
 
+import { useState } from "react";
+import type { KindRow } from "../../_lib/breakdown";
 import { AREAS, type Area } from "../../_lib/skills";
 import {
   accuracyOf,
@@ -17,49 +19,94 @@ const ORDER = Object.keys(AREAS) as Area[];
 
 /** Every skill that came up, by area: how many answers, the share right, the
  * median time of the right ones against the pace that keeps up, and the last
- * 14 days against before. */
-export function SkillTable({ rows }: { rows: readonly SkillRow[] }) {
+ * 14 days against before. Given kinds, each skill can open into its kinds of
+ * question, each against the rest of its skill; `open` starts them shown. */
+export function SkillTable({
+  rows,
+  kinds = [],
+  open = false,
+}: {
+  rows: readonly SkillRow[];
+  kinds?: readonly KindRow[];
+  open?: boolean;
+}) {
+  const [showKinds, setShowKinds] = useState(open);
   const areas = ORDER.filter((a) => rows.some((r) => r.skill.area === a));
   return (
-    <div className="scroll">
-      <table className="rows tsSkills">
-        <thead>
-          <tr>
-            <th scope="col">skill</th>
-            <th scope="col" className="right">
-              answers
-            </th>
-            <th scope="col">right</th>
-            <th scope="col" className="right">
-              median
-            </th>
-            <th scope="col" className="right">
-              <abbr title="right answers against the pace that keeps up: the skill's benchmark, or more on a firm test that gives more time a question">
-                pace
-              </abbr>
-            </th>
-            <th scope="col" className="right">
-              last 14 days
-            </th>
-          </tr>
-        </thead>
-        {areas.map((area) => (
-          <tbody key={area}>
-            <tr className="tsArea">
-              <th scope="colgroup" colSpan={6}>
-                {AREAS[area].name}{" "}
-                <span className="note">· keeping up is {benchText(rows.filter((r) => r.skill.area === area))} a right answer</span>
+    <>
+      {kinds.length > 0 && (
+        <p className="note tsKindToggle">
+          <button type="button" className="link" aria-pressed={showKinds} onClick={() => setShowKinds(!showKinds)}>
+            {showKinds ? "hide" : "show"} each kind of question ({kinds.length})
+          </button>
+        </p>
+      )}
+      <div className="scroll">
+        <table className="rows tsSkills">
+          <thead>
+            <tr>
+              <th scope="col">skill</th>
+              <th scope="col" className="right">
+                answers
+              </th>
+              <th scope="col">right</th>
+              <th scope="col" className="right">
+                median
+              </th>
+              <th scope="col" className="right">
+                <abbr title="right answers against the pace that keeps up: the skill's benchmark, or more on a firm test that gives more time a question">
+                  pace
+                </abbr>
+              </th>
+              <th scope="col" className="right">
+                last 14 days
               </th>
             </tr>
-            {rows
-              .filter((r) => r.skill.area === area)
-              .map((r) => (
-                <Row key={r.skill.id} row={r} />
-              ))}
-          </tbody>
-        ))}
-      </table>
-    </div>
+          </thead>
+          {areas.map((area) => (
+            <tbody key={area}>
+              <tr className="tsArea">
+                <th scope="colgroup" colSpan={6}>
+                  {AREAS[area].name}{" "}
+                  <span className="note">· keeping up is {benchText(rows.filter((r) => r.skill.area === area))} a right answer</span>
+                </th>
+              </tr>
+              {rows
+                .filter((r) => r.skill.area === area)
+                .flatMap((r) => [
+                  <Row key={r.skill.id} row={r} />,
+                  ...(showKinds
+                    ? kinds.filter((k) => k.skill.id === r.skill.id).map((k) => <KindLine key={k.id} row={k} />)
+                    : []),
+                ])}
+            </tbody>
+          ))}
+        </table>
+      </div>
+    </>
+  );
+}
+
+/** A kind of question under its skill: the last column is its share right
+ * against the rest of the skill, in points. */
+function KindLine({ row }: { row: KindRow }) {
+  const low = row.n >= MIN_ANSWERS && row.accuracy < AIM;
+  return (
+    <tr className="tsKind">
+      <th scope="row" className="tsSkillName">
+        <span className="srOnly">{row.skill.name}: </span>
+        {row.name}
+      </th>
+      <td className="right">{row.n}</td>
+      <td className="tsRight">
+        <Meter value={row.accuracy} low={low} />
+        {pct(row.accuracy)}
+        {row.n < MIN_ANSWERS && <span className="note"> (few)</span>}
+      </td>
+      <td className="right">{secs(row.medianMs)}</td>
+      <td className={isSlow(row) ? "right tsSlow" : "right"}>{row.speed === null ? "–" : times(row.speed)}</td>
+      <td className="right note">{row.rest === null ? "–" : `${pointsText(row.accuracy - row.rest)} on the rest`}</td>
+    </tr>
   );
 }
 
