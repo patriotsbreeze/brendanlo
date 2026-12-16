@@ -23,10 +23,47 @@ export type Term = { n: number; d: number };
  * fractions written in lowest terms, the values following the rule. */
 export type Shape = "int" | "raw" | "value";
 
+/** Each maker's kind tag, for the stats: the question's tag, stored with its
+ * skill as "seq.arith.second", so a tag here is never renamed or reused. The
+ * names a reader sees are in _lib/kinds/sequence.ts. */
+const TAGS = {
+  "arith.const": "constant",
+  "arith.second": "second",
+  "arith.geomdiff": "geom-diff",
+  "arith.third": "third",
+  "geom.const": "constant",
+  "geom.alt": "alternating",
+  "geom.growing": "growing",
+  "geom.affine": "affine",
+  "alt.two": "two-steps",
+  "alt.growing": "growing",
+  "alt.three": "three-steps",
+  "inter.two": "two-series",
+  "inter.dep": "dependent",
+  "rec.fib": "fibonacci",
+  "rec.linear": "linear",
+  "rec.shift": "fibonacci-offset",
+  "rec.product": "product",
+  "frac.simple": "num-den-steps",
+  "frac.mixed": "num-den-mixed",
+  "frac.named": "num-den-famous",
+  "frac.valuestep": "value-step",
+  "frac.valuegeom": "value-ratio",
+  "frac.interleaved": "two-series",
+  "poly.squares": "squares",
+  "poly.closed": "closed-form",
+  "poly.primes": "primes",
+  "poly.primediff": "prime-diff",
+  "poly.squarediff": "square-diff",
+  "poly.primesq": "prime-squares",
+} as const;
+type Family = keyof typeof TAGS;
+
 export type Gen = {
   skill: SeqSkill;
-  /** Which maker, e.g. "inter.two", for the verify script's coverage. */
-  family: string;
+  /** Which maker, e.g. "inter.two", for the verify script's coverage; its
+   * question's tag is TAGS[family]. */
+  family: Family;
   shape: Shape;
   /** The shown terms, then the answer. */
   terms: Term[];
@@ -318,7 +355,7 @@ const sign = (r: Rng, p = 0.5) => (r.chance(p) ? -1 : 1);
 /** A whole-number sequence of m shown terms plus the answer. */
 function ints(
   skill: SeqSkill,
-  family: string,
+  family: Family,
   seeds: readonly number[],
   m: number,
   next: (k: number, prev: readonly number[]) => number,
@@ -697,7 +734,7 @@ function recWords(p: number, q: number, c: number, a: number, b: number): string
   return `each term is ${p} × the one before + ${q} × the one before that: ${p} × ${arg(b)} + ${q} × ${arg(a)}`;
 }
 
-function recMaker(family: string, pick: (r: Rng, level: number) => { p: number; q: number; c: number; seeds: [number, number]; m: number }): Maker {
+function recMaker(family: Family, pick: (r: Rng, level: number) => { p: number; q: number; c: number; seeds: [number, number]; m: number }): Maker {
   return (r, level) => {
     const { p, q, c, seeds, m } = pick(r, level);
     const g = ints("seq.rec", family, seeds, m, (k, t) => p * t[k - 1] + q * t[k - 2] + c,
@@ -743,7 +780,7 @@ const recProduct: Maker = (r, level) => {
 
 /** A fraction sequence of m shown terms plus the answer. */
 function fracs(
-  family: string,
+  family: Family,
   shape: Shape,
   seeds: readonly Term[],
   m: number,
@@ -793,7 +830,7 @@ function part(r: Rng, kind: "step" | "alt" | "double" | "square" | "prime", lo: 
   return { at: (k) => PRIMES[i + k], words: () => "the primes" };
 }
 
-function partsGen(family: string, N: Part, D: Part, m: number): Gen | null {
+function partsGen(family: Family, N: Part, D: Part, m: number): Gen | null {
   const at = (k: number) => frac(N.at(k), D.at(k));
   // Written fractions that are whole numbers (4/1, 14/14, 16/4) read oddly.
   for (let k = 0; k <= m; k++) if (at(k).n % at(k).d === 0) return null;
@@ -1133,8 +1170,9 @@ function pose(g: Gen, r: Rng, choices: number, cap: number): Question | null {
   const prompt = `${terms(shown, g.shape)}, …\nwhat comes next?`;
   const ansText = showTerm(answer, g.shape);
   const explain = g.explain;
+  const tag = TAGS[g.family];
   if (choices === 0 && g.shape === "int") {
-    const q: NumberQ = { kind: "number", skill: g.skill, prompt, explain, answer: answer.n };
+    const q: NumberQ = { kind: "number", skill: g.skill, tag, prompt, explain, answer: answer.n };
     return q;
   }
   const want = choices === 0 ? 4 : choices;
@@ -1179,6 +1217,7 @@ function pose(g: Gen, r: Rng, choices: number, cap: number): Question | null {
   const q: ChoiceQ = {
     kind: "choice",
     skill: g.skill,
+    tag,
     prompt,
     explain,
     choices: order.map((t) => showTerm(t, g.shape)),
@@ -1228,14 +1267,16 @@ export function sequenceQuestion(r: Rng, i: number, options: EngineOptions): { q
   return { q: fallback(choices), gen: null };
 }
 
-/** Never needed in practice: a constant step, which is always clear. */
+/** Never needed in practice: a constant step, which is always clear (so its
+ * kind is arithConst's). */
 function fallback(choices: number): Question {
   const t = [3, 10, 17, 24, 31];
   const prompt = `${list(t)}, …\nwhat comes next?`;
   const explain = "the same step, +7, each time; next is 31 + 7 = 38";
-  if (choices === 0) return { kind: "number", skill: "seq.arith", prompt, explain, answer: 38 };
+  const tag = TAGS["arith.const"];
+  if (choices === 0) return { kind: "number", skill: "seq.arith", tag, prompt, explain, answer: 38 };
   const all = ["38", "37", "39", "45", "36", "40", "48", "28"].slice(0, Math.max(2, choices || 4));
-  return { kind: "choice", skill: "seq.arith", prompt, explain, choices: all, answer: 0 };
+  return { kind: "choice", skill: "seq.arith", tag, prompt, explain, choices: all, answer: 0 };
 }
 
 export const sequenceEngine: Engine = {

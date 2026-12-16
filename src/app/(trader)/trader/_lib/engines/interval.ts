@@ -164,6 +164,27 @@ const calcQ = (expr: string, answer: number, explain: string) =>
 const probQ = (prompt: string, answer: number, explain: string) =>
   q("est.prob", prompt, answer, explain, { scale: "absolute", span: 0.5 });
 
+/** The question's kind tag, from the family in its spec: "calc.mul2" -> "mul2",
+ * "prob.doubleSix" -> "double-six", "fermi.gridSquares" -> "grid-squares".
+ * Tags are stored with every answer, so a spec family is never renamed; each
+ * one's name is in _lib/kinds/interval.ts. The n! fallback of fermi.digits
+ * (all but never made) counts as "digits". */
+function kindTag(family: string): string {
+  if (family === "fermi.factorialDigits") return "digits";
+  return family.slice(family.indexOf(".") + 1).replace(/[A-Z]/g, (c) => "-" + c.toLowerCase());
+}
+
+/** The families, each question tagged with its kind. */
+function tagged(families: Family[]): Family[] {
+  return families.map((f) => ({
+    ...f,
+    make(r, level) {
+      const made = f.make(r, level);
+      return { q: { ...made.q, tag: kindTag(made.spec.family) }, spec: made.spec };
+    },
+  }));
+}
+
 /** Round each factor to a nice number, multiply, then nudge by the percentages. */
 function productExplain(factors: number[], answer: number): string {
   const rounded = factors.map(nice);
@@ -223,7 +244,7 @@ function upperTail(z: number): number {
 
 // ------------------------------------------------------------------ est.calc
 
-const calc: Family[] = [
+const calc: Family[] = tagged([
   {
     id: "calc.mul2",
     skill: "est.calc",
@@ -328,7 +349,7 @@ const calc: Family[] = [
       return { q: calcQ(`${fmt(a)} ÷ ${b}`, answer, explain), spec: { family: "calc.div", args: [a, b] } };
     },
   },
-];
+]);
 
 // ------------------------------------------------------------------ est.prob
 
@@ -338,7 +359,7 @@ const CARD_KINDS: { good: number; one: string }[] = [
   { good: 12, one: "a face card (jack, queen or king)" },
 ];
 
-const probability: Family[] = [
+const probability: Family[] = tagged([
   {
     id: "prob.sixes",
     skill: "est.prob",
@@ -537,11 +558,11 @@ const probability: Family[] = [
       };
     },
   },
-];
+]);
 
 // ---------------------------------------------------------------- est.growth
 
-const growth: Family[] = [
+const growth: Family[] = tagged([
   {
     id: "growth.seq",
     skill: "est.growth",
@@ -739,7 +760,7 @@ const growth: Family[] = [
       };
     },
   },
-];
+]);
 
 // ----------------------------------------------------------------- est.fermi
 
@@ -777,7 +798,7 @@ function fibBig(n: number): bigint {
 
 const LOG10: Record<number, number> = { 2: 0.301, 3: 0.477, 7: 0.845 };
 
-const fermi: Family[] = [
+const fermi: Family[] = tagged([
   {
     id: "fermi.seconds",
     skill: "est.fermi",
@@ -956,7 +977,7 @@ const fermi: Family[] = [
       };
     },
   },
-];
+]);
 
 export const INTERVAL_FAMILIES: readonly Family[] = [...calc, ...probability, ...growth, ...fermi];
 

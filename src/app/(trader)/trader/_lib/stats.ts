@@ -1,7 +1,7 @@
 import { share, type Attempt } from "./attempts.ts";
 import { drillById, FIRM_DRILLS, focusDrill, type DrillSpec } from "./drills.ts";
 import { MARKET_DRILLS } from "./market.ts";
-import { AREAS, SKILLS, type Area, type Skill } from "./skills.ts";
+import { AREAS, skillIdOf, SKILLS, type Area, type Skill } from "./skills.ts";
 
 /* Everything the stats tab shows, added up from attempts: how each test went
  * over time, how each skill goes, where the weak spots are, how ready you are
@@ -98,7 +98,7 @@ export function median(values: readonly number[]): number | null {
   return s.length % 2 ? s[mid] : (s[mid - 1] + s[mid]) / 2;
 }
 
-const mean = (values: readonly number[]) => values.reduce((sum, v) => sum + v, 0) / values.length;
+export const mean = (values: readonly number[]) => values.reduce((sum, v) => sum + v, 0) / values.length;
 
 // --------------------------------------------------------- drill series
 
@@ -245,7 +245,7 @@ export const RECENT_DAYS = 14;
 
 export type Tally = { n: number; right: number; wrong: number; skipped: number };
 
-const zero = (): Tally => ({ n: 0, right: 0, wrong: 0, skipped: 0 });
+export const zero = (): Tally => ({ n: 0, right: 0, wrong: 0, skipped: 0 });
 
 /** right / every answer, skips and timeouts included; null with none. */
 export const accuracyOf = (t: Tally) => (t.n ? t.right / t.n : null);
@@ -270,7 +270,7 @@ export type SkillRow = Tally & {
   before: Tally;
 };
 
-function tallyOne(t: Tally, outcome: 1 | 0 | -1) {
+export function tallyOne(t: Tally, outcome: 1 | 0 | -1) {
   t.n++;
   if (outcome === 1) t.right++;
   else if (outcome === 0) t.wrong++;
@@ -290,7 +290,8 @@ export function skillRows(
   const tallies = new Map<string, { t: Tally; ms: number[]; ratio: number[]; paces: Set<number>; last: string }>();
   for (const a of attempts) {
     const drill = drillById(a.test);
-    for (const [skill, ms, outcome] of a.items) {
+    for (const [stored, ms, outcome] of a.items) {
+      const skill = skillIdOf(stored);
       let s = tallies.get(skill);
       if (!s) tallies.set(skill, (s = { t: zero(), ms: [], ratio: [], paces: new Set(), last: a.day }));
       tallyOne(s.t, outcome);
@@ -307,7 +308,8 @@ export function skillRows(
   const from = addDays(today, -(RECENT_DAYS - 1));
   const split = new Map<string, { recent: Tally; before: Tally }>();
   for (const a of history) {
-    for (const [skill, , outcome] of a.items) {
+    for (const [stored, , outcome] of a.items) {
+      const skill = skillIdOf(stored);
       let s = split.get(skill);
       if (!s) split.set(skill, (s = { recent: zero(), before: zero() }));
       tallyOne(a.day >= from ? s.recent : s.before, outcome);
@@ -390,13 +392,16 @@ export function drillFor(skill: Skill): DrillSpec | null {
 /** Slower than the benchmark by more than the slack. */
 export const isSlow = (row: Pick<SkillRow, "speed">) => row.speed !== null && row.speed > SLOW;
 
+/** What weakness() and isWeak() read: a skill's row, or a kind's. */
+export type Judged = Pick<SkillRow, "n" | "accuracy" | "speed" | "lastDay">;
+
 /** Is a skill weak at all? Below the aim, or clearly slower than its
  * benchmark. Only then is it listed; how long since it was practised only
  * ranks it. */
-export const isWeak = (row: SkillRow) => row.n >= MIN_ANSWERS && (row.accuracy < AIM || isSlow(row));
+export const isWeak = (row: Judged) => row.n >= MIN_ANSWERS && (row.accuracy < AIM || isSlow(row));
 
 /** The weakness score of a skill, and its parts. See WeakSpot. */
-export function weakness(row: SkillRow, today: string) {
+export function weakness(row: Judged, today: string) {
   const daysSince = Math.max(0, daysBetween(row.lastDay, today));
   const parts = {
     miss: 1 - row.accuracy,
@@ -419,7 +424,7 @@ export function secs(ms: number | null): string {
 /** "1.04×", "2.6×", "12×" */
 export const times = (v: number) => `${v < 1.995 ? v.toFixed(2) : v < 9.95 ? v.toFixed(1) : Math.round(v)}×`;
 
-const ago = (days: number) => (days === 0 ? "today" : days === 1 ? "yesterday" : `${days} days ago`);
+export const ago = (days: number) => (days === 0 ? "today" : days === 1 ? "yesterday" : `${days} days ago`);
 
 /** A sentence or three on why a skill is listed, from its own numbers. */
 export function whyOf(row: SkillRow, daysSince: number): string {
