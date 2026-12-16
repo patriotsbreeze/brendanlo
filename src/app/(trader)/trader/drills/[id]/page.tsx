@@ -154,6 +154,11 @@ export default async function DrillPage({ params }: Props) {
         </dd>
       </dl>
 
+      <p className="note">
+        <TLink href={`/trader/stats/drills/${drill.id}`}>your stats on it</TLink>: score over time, weak kinds of
+        question, where the points go.
+      </p>
+
       {areas.map((area) => (
         <Lesson key={area} area={area} compact />
       ))}

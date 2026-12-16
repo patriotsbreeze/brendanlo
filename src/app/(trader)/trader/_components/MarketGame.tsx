@@ -597,8 +597,8 @@ function Summary({
         <button type="button" className="button" onClick={onAgain}>
           again
         </button>
-        <TLink href="/trader/stats" className="link">
-          your stats
+        <TLink href={`/trader/stats/drills/${spec.id}`} className="link">
+          your stats on it
         </TLink>
       </div>
     </div>

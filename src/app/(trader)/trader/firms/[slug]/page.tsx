@@ -49,12 +49,24 @@ export default async function FirmPage({ params }: Props) {
         )}
       </dl>
 
-      {drills.length > 0 && (
-        <section className="section">
-          <h2>practise it</h2>
+      <section className="section">
+        <h2>practise it</h2>
+        {drills.length > 0 ? (
           <FirmProgress drills={drills} />
-        </section>
-      )}
+        ) : (
+          <p>
+            {firm.name} gives no timed test to simulate, so practise what its plan below names: the drills, and
+            the market-making games.
+          </p>
+        )}
+        <p>
+          <TLink href={`/trader/stats/firms/${firm.slug}`}>your {firm.name} stats</TLink>
+          <span className="note">
+            {" "}
+            · readiness, weak spots on the skills it tests down to the kind of question, and each test over time
+          </span>
+        </p>
+      </section>
 
       <section className="section">
         <h2>the process</h2>

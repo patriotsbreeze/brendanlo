@@ -188,20 +188,27 @@ and graphed, and can be handed over from the browser after logging in.
 | `_lib/questions.ts` | The question kinds, the seeded random source, grading, interval scoring and the arbitrage check. |
 | `_lib/engines/` | The question makers: math, sequence, probability, interval, rank, orderbook, memory, and `mix` for tests with sections. Every answer is computed. |
 | `_lib/market.ts` | The market-making games' logic. |
-| `_lib/attempts.ts` | An attempt (one finished test) and its per-question items `[skill, ms, outcome, points]`, and their validation. |
+| `_lib/attempts.ts` | An attempt (one finished test) and its per-question items `[skill, ms, outcome, points]`, and their validation. An item's skill carries its question's kind after it (`prob.count.sum`). |
+| `_lib/kinds/` | The name of every kind of question, one file per engine, by id (`math.mul.2d-1d`). Engines tag each question with its kind; ids are stored, never renamed. |
 | `_lib/stats.ts` | Per-test series, per-skill accuracy and speed, weak spots, firm readiness, streaks. |
+| `_lib/breakdown.ts` | One test's, one firm's and one kind's stats: kind rows and weak kinds, where a test's points go, how it holds up from the first question to the last. |
+| `_lib/firmPrep.ts` | What each firm's stats cover, worked out at build: its tests, the drills its guide names, the skills they ask. |
 | `_lib/hosts.ts` | trader.brendanlo.dev and trading.brendanlo.dev, which `next.config.ts` rewrites to these pages. brendanlo.dev/trading redirects here. |
 | `api/attempts/` | Read and record attempts, through `zetamath_trader_read` and `zetamath_trader_save`. |
 | `_components/` | The runner (any engine's test, exactly as timed and scored), inputs per kind of question, the review, the market game, stats, firm progress. |
 
 - **Database.** The same Supabase project and accounts as zetamath: one table,
   `zetamath.trader_attempts`, and two functions, in
-  `supabase/migrations/20261215000000_trader.sql`. Same limits as runs: 20,000
-  attempts an account, 1,000 and `answers_limit()` items a day, the owner apart.
+  `supabase/migrations/20261215000000_trader.sql`. 5,000 attempts and 100,000
+  questions an account, the owner too; 1,000 attempts and `answers_limit()` items
+  a day, the owner apart.
 - **Short names.** trader.brendanlo.dev and trading.brendanlo.dev must be domains
   of the Vercel project, and origins of the Google client, like zetamath's.
+- **Stats.** `/trader/stats` adds everything up; `/trader/stats/drills/<id>` is one
+  test's or game's own (weak kinds, where the points go, pace from the first
+  question to the last, every attempt), `/trader/stats/firms/<slug>` one firm's.
 - `npm run test:trader` checks the database functions; `scripts/verify-trader-*.mts`
-  check each engine's answers, the market game and the stats.
+  check each engine's answers and kinds, the market game and the stats.
 
 ## Deploy
 
