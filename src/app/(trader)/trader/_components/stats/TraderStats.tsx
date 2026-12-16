@@ -2,6 +2,7 @@
 
 import { useSearchParams } from "next/navigation";
 import { useMemo } from "react";
+import { kindRows, type FirmPrep } from "../../_lib/breakdown";
 import {
   counted,
   DEFAULT_SPAN,
@@ -9,7 +10,6 @@ import {
   inSpan,
   isSpan,
   pct,
-  prettyFirm,
   RECENT,
   skillRows,
   SPAN_NAME,
@@ -19,24 +19,27 @@ import {
   summary,
   AIM,
   MIN_ANSWERS,
-  type DrillSeries,
   type Span,
 } from "../../_lib/stats";
 import { TLink } from "../TLink";
 import { useTrader } from "../TraderProvider";
 import { ActivityStrip } from "./ActivityStrip";
-import { DrillChart } from "./DrillChart";
-import { FIRM_NAMES, pointsText, Stat, useToday } from "./kit";
+import { FirmTable } from "./FirmTable";
+import { Stat, useToday } from "./kit";
 import { NextUp } from "./NextUp";
 import { ReadinessList } from "./ReadinessList";
+import { SeriesFigure } from "./SeriesFigure";
 import { SkillTable } from "./SkillTable";
+import { WeakKindList } from "./WeakKindList";
 import { WeakSpotList } from "./WeakSpotList";
 
 /** The stats tab: what to do next, then for the period picked (kept in the
  * address as ?span=7d|30d|all) the totals, weak spots, skills and each test
- * over time; then firm readiness and practice, which have their own windows.
- * Logged out, it is this browser's attempts. */
-export function TraderStats() {
+ * over time, down to the kind of question; then firm readiness, every firm
+ * (each opening its own stats) and practice, which have their own windows.
+ * Logged out, it is this browser's attempts. `preps` says what each firm's
+ * stats cover, worked out on the server. */
+export function TraderStats({ preps }: { preps: readonly FirmPrep[] }) {
   const { status, username, attempts } = useTrader();
   const params = useSearchParams();
   const today = useToday();
@@ -54,6 +57,7 @@ export function TraderStats() {
   const shown = useMemo(() => inSpan(attempts, span, today), [attempts, span, today]);
   const sum = useMemo(() => summary(shown), [shown]);
   const rows = useMemo(() => skillRows(shown, today, all), [shown, today, all]);
+  const kinds = useMemo(() => kindRows(shown), [shown]);
   const series = useMemo(() => drillSeries(shown), [shown]);
   const days = useMemo(() => [...new Set(all.map((a) => a.day))], [all]);
 
@@ -94,7 +98,7 @@ export function TraderStats() {
       <h1 className="srOnly">your stats</h1>
       {status === "error" && (
         <p role="status" className="note loadNote">
-          couldn&rsquo;t reach the server, so some attempts may be missing. reload to try again.
+          couldn’t reach the server, so some attempts may be missing. reload to try again.
         </p>
       )}
       {whose}
@@ -150,27 +154,39 @@ export function TraderStats() {
 
           <section className="statPart">
             <h2>weak spots</h2>
-            <WeakSpotList rows={rows} today={today} />
+            <WeakSpotList rows={rows} today={today} kinds={kinds} />
             <p className="caption">
               worst first, by a weakness score out of 5: three times the share you missed (skips and running
               out of time count as misses), plus how slow your right answers are (0 at the pace that keeps
               up, 1 at four times it), plus how long since you practised it (1 at {STALE_DAYS} days or
               more). a skill needs {MIN_ANSWERS} answers to be judged, and is listed only if under {pct(AIM)}{" "}
-              right or more than 10% slower than that pace.
+              right or more than 10% slower than that pace. under each, the kinds of question it is mostly
+              down to.
+            </p>
+          </section>
+
+          <section className="statPart">
+            <h2>the exact kinds of question</h2>
+            <WeakKindList rows={kinds} today={today} />
+            <p className="caption">
+              each skill’s questions come in kinds (sums of dice, two-digit × two-digit, second
+              differences), judged the same way as skills, and against the rest of their skill. this is the
+              thing to fix, not the whole skill. answers from before kinds were kept count for skills only.
             </p>
           </section>
 
           <section className="statPart">
             <h2>by skill</h2>
-            <SkillTable rows={rows} />
+            <SkillTable rows={rows} kinds={kinds} />
             <p className="caption">
               right counts skips and timeouts as misses; red is under {pct(AIM)} with {MIN_ANSWERS} or more
               answers. median is the middle time of the right answers, and pace is the middle of each right
-              answer&rsquo;s time against the pace that keeps up: the skill&rsquo;s benchmark, or more on a firm
+              answer’s time against the pace that keeps up: the skill’s benchmark, or more on a firm
               test that gives more time a question. 1.40× is 40% slower, and red once it is more than 10%
               slower. last 14 days is the share right in the last two weeks,
               whatever the period above, and beside it how many points that is up or down on everything
-              before, once both have {MIN_ANSWERS} answers.
+              before, once both have {MIN_ANSWERS} answers. a kind’s last column is how many points it is
+              above or below the rest of its skill.
             </p>
           </section>
 
@@ -181,8 +197,9 @@ export function TraderStats() {
             ))}
             <p className="caption">
               every attempt, as a share of the best possible score (below zero shows as 0%), with the
-              test&rsquo;s target dashed. trend is your last {RECENT} or fewer against as many before them, in
-              points, counting scores below zero as they are.
+              test’s target dashed. trend is your last {RECENT} or fewer against as many before them, in
+              points, counting scores below zero as they are. each name opens that test’s own stats: its
+              weak kinds of question, where its points go, and how you hold up to the last question.
             </p>
           </section>
         </>
@@ -193,8 +210,19 @@ export function TraderStats() {
         <ReadinessList attempts={attempts} />
         <p className="caption">
           for each test, your best in the last 30 days against the score that is strong on the real one, up to
-          100%. a firm&rsquo;s readiness is the mean over its tests, counting the ones not done in 30 days as
+          100%. a firm’s readiness is the mean over its tests, counting the ones not done in 30 days as
           0. this ignores the period above.
+        </p>
+      </section>
+
+      <section className="statPart" id="firms">
+        <h2>every firm</h2>
+        <FirmTable attempts={attempts} today={today} preps={preps} />
+        <p className="caption">
+          each firm’s stats cover its own tests, the drills its guide sends you to, and every answer on
+          the skills those ask, wherever you gave it. ready is as above; tries counts attempts at its tests and
+          drills; weakest is its worst weak spot. all time, whatever the period above. a firm opens its own
+          stats.
         </p>
       </section>
 
@@ -203,30 +231,5 @@ export function TraderStats() {
         <ActivityStrip attempts={all} today={today} />
       </section>
     </>
-  );
-}
-
-function SeriesFigure({ series: s }: { series: DrillSeries }) {
-  // Several firms' tests share a name ("online assessment"), so say whose.
-  const firm = s.firm ? (FIRM_NAMES.find((f) => f.slug === s.firm)?.name ?? prettyFirm(s.firm)) : null;
-  const title = firm ? `${firm}: ${s.name}` : s.name;
-  const facts = [
-    `best ${pct(s.best)}`,
-    `last ${pct(s.last)}`,
-    s.recentN > 1 ? `last ${s.recentN} averaged ${pct(s.recent)}` : null,
-    s.trend === null ? null : `trend ${pointsText(s.trend)}`,
-    `${s.points.length} ${s.points.length === 1 ? "attempt" : "attempts"}`,
-  ].filter(Boolean);
-  return (
-    <figure className="tsDrill">
-      <figcaption>
-        <h3>
-          {s.drill ? <TLink href={`/trader/drills/${s.test}`}>{title}</TLink> : title}
-          {s.drill?.official && <span className="wsOp"> · {s.drill.official}</span>}
-        </h3>
-        <p className="note">{facts.join(" · ")}</p>
-      </figcaption>
-      <DrillChart series={s} title={title} />
-    </figure>
   );
 }
