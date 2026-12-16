@@ -12,6 +12,9 @@ framework. Each page has its own root layout:
   `next/font` or `three`.
 - `/zetamath`: a timed arithmetic drill, accounts, graphs of every run, stats on
   where the time goes, and tricks. System UI stack.
+- `/trader`: practice for trading-firm online tests. Every firm's process, a
+  simulator of each test it gives, lessons, and stats that find weak spots. Same
+  accounts and login as `/zetamath`, and on its stylesheet (system UI stack).
 
 ```bash
 npm run dev
@@ -36,6 +39,7 @@ load). See `node_modules/next/dist/docs/01-app/03-api-reference/03-file-conventi
 | `src/app/(lab)/experimental/_components/` | Store, capability probe, bed slot, controls, posters. |
 | `src/app/(lab)/experimental/_content/resourceCommits.json` | ReSource's real commit log (from the public `hoohacksv2` repo). |
 | `src/app/(zetamath)/` | `/zetamath`: see below. |
+| `src/app/(trader)/` | `/trader`: see below. |
 | `scripts/verify-tensors.mts` | Checks for the `/experimental` tensors: shapes, BFS, pass@k monotonicity, the engine never letting a model lower urgency, MAP bounds. |
 | `src/app/icon.png`, `apple-icon.png` | Favicon and touch icon (headshot). Apply to every page. |
 | `public/BrendanLo_Resume.pdf` | Resume, linked from the home page's top row. |
@@ -69,6 +73,8 @@ domains means editing each of these by hand:
 | `src/app/(home)/layout.tsx` | `metadataBase`, the OpenGraph `url`, and the JSON-LD `url` |
 | `src/app/(lab)/layout.tsx` | `metadataBase` and the OpenGraph `url` |
 | `src/app/(zetamath)/layout.tsx` | `metadataBase` |
+| `src/app/(trader)/layout.tsx` | `metadataBase` |
+| `src/app/(zetamath)/zetamath/_server/session.ts` | `SITE`, the domain the login cookie is shared across |
 | `public/sitemap.xml` | `<loc>` |
 | `public/robots.txt` | the `Sitemap:` line |
 
@@ -79,8 +85,9 @@ is the previous domain and should stay pointed here so old links survive.
 ## /zetamath
 
 Anyone can play. With an account (a username and a password, no email) your runs
-are kept and graphed, and nobody else can open them. `blo` is the owner, which only
-means it can't be deleted through the site.
+are kept and graphed, and nobody else can open them. An account can log in with
+Google instead, or as well. `blo` is the owner, which only means it can't be
+deleted through the site.
 
 | Path (under `src/app/(zetamath)/zetamath/`) | What's in it |
 | :--- | :--- |
@@ -91,22 +98,43 @@ means it can't be deleted through the site.
 | `_lib/stats.ts` | Periods (day, Monday week, month, all time) and every sum the stats tab shows: per operation, kind and problem, weak spots, maps, trend lines. |
 | `_lib/accounts.ts` | The rules for usernames and passwords, and the words for every refusal. |
 | `_lib/browser.ts` | Remembered settings, and the queue of runs the server has not confirmed. |
+| `_lib/hosts.ts` | The short names (`z`, `zm`, `zeta`, `zetam`, `zmath`, `zetamath`.brendanlo.dev). `next.config.ts` rewrites them to these pages, and `ZLink` writes links the short way there. |
 | `_server/db.ts`, `devdb.ts`, `session.ts` | The database, the local one, and the login cookie. |
-| `api/` | Read and record runs, log in and out, change a password, delete an account. |
+| `_server/google.ts`, `_lib/google.ts` | Checking a Google ID token, and what the button and the server agree on. |
+| `api/` | Read and record runs, log in and out (with Google too), change a password, delete an account. |
 | `_components/` | Play, graphs and stats (hand-drawn SVG, no chart library), account, trick drills. |
 
 - **Database.** Postgres on Supabase, project `zetamath`. All of it is
   `supabase/migrations/`: tables the API cannot see, and the `zetamath_*` functions
   that are the only way in. The key in `_server/db.ts` is the publishable one and
-  is meant to be public, so those functions trust nobody. There are no
-  environment variables to set.
+  is meant to be public, so those functions trust nobody.
+- **Google sign-in.** The button hands the browser an ID token, and the server
+  checks Google's signature on it (`_server/google.ts`). The functions that then
+  take a Google account on the server's word (`zetamath_google_enter`, `_link`,
+  `_delete`) are granted to `service_role` alone, and called with Supabase's
+  secret key, so nobody with the publishable key can claim to be a Google user.
+  Only a hash of Google's id for the person is kept. It needs two environment
+  variables on Vercel: `NEXT_PUBLIC_ZETAMATH_GOOGLE_CLIENT_ID` (public, read at
+  build time) and `ZETAMATH_DB_SECRET` (a Supabase `sb_secret_...` key; secret,
+  production only). Locally only the client id is needed, in `.env.local`.
+  Without them there is no Google button. A new Google user picks a username; an
+  existing account links Google from the account tab with its password.
+- **The Google client** is "zetamath web" in Google Cloud project
+  `zetamath-516004`. Its JavaScript origins are every address the button is on:
+  `https://brendanlo.dev`, each short name's `https://<name>.brendanlo.dev`,
+  `http://localhost`, `:3000` and `:3001`. A new address needs adding there, or
+  the button fails on it. Google refuses `*.localhost`, so locally the button
+  works only on plain `localhost`. The consent screen is in Testing until it is
+  published, and then only test users can sign in.
 - **Changing the schema.** Add a migration, run the tests, then
   `supabase db push` (after `supabase link --project-ref qsgcljgkbtenripxkegb`).
 - **A new database.** Push the migrations, then make the owner before anyone else
   can take the name: `insert into zetamath.accounts (username, password_hash, owner)
   values ('blo', zetamath.hash_password('...'), true);`
 - **Passwords.** Stored as bcrypt. Forgotten ones are reset in the Supabase SQL
-  editor: `select zetamath.set_password('someone', 'a new password');`
+  editor: `select zetamath.set_password('someone', 'a new password');`. That also
+  gives an account made with Google a password, for someone who lost the Google
+  account.
 - **Free plan.** Supabase pauses a free project that gets few requests for a week,
   so a daily cron in `vercel.json` makes some. If it is paused anyway, restore it
   from the Supabase dashboard: runs wait in the browser they were played in
@@ -116,6 +144,21 @@ means it can't be deleted through the site.
   which runs played before 2026-11-26 do not have. Each account but the owner
   can store 20,000 answers a day (`zetamath.answers_limit()`), since answers
   make a run some two hundred times bigger.
+- **Short names.** z.brendanlo.dev and the others show zetamath at their own
+  address, no redirect: z.brendanlo.dev/stats is the stats tab. Each is one of the
+  Vercel project's domains, under a wildcard DNS record on Vercel's nameservers,
+  so a new one goes in `_lib/hosts.ts` and the project's domains. The runs a
+  browser has not saved yet belong to the address they were played on.
+  `z.localhost:3000` tries them out locally.
+- **One login for the whole site.** The cookie (`brendanlo_session`, in
+  `_server/session.ts`) is for path `/` and, on brendanlo.dev, the whole domain,
+  so logging in on z.brendanlo.dev logs in on brendanlo.dev/trader and
+  trader.brendanlo.dev too, and logging out anywhere logs out everywhere. Off
+  brendanlo.dev (localhost, previews) it stays with the host. The old
+  `zetamath_session` cookie (path `/zetamath`, one host) is moved over the first
+  time a request sees it, unless this browser has had the new cookie
+  (`brendanlo_moved`, which logging out keeps, says so): then the old one is
+  thrown away and its login ended, so logging out stays logged out.
 - **Local.** `npm run dev` runs the same migrations in a Postgres inside the
   process and keeps it in `.data/` (gitignored). The owner there is `blo` /
   `localhost`. Preview deployments have no database; `ZETAMATH_DB_URL` and
@@ -123,20 +166,53 @@ means it can't be deleted through the site.
 - Runs on different settings are never graphed together; `settingsKey()` is what
   decides "different".
 - `npm run test:zetamath` checks the database functions as a stranger would call
-  them, works every trick on every standard problem it fits, and checks that the
-  stats add up.
+  them, that a Google token is believed only when it should be, works every trick
+  on every standard problem it fits, and checks that the stats add up.
 - The stats tab keeps its view in the address (`?span=week&day=2026-11-26`), so a
   reload or a link lands on the same period.
 
+## /trader
+
+Practice for the online tests trading firms give, written up from tradermath.org
+(read firm by firm, December 2026) and checked against the firms' own pages,
+Glassdoor, Reddit, WallStreetOasis and candidates' write-ups. Anyone can practise;
+logged out, attempts stay in the browser. With a zetamath account they are kept
+and graphed, and can be handed over from the browser after logging in.
+
+| Path (under `src/app/(trader)/trader/`) | What's in it |
+| :--- | :--- |
+| `_content/firms/` | One guide per firm (`types.ts` is the shape): process, every test with its real numbers and how to max it, interviews, a plan, sources. `index.ts` lists them. |
+| `_content/lessons/` | One lesson per area of question (mental math, sequences, probability, estimation, arbitrage, likelihood, market making, cognitive): tactics by payoff, every kind of question worked, benchmarks, a routine. |
+| `_lib/skills.ts` | Every skill a question can test. Ids are stored in attempts, so never renamed. |
+| `_lib/drills.ts` | Every simulator and drill: each firm test's question count, clock, per-question clock, scoring (negative marking too), skip rule, engine and style. Focus drills (`focus-<skill>`) drill one skill. Ids are stored, never renamed. |
+| `_lib/questions.ts` | The question kinds, the seeded random source, grading, interval scoring and the arbitrage check. |
+| `_lib/engines/` | The question makers: math, sequence, probability, interval, rank, orderbook, memory, and `mix` for tests with sections. Every answer is computed. |
+| `_lib/market.ts` | The market-making games' logic. |
+| `_lib/attempts.ts` | An attempt (one finished test) and its per-question items `[skill, ms, outcome, points]`, and their validation. |
+| `_lib/stats.ts` | Per-test series, per-skill accuracy and speed, weak spots, firm readiness, streaks. |
+| `_lib/hosts.ts` | trader.brendanlo.dev and trading.brendanlo.dev, which `next.config.ts` rewrites to these pages. brendanlo.dev/trading redirects here. |
+| `api/attempts/` | Read and record attempts, through `zetamath_trader_read` and `zetamath_trader_save`. |
+| `_components/` | The runner (any engine's test, exactly as timed and scored), inputs per kind of question, the review, the market game, stats, firm progress. |
+
+- **Database.** The same Supabase project and accounts as zetamath: one table,
+  `zetamath.trader_attempts`, and two functions, in
+  `supabase/migrations/20261215000000_trader.sql`. Same limits as runs: 20,000
+  attempts an account, 1,000 and `answers_limit()` items a day, the owner apart.
+- **Short names.** trader.brendanlo.dev and trading.brendanlo.dev must be domains
+  of the Vercel project, and origins of the Google client, like zetamath's.
+- `npm run test:trader` checks the database functions; `scripts/verify-trader-*.mts`
+  check each engine's answers, the market game and the stats.
+
 ## Deploy
 
-Vercel, from `main` (`vercel.json` pins the framework preset and the cron). No
-environment variables.
+Vercel, from `main` (`vercel.json` pins the framework preset and the cron). The
+only environment variables are Google sign-in's two (see /zetamath above).
 
 ```bash
 npm run build                     # next build
 npm run lint                      # eslint
 npm run test:zetamath             # the database and the tricks
+npm run test:trader               # /trader's database functions and engines
 node scripts/verify-tensors.mts   # the /experimental tensors
 ```
 
