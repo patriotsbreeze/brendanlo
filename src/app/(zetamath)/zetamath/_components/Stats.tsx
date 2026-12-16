@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { describeKey, OP_NAME, OPS, STANDARD_KEY, type Op } from "../_lib/problems";
@@ -25,6 +24,8 @@ import { ProblemMap } from "./ProblemMap";
 import { useRuns } from "./RunsProvider";
 import { WeakSpots } from "./WeakSpots";
 import { paceNote, pct, periodLabel, secs, versusLabel } from "./statsKit";
+import { useAnswers } from "./useAnswers";
+import { ZLink } from "./ZLink";
 
 const SPAN_WORDS: Record<Span, string> = { day: "day", week: "week", month: "month", all: "all time" };
 
@@ -48,7 +49,7 @@ function readView(params: URLSearchParams): View {
 }
 
 export function Stats() {
-  const { status, account, runs } = useRuns();
+  const { status, account, runs, loads, reload } = useRuns();
   const params = useSearchParams();
   const [today] = useState(() => dayKey(Date.now()));
   const view = readView(params);
@@ -91,14 +92,31 @@ export function Stats() {
   // Unless told otherwise, the last day played: today, if there was a run today.
   const anchor = view.day ?? played.at(-1) ?? today;
   const period = useMemo(() => periodOf(view.span, anchor), [view.span, anchor]);
-  const inPeriod = useMemo(() => counted.filter((r) => within(r.day, period)), [counted, period]);
-  const stats = useMemo(() => tally(inPeriod), [inPeriod]);
+  const shown = useMemo(() => counted.filter((r) => within(r.day, period)), [counted, period]);
   // Compared with the nearest period before that has runs, not an empty one.
   const prior = useMemo(() => stepTo(period, -1, played), [period, played]);
-  const priorStats = useMemo(
-    () => (prior ? tally(counted.filter((r) => within(r.day, prior))) : null),
+  const shownBefore = useMemo(
+    () => (prior ? counted.filter((r) => within(r.day, prior)) : []),
     [counted, prior],
   );
+  // The answers come apart from the runs, for these two periods alone.
+  const now = useAnswers(name, loads, reload, period, shown);
+  const then = useAnswers(name, loads, reload, prior, shownBefore);
+  const inPeriod = now.runs;
+  const stats = useMemo(() => tally(inPeriod), [inPeriod]);
+  // The period before only gives comparisons, so without its answers the one
+  // shown goes on without them.
+  const thenFailed = then.state === "error";
+  const priorStats = useMemo(
+    () => (prior && !thenFailed ? tally(then.runs) : null),
+    [prior, thenFailed, then.runs],
+  );
+  const answers =
+    now.state === "error"
+      ? "error"
+      : [now.state, then.state].includes("loading")
+        ? "loading"
+        : "ready";
   const spots = useMemo(() => weakSpots(stats), [stats]);
 
   if (status === "loading") return <p className="lede holding">loading runs…</p>;
@@ -129,11 +147,11 @@ export function Stats() {
             "the database didn't answer. reload to try again."
           ) : allOut ? (
             <>
-              put some back on the <Link href="/zetamath/graphs">graphs tab</Link> to see them here.
+              put some back on the <ZLink href="/zetamath/graphs">graphs tab</ZLink> to see them here.
             </>
           ) : (
             <>
-              finish one on the <Link href="/zetamath">play tab</Link> and its answers show up here.
+              finish one on the <ZLink href="/zetamath">play tab</ZLink> and its answers show up here.
             </>
           )}
         </p>
@@ -242,8 +260,28 @@ export function Stats() {
             </button>
           )}
         </p>
+      ) : answers === "loading" ? (
+        <p role="status" className="lede holding">
+          loading answers…
+        </p>
+      ) : answers === "error" ? (
+        <p role="status" className="lede holding">
+          couldn&rsquo;t load the answers for these runs.{" "}
+          <button type="button" className="link" onClick={now.retry}>
+            try again
+          </button>
+        </p>
       ) : (
         <>
+          {thenFailed && prior && (
+            <p role="status" className="note loadNote">
+              couldn&rsquo;t load the answers for {versusLabel(prior, period)}, so nothing here is
+              compared with it.{" "}
+              <button type="button" className="link" onClick={then.retry}>
+                try again
+              </button>
+            </p>
+          )}
           <dl className="stats">
             <Stat
               label="solved"
