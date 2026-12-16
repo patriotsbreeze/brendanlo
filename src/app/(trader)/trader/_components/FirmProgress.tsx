@@ -31,7 +31,13 @@ export function FirmProgress({ drills }: { drills: readonly DrillSpec[] }) {
           return (
             <tr key={d.id}>
               <td>
-                <TLink href={`/trader/drills/${d.id}`}>{d.name}</TLink>
+                <TLink href={`/trader/drills/${d.id}`}>{d.name}</TLink>{" "}
+                <span className="note">
+                  ·{" "}
+                  <TLink href={`/trader/stats/drills/${d.id}`}>
+                    stats<span className="srOnly">: {d.name}</span>
+                  </TLink>
+                </span>
               </td>
               <td className="r">{status === "loading" ? "" : mine.length}</td>
               <td className="r">{best === null ? "–" : pct(best)}</td>

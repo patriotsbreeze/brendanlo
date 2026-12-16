@@ -215,6 +215,7 @@ export function Review({
         <button type="button" className="button" onClick={onAgain}>
           again
         </button>
+        <TLink href={`/trader/stats/drills/${spec.id}`}>your stats on it</TLink>
         <TLink href="/trader/drills">back to drills</TLink>
       </div>
 
