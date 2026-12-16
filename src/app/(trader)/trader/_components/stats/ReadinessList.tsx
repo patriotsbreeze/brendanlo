@@ -2,7 +2,7 @@
 
 import { Fragment, useMemo } from "react";
 import type { Attempt } from "../../_lib/attempts";
-import { drillHref, pct, READY_DAYS, readiness, type DrillReadiness, type FirmReadiness } from "../../_lib/stats";
+import { pct, READY_DAYS, readiness, type DrillReadiness, type FirmReadiness } from "../../_lib/stats";
 import { shortDay } from "../../../../(zetamath)/zetamath/_components/chartKit";
 import { TLink } from "../TLink";
 import { useTrader } from "../TraderProvider";
@@ -11,13 +11,16 @@ import { FIRM_NAMES, hasGuide, Meter, useToday } from "./kit";
 /** How ready you are for each firm's tests: the best of each test in the last
  * 30 days against its target, and their mean. Firms you have started come
  * first, with a row a test unless `compact`; the rest are named in one line.
- * Reads this player's attempts unless given some. */
+ * `only` shows one firm, a row a test, started or not. Reads this player's
+ * attempts unless given some. */
 export function ReadinessList({
   attempts: given,
   compact = false,
+  only,
 }: {
   attempts?: readonly Attempt[];
   compact?: boolean;
+  only?: string;
 }) {
   const { status, attempts: mine } = useTrader();
   const today = useToday();
@@ -28,6 +31,15 @@ export function ReadinessList({
   if (loading) return <p className="note">loading your attempts…</p>;
   if (firms.length === 0) return <p>no firm tests to practise yet.</p>;
 
+  if (only !== undefined) {
+    const firm = firms.find((f) => f.firm === only);
+    return firm ? (
+      <ul className="tsReady" role="list">
+        <FirmRow firm={firm} compact={false} today={today} />
+      </ul>
+    ) : null;
+  }
+
   const started = firms.filter((f) => f.drills.some((d) => d.tried));
   const rest = firms.filter((f) => !started.includes(f));
 
@@ -35,7 +47,7 @@ export function ReadinessList({
     <>
       {started.length === 0 ? (
         <p>
-          you haven&rsquo;t done a firm&rsquo;s test yet. do one, and how near you are to a strong score on
+          you haven’t done a firm’s test yet. do one, and how near you are to a strong score on
           it shows here, test by test.
         </p>
       ) : (
@@ -66,7 +78,7 @@ function FirmRow({ firm, compact, today }: { firm: FirmReadiness; compact: boole
   return (
     <li>
       <div className="tsReadyHead">
-        <h3>{hasGuide(firm.firm) ? <TLink href={`/trader/firms/${firm.firm}`}>{firm.name}</TLink> : firm.name}</h3>
+        <h3>{hasGuide(firm.firm) ? <TLink href={`/trader/stats/firms/${firm.firm}`}>{firm.name}</TLink> : firm.name}</h3>
         <span className="tsReadyPct">
           <b>{pct(firm.overall)}</b> ready
         </span>
@@ -95,7 +107,7 @@ function TestRow({ item, today }: { item: DrillReadiness; today: string }) {
   return (
     <tr>
       <th scope="row">
-        <TLink href={drillHref(drill.id)}>{drill.name}</TLink>
+        <TLink href={`/trader/stats/drills/${drill.id}`}>{drill.name}</TLink>
       </th>
       <td className="tsReadyBar">
         <Meter value={r} />
