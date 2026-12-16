@@ -1,12 +1,22 @@
 "use client";
 
+import { worstKinds, type KindRow } from "../../_lib/breakdown";
 import { AREAS } from "../../_lib/skills";
 import { judged, MIN_ANSWERS, weakSpots, type SkillRow } from "../../_lib/stats";
 import { TLink } from "../TLink";
 
-/** The weak skills in the rows, worst first, the worst in red, each with why
- * and where to work on it. */
-export function WeakSpotList({ rows, today }: { rows: readonly SkillRow[]; today: string }) {
+/** The weak skills in the rows, worst first, the worst in red, each with why,
+ * the kinds of question it is mostly down to (given kinds), and where to work
+ * on it. */
+export function WeakSpotList({
+  rows,
+  today,
+  kinds = [],
+}: {
+  rows: readonly SkillRow[];
+  today: string;
+  kinds?: readonly KindRow[];
+}) {
   if (judged(rows) === 0) {
     return (
       <p>
@@ -32,6 +42,7 @@ export function WeakSpotList({ rows, today }: { rows: readonly SkillRow[]; today
               <span className="note tsScore">weakness {spot.score.toFixed(1)} of 5</span>
             </div>
             <p className="tsWhy">{spot.why}</p>
+            <Mostly kinds={worstKinds(kinds, skill.id)} />
             <p className="wsFix">
               {spot.drillHref && (
                 <>
@@ -49,5 +60,22 @@ export function WeakSpotList({ rows, today }: { rows: readonly SkillRow[]; today
         );
       })}
     </ol>
+  );
+}
+
+/** "mostly sums of dice (2 of 7 right), …": the kinds that drag a skill down. */
+function Mostly({ kinds }: { kinds: readonly KindRow[] }) {
+  if (kinds.length === 0) return null;
+  return (
+    <p className="note tsMostly">
+      mostly{" "}
+      {kinds.map((k, i) => (
+        <span key={k.id}>
+          {i > 0 && (i === kinds.length - 1 ? " and " : ", ")}
+          {k.name} ({k.right} of {k.n} right)
+        </span>
+      ))}
+      .
+    </p>
   );
 }
