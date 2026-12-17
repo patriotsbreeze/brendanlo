@@ -7,6 +7,7 @@ import {
   useRef,
   useState,
   useSyncExternalStore,
+  type CSSProperties,
   type ReactNode,
 } from "react";
 import { nycWallClock } from "../_lib/street-rules/clock.js";
@@ -19,19 +20,24 @@ import {
   type Rules,
   type Wall,
 } from "../_lib/street";
+import { useLock } from "./Index";
 import styles from "./street.module.css";
 
-/* The one client island on /exp. Pick a day of hackathon week (aug 9 to 15,
- * 2026) and a time, or jump to right now in new york, and every row on both
- * maps recolors from street rules' own rowStatusAt.
+/* sidewalk's stage. Pick a day of hackathon week (aug 9 to 15, 2026) and a
+ * time, or jump to now in new york, and every row on both maps recolors from
+ * street rules' own rowStatusAt.
  *
  * The maps are server-rendered children. This component never re-renders
  * them; it rewrites data-s on their <use> and <circle> elements, so the 84 KB
  * of geometry never ships as props.
  *
- * "play the day" is the page's one piece of motion: 96 quarter-hours at
- * 150 ms each, about 14 s, and then it stops. It's hidden under
- * prefers-reduced-motion, and stops if that preference turns on mid-play. */
+ * The controls only render after hydration, so without JS the map and the
+ * readout show the commit minute and nothing on screen is dead.
+ *
+ * "play the day" is user-started: 96 quarter-hours at 150 ms each, about
+ * 14 s, and then it stops. It's hidden under prefers-reduced-motion, and
+ * stops if that preference turns on mid-play. While it plays, hover can't
+ * switch the stage away (useLock). */
 
 const WEEK = [9, 10, 11, 12, 13, 14, 15].map((d, weekday) => ({
   d,
@@ -42,6 +48,15 @@ const WEEK = [9, 10, 11, 12, 13, 14, 15].map((d, weekday) => ({
 const STEP_MS = 150;
 const LAST = 1425; // 11:45 pm, the last quarter-hour
 
+// Labels under the time track, at their true positions.
+const MARKS = [
+  { at: 6 * 60, label: "6 am" },
+  { at: 12 * 60, label: "noon" },
+  { at: 18 * 60, label: "6 pm" },
+];
+
+const noop = () => () => {};
+
 const REDUCE = "(prefers-reduced-motion: reduce)";
 const subscribeMotion = (cb: () => void) => {
   const mq = window.matchMedia(REDUCE);
@@ -51,11 +66,11 @@ const subscribeMotion = (cb: () => void) => {
 
 export default function StreetClock({
   rules,
-  intro,
+  bar,
   children,
 }: {
   rules: Rules;
-  intro: ReactNode;
+  bar: ReactNode;
   children: ReactNode;
 }) {
   const [wall, setWall] = useState<Wall>(COMMIT_WALL);
@@ -70,16 +85,18 @@ export default function StreetClock({
   // Reduced motion turning on mid-play ends playback for good, not a pause
   // that resumes by itself when the preference flips back.
   if (playing && !canMove) setPlaying(false);
+  const hydrated = useSyncExternalStore(noop, () => true, () => false);
+  useLock(playing);
   const mapRef = useRef<HTMLDivElement>(null);
   const touched = useRef(false);
 
   const statuses = useMemo(() => statusesAt(rules, wall), [rules, wall]);
-  const sentence = countSentence(statuses, wall);
   const isCommitMinute =
     wall.y === COMMIT_WALL.y &&
     wall.m === COMMIT_WALL.m &&
     wall.d === COMMIT_WALL.d &&
     wall.minutes === COMMIT_WALL.minutes;
+  const sentence = countSentence(statuses, wall, isCommitMinute);
   const inWeek = wall.y === 2026 && wall.m === 8 && wall.d >= 9 && wall.d <= 15;
 
   // Recolor the server-rendered rows in place.
@@ -134,90 +151,87 @@ export default function StreetClock({
 
   return (
     <div className={styles.clock}>
-      <div className={styles.intro}>{intro}</div>
-
-      {/* Before the controls in the source, so on a phone the big map sits
-          right above the slider and you can watch it change. */}
       <div className={styles.maps} ref={mapRef}>
         {children}
       </div>
 
       <div className={styles.side}>
-
-        {/* Rendered on the server too, so nothing shifts on hydration;
-            hidden by CSS when scripting is off, since they'd do nothing. */}
-        <div className={styles.controls}>
-          <fieldset className={styles.days}>
-            <legend>a day in hackathon week, aug 2026</legend>
-            {WEEK.map((w) => (
-              <label key={w.d} className={styles.day}>
+        {hydrated ? (
+          <div className={styles.controls}>
+            <fieldset className={styles.days}>
+              <legend className="visually-hidden">a day in hackathon week, aug 2026</legend>
+              {WEEK.map((w) => (
+                <label key={w.d} className={styles.day}>
+                  <input
+                    type="radio"
+                    name="sr-day"
+                    className="visually-hidden"
+                    checked={inWeek && wall.d === w.d}
+                    onChange={() => pickDay(w.d, w.weekday)}
+                  />
+                  {w.label}
+                </label>
+              ))}
+            </fieldset>
+            <div className={styles.time}>
+              <b className={styles.now}>{clockLabel(wall.minutes)}</b>
+              <div className={styles.track}>
                 <input
-                  type="radio"
-                  name="sr-day"
-                  checked={inWeek && wall.d === w.d}
-                  onChange={() => pickDay(w.d, w.weekday)}
+                  type="range"
+                  min={0}
+                  max={LAST}
+                  step={15}
+                  value={wall.minutes - (wall.minutes % 15)}
+                  aria-label="time"
+                  aria-valuetext={clockLabel(wall.minutes)}
+                  onChange={(e) => {
+                    touched.current = true;
+                    setPlaying(false);
+                    setWall((w) => ({ ...w, minutes: Number(e.target.value) }));
+                  }}
                 />
-                <span>{w.label}</span>
-              </label>
-            ))}
-          </fieldset>
-          <label className={styles.time}>
-            <span>
-              time, <b>{clockLabel(wall.minutes)}</b>
-            </span>
-            <input
-              type="range"
-              min={0}
-              max={LAST}
-              step={15}
-              value={wall.minutes - (wall.minutes % 15)}
-              aria-label="time"
-              aria-valuetext={clockLabel(wall.minutes)}
-              onChange={(e) => {
-                touched.current = true;
-                setPlaying(false);
-                setWall((w) => ({ ...w, minutes: Number(e.target.value) }));
-              }}
-            />
-          </label>
-          <div className={styles.buttons}>
-            {/* Server-rendered so it doesn't pop in after hydration; CSS hides
-                it under reduced motion, and play() checks again. */}
-            <button type="button" className={styles.play} onClick={play}>
-              {playing ? "stop" : "play the day"}
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                touched.current = true;
-                setPlaying(false);
-                setWall(nycWallClock(new Date()));
-              }}
-            >
-              right now in new york
-            </button>
-            {/* Always there, so focus never drops to <body> when it's used. */}
-            <button
-              type="button"
-              aria-disabled={isCommitMinute}
-              onClick={() => {
-                if (isCommitMinute) return;
-                touched.current = true;
-                setPlaying(false);
-                setWall(COMMIT_WALL);
-              }}
-            >
-              back to 5:01 pm
-            </button>
+                <div className={styles.marks}>
+                  {MARKS.map((m) => (
+                    <span key={m.at} style={{ "--at": m.at / LAST } as CSSProperties}>
+                      {m.label}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            </div>
+            <div className={styles.buttons}>
+              {/* CSS hides it under reduced motion, and play() checks again. */}
+              <button type="button" className={styles.play} onClick={play}>
+                {playing ? "stop" : "play the day"}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  touched.current = true;
+                  setPlaying(false);
+                  setWall(nycWallClock(new Date()));
+                }}
+              >
+                now in nyc
+              </button>
+              {/* Always there, so focus never drops to <body> when it's used. */}
+              <button
+                type="button"
+                aria-disabled={isCommitMinute}
+                onClick={() => {
+                  if (isCommitMinute) return;
+                  touched.current = true;
+                  setPlaying(false);
+                  setWall(COMMIT_WALL);
+                }}
+              >
+                back to {clockLabel(COMMIT_WALL.minutes)}
+              </button>
+            </div>
           </div>
-        </div>
+        ) : null}
 
-        <p className={styles.sentence}>
-          {sentence}
-          {isCommitMinute
-            ? " that’s the minute i committed street rules."
-            : null}
-        </p>
+        <p className={styles.sentence}>{sentence}</p>
         <p className="visually-hidden" aria-live="polite">
           {spoken}
         </p>
@@ -229,6 +243,8 @@ export default function StreetClock({
             </li>
           ))}
         </ul>
+
+        {bar}
       </div>
     </div>
   );

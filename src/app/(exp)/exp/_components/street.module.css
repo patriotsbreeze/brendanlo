@@ -5,140 +5,182 @@
  *   and the casing under every street, so the two light statuses (#c98a12 is
  *   2.42:1 on the land, #7ba895 2.19:1) still read as lines. */
 
+/* Desktop: the map at 60cqi on the left, the controls column (36cqi) on the
+ * right: days, time, buttons, readout, legend, then the stage's bar. Phone:
+ * the map full width, then the same column. Everything is the stage's
+ * colors: #e2ebe3 on #17241e. */
+
 .clock {
   display: grid;
-  gap: 32px var(--gutter);
+  gap: 24px;
   grid-template-columns: minmax(0, 1fr);
 }
 
-@media (min-width: 1000px) {
+/* Side by side once the stage is wide enough (a container query on the
+ * stage); narrower stages, 960 to about 1220 wide windows, stack like a
+ * phone and the stage scrolls. */
+@container (min-width: 600px) {
   .clock {
-    grid-template-columns: minmax(0, 25rem) minmax(0, 1fr);
-    grid-template-rows: auto 1fr;
-    row-gap: 24px;
+    /* 60/36, not 63/33: a 33cqi column is too narrow for the day labels. */
+    grid-template-columns: 60cqi 36cqi;
+    justify-content: space-between;
     align-items: start;
-  }
-
-  .intro {
-    grid-area: 1 / 1;
-  }
-
-  .side {
-    grid-area: 2 / 1;
-  }
-
-  .maps {
-    grid-area: 1 / 2 / 3 / 3;
+    height: 100%;
+    min-height: 0;
   }
 }
 
 .side {
   display: grid;
-  gap: 24px;
+  gap: 16px;
   align-content: start;
 }
 
 .controls {
   display: grid;
-  gap: 18px;
+  gap: 12px;
   align-content: start;
 }
 
-/* Without scripting the controls can't do anything; the map and sentence
- * stay at 5:01 pm. */
-@media (scripting: none) {
-  .controls {
-    display: none;
-  }
-}
+/* ---- days: text segments over visually hidden radios ---- */
 
+/* 4 + 3 at 390; fewer a row where there's less room. */
 .days {
   border: 0;
   margin: 0;
   padding: 0;
   display: flex;
   flex-wrap: wrap;
-  gap: 0 18px;
-}
-
-.days legend {
-  padding: 0;
-  margin-bottom: 4px;
+  gap: 4px;
+  max-width: 320px;
 }
 
 .day {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
   min-height: 44px;
+  padding: 10px 12px;
   cursor: pointer;
+  color: #e2ebe3;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 
-/* color: inherit so the global currentColor focus ring is the section's
- * ink, not the browser's black field text. */
-.day input,
-.time input {
-  accent-color: #e2ebe3;
-  color: inherit;
-  margin: 0;
+.day:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
 }
 
-.day input {
-  width: 20px;
-  height: 20px;
+.day:has(:checked) {
+  background: #e2ebe3;
+  color: #17241e;
 }
+
+.day:has(:focus-visible) {
+  outline: 3px solid #e2ebe3;
+  outline-offset: 3px;
+}
+
+/* ---- time: a 2px track, a square thumb, labels at their true spots ---- */
 
 .time {
   display: grid;
   gap: 4px;
 }
 
-.time b {
+.now {
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: 23px;
+  line-height: 28px;
   font-variant-numeric: tabular-nums;
-  font-weight: 700;
 }
 
-.time input {
-  width: 100%;
-  min-height: 44px;
+.track {
+  position: relative;
+  padding-bottom: 24px;
 }
+
+.track input {
+  -webkit-appearance: none;
+  appearance: none;
+  display: block;
+  width: 100%;
+  height: 44px;
+  margin: 0;
+  background: transparent;
+  color: #e2ebe3;
+  cursor: pointer;
+}
+
+.track input::-webkit-slider-runnable-track {
+  height: 2px;
+  background: #e2ebe3;
+}
+
+.track input::-moz-range-track {
+  height: 2px;
+  background: #e2ebe3;
+}
+
+.track input::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  margin-top: -8px;
+  border: 0;
+  border-radius: 0;
+  background: #e2ebe3;
+}
+
+.track input::-moz-range-thumb {
+  width: 18px;
+  height: 18px;
+  border: 0;
+  border-radius: 0;
+  background: #e2ebe3;
+}
+
+/* The thumb's center runs from 9px to 100% - 9px. */
+.marks span {
+  position: absolute;
+  bottom: 0;
+  left: calc(9px + (100% - 18px) * var(--at));
+  translate: -50% 0;
+  font-size: 16px;
+  line-height: 22px;
+  white-space: nowrap;
+}
+
+/* ---- buttons: underlined text, no box ---- */
 
 .buttons {
   display: flex;
   flex-wrap: wrap;
-  gap: 12px;
+  gap: 0 20px;
 }
 
 .buttons button {
   font: inherit;
   color: inherit;
   background: transparent;
-  border: 2px solid currentColor;
-  border-radius: 2px;
+  border: 0;
+  padding: 0;
   min-height: 44px;
-  padding: 6px 14px;
   cursor: pointer;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.18em;
 }
 
 .buttons button:hover {
-  background: #e2ebe3;
-  color: #17241e;
-}
-
-/* Hover fills the button with the ring's color, so pin the ring to the
- * section's light ink. */
-.buttons button:focus-visible {
-  outline-color: #e2ebe3;
+  text-decoration-thickness: 2px;
 }
 
 .buttons button[aria-disabled="true"] {
-  opacity: 0.55;
   cursor: default;
-}
-
-.buttons button[aria-disabled="true"]:hover {
-  background: transparent;
-  color: inherit;
+  text-decoration: none;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -148,14 +190,17 @@
 }
 
 .sentence {
-  font-size: 1.15em;
-  max-width: 34ch;
+  max-width: 46ch;
   font-variant-numeric: tabular-nums;
 }
 
+/* ---- legend: his labels, each with a 24x4 swatch in its stroke ---- */
+
 .key {
   display: grid;
-  gap: 6px;
+  gap: 2px;
+  font-size: 16px;
+  line-height: 22px;
 }
 
 .key li {
@@ -167,78 +212,67 @@
 .key li::before {
   content: "";
   flex: none;
-  width: 28px;
+  width: 24px;
   height: 4px;
   background: var(--c);
-  box-shadow: 0 0 0 1px #17241e, 0 0 0 2px #e2ebe3;
 }
 
 /* ---- maps ---- */
 
 .maps {
-  display: grid;
-  gap: 24px;
-  align-items: end;
+  min-width: 0;
 }
 
-/* Two columns from 1000px: the maps stay on screen while the controls
- * beside them scroll past. The small map only moves beside the big one once
- * there's room for the big one to stay the bigger of the two. */
-@media (min-width: 1000px) {
-  .maps {
-    position: sticky;
-    top: 24px;
+.mapWrap {
+  position: relative;
+  width: 100%;
+}
+
+@container (min-width: 600px) {
+  .mapWrap {
+    width: fit-content;
   }
 }
 
-@media (min-width: 1280px) {
-  .maps {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 15rem);
-  }
-}
-
-/* One column: the big map stays above the controls and the small city map
- * drops below the key. */
-@media (max-width: 999px) {
-  .maps {
-    display: contents;
-  }
-
-  .cityFig {
-    order: 1;
-  }
-}
-
-/* Never taller than the screen, so the whole map and the slider can be seen
- * at once. --ar is the frame's width / height, set on the svg. */
+/* Never taller than the stage. --ar is the frame's width / height. */
 .main {
-  width: min(100%, calc(70vh * var(--ar, 0.72)));
-  width: min(100%, calc(70svh * var(--ar, 0.72)));
+  display: block;
+  width: 100%;
   height: auto;
   background: #17241e;
 }
 
-@media (min-width: 1000px) {
+/* A narrow desktop stage stacks the controls under the map: keep the map
+ * short enough that the day picker shows without scrolling the stage. */
+@media (min-width: 960px) {
+  .mapWrap {
+    width: fit-content;
+    max-width: 100%;
+  }
+
   .main {
-    width: min(100%, calc((100vh - 48px) * var(--ar, 0.72)));
-    width: min(100%, calc((100svh - 48px) * var(--ar, 0.72)));
+    width: min(100cqi, calc((100svh - 400px) * var(--ar, 0.72)));
   }
 }
 
-/* Beside the small map, push the big one over against it. */
-@media (min-width: 1280px) {
+@container (min-width: 600px) {
   .main {
-    margin-inline-start: auto;
+    width: min(60cqi, calc((100svh - 64px) * var(--ar, 0.72)));
   }
 }
 
 .cityFig {
-  display: grid;
-  gap: 10px;
-  max-width: 20rem;
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: clamp(104px, 30%, 180px);
+  background: #17241e;
+  /* An edge, so the inset doesn't read as part of the big map. */
+  outline: 1px solid #e2ebe3;
 }
 
 .city {
+  display: block;
   width: 100%;
   height: auto;
 }

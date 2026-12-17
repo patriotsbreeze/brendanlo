@@ -1,0 +1,142 @@
+/* resource's night. Tiles are 4:3 like the webcam frames (and the one
+ * 544x408 crop), so object-fit: cover loses nothing. No commit has more
+ * than three different files, so one row of three; its height is always
+ * reserved, so moving through commits never shifts the page. Ticks and
+ * labels are the stage's ink, --i. */
+
+.night {
+  --gap: 8px;
+  --tile: calc((100cqi - 2 * var(--gap)) / 3);
+  display: grid;
+  gap: 12px;
+  align-content: start;
+}
+
+@media (min-width: 960px) {
+  .night {
+    --gap: 12px;
+    /* Never wider than 440 (the files are 640), and short enough that
+     * tiles, axis, readout and bar all fit in the 100svh stage. */
+    --tile: min(440px, calc((100cqi - 2 * var(--gap)) / 3), calc((100svh - 400px) * 4 / 3));
+  }
+}
+
+.tiles {
+  min-height: calc(var(--tile) * 0.75);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(3, var(--tile));
+  gap: var(--gap);
+}
+
+.grid[data-dim] {
+  opacity: 0.4;
+}
+
+.grid li {
+  position: relative;
+}
+
+/* Copies of one file: the count, on the tile. */
+.count {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  padding: 2px 10px;
+  background: #121821;
+  color: #ffffff;
+  font-size: 16px;
+  line-height: 24px;
+  font-variant-numeric: tabular-nums;
+}
+
+.grid img {
+  display: block;
+  width: var(--tile);
+  height: auto;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+}
+
+.axis {
+  position: relative;
+  height: 56px;
+  touch-action: pan-y;
+  cursor: pointer;
+  margin-inline: 2px;
+}
+
+.axis:has(:focus-visible) {
+  outline: 3px solid currentColor;
+  outline-offset: 3px;
+}
+
+.ticks {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.tick {
+  position: absolute;
+  bottom: 0;
+  left: calc(var(--x) * 100%);
+  width: 2px;
+  height: 16px;
+  translate: -50% 0;
+  background: var(--i);
+}
+
+.tick[data-photos] {
+  height: 28px;
+}
+
+.tick[data-on] {
+  width: 4px;
+  height: 40px;
+}
+
+/* The range is the keyboard and screen-reader way in; the pointer is
+ * handled on the axis, by real time, so the range itself takes no pointer. */
+.range {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 56px;
+  margin: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+@media (scripting: none) {
+  .range {
+    display: none;
+  }
+}
+
+.ends {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  font-size: 16px;
+  line-height: 22px;
+}
+
+.readout {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 12px;
+  align-items: baseline;
+  min-height: 28px;
+}
+
+.readout span {
+  font-variant-numeric: tabular-nums;
+}
+
+.readout code {
+  font-family: var(--mono);
+  font-size: 16px;
+}

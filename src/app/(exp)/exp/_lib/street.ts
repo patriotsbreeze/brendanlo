@@ -49,7 +49,7 @@ export const STATUS_ORDER: { s: Status; label: string }[] = [
   { s: "unknown", label: "on the list, check with the city" },
 ];
 
-const DAYS = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
+const DAYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
 const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
 
 export function clockLabel(minutes: number): string {
@@ -59,24 +59,11 @@ export function clockLabel(minutes: number): string {
   return `${h12}:${String(m).padStart(2, "0")} ${h < 12 ? "am" : "pm"}`;
 }
 
-export function dayLabel(w: Wall): string {
-  return `${DAYS[w.weekday]}, ${MONTHS[w.m - 1]} ${w.d}, ${w.y}`;
-}
-
-/* One plain sentence. Zero counts are left out instead of printed as "0". */
-export function countSentence(statuses: Status[], w: Wall): string {
-  const n = (s: Status) => statuses.filter((x) => x === s).length;
-  const now = n("restricted_now");
-  const parts: string[] = [];
-  parts.push(`${now === 0 ? "none" : now} of the ${statuses.length} rows ${now === 1 ? "is" : "are"} restricted now`);
-  const later = n("restricted_later_today");
-  if (later) parts.push(`${later} ${later === 1 ? "is" : "are"} restricted later today`);
-  const off = n("out_of_season");
-  if (off) parts.push(`${off} ${off === 1 ? "is" : "are"} out of their listed season`);
-  const unk = n("unknown");
-  if (unk) parts.push(`${unk} say to check with the city`);
-  const none = n("not_restricted_today");
-  if (none) parts.push(`${none} ${none === 1 ? "has" : "have"} no hours listed for the day`);
-  const last = parts.length > 1 ? `, and ${parts.pop()}` : "";
-  return `at ${clockLabel(w.minutes)} on ${dayLabel(w)}, ${parts.join(", ")}${last}.`;
+/* The readout: the moment, then how many rows are restricted right then.
+ * n comes from statusesAt, never typed. At the commit minute it says so. */
+export function countSentence(statuses: Status[], w: Wall, atCommit = false): string {
+  const now = statuses.filter((x) => x === "restricted_now").length;
+  const when = `${DAYS[w.weekday]} ${MONTHS[w.m - 1]} ${w.d}, ${clockLabel(w.minutes)}`;
+  const head = atCommit ? `${when}, the minute i committed this.` : `${when}.`;
+  return `${head} ${now} of ${statuses.length} rows restricted.`;
 }

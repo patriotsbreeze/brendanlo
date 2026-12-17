@@ -1,5 +1,6 @@
-/* /exp, global layer. Section colors live in exp/page.module.css next to the
- * section that uses them; this file is the base they sit on.
+/* /exp, global layer. Each project's colors (--f field, --i ink) are set
+ * inline from exp/_data/index.ts, which names the file each was sampled from;
+ * this file is the white page they sit on.
  *
  * White sections take their ink and link colors from VizWeight's own site
  * (VizWeight docs/css/site.css: --text #121821, --link #0057C2), the same
@@ -40,9 +41,14 @@ body {
   font-kerning: normal;
 }
 
-@media (min-width: 720px) {
+body {
+  line-height: 25px;
+}
+
+@media (min-width: 960px) {
   body {
     font-size: 18px;
+    line-height: 26px;
   }
 }
 
@@ -79,9 +85,7 @@ h1,
 h2,
 h3 {
   font-family: var(--display);
-  font-weight: 800;
-  letter-spacing: -0.02em;
-  line-height: 0.95;
+  font-weight: 600;
   text-wrap: balance;
 }
 
@@ -131,4 +135,13 @@ samp {
   clip: rect(0 0 0 0);
   white-space: nowrap;
   border: 0;
+}
+
+/* The lift (exp/_components/Lift.tsx): a same-document view transition from
+ * the clicked still to the dialog. The page's only transition; 200 ms on the
+ * ease-out-quart curve. */
+::view-transition-group(lift),
+::view-transition-group(root) {
+  animation-duration: 200ms;
+  animation-timing-function: cubic-bezier(0.25, 1, 0.5, 1);
 }

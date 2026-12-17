@@ -8,7 +8,7 @@ import "./exp.css";
  * layouts, so metadataBase is set again. */
 
 const DESCRIPTION =
-  "brendan lo's projects: vizweight, pickle-ai, sidewalk's street rules, resource, research, and everything else since 2020.";
+  "brendan lo’s projects, running: vizweight, pickle-ai, sidewalk’s street rules, zetamath, resource, and everything since 2020.";
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://brendanlo.dev"),

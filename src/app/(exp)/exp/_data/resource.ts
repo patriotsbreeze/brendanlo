@@ -6,7 +6,7 @@
  * `photos` lists the public/uploads/*.blob files each commit added, by hash
  * prefix. Two are never shown because someone else is in the frame:
  * 2711488d and eb4e922a. Nine files from "init" are byte-identical
- * (md5 a059c1ff...), so they all render from rs-143253ef.jpg. */
+ * (md5 a059c1ff...), so they all render from rs-143253ef.webp. */
 
 export type NightCommit = { at: string; msg: string; photos?: string[] };
 
