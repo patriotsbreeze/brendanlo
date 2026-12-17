@@ -1,0 +1,483 @@
+/* Every section color is sampled from the project the section is about.
+ *
+ * vizweight  #f29900  the calorie ring on its results screen; also --eaten in
+ *                     VizWeight docs/css/site.css. Ink #0f1e3d (7.33:1).
+ * pickle-ai  #2d6a4f  --accent in Pickleball-AI apps/web/src/styles/tokens.css:20
+ *                     (accent in apps/mobile/src/constants/theme.ts:25), the
+ *                     app's scan button. Text #ffffff (6.39:1).
+ * sidewalk   #17241e  StreetRulesMap.jsx:190, see _components/street.module.css.
+ *                     Text #e2ebe3, the map's land color (13.17:1).
+ * resource   #96616b  --accent in hoohacksv2 app/globals.css at 75eb145, the
+ *                     "new color scheme" commit at 11:12 am. Text #ffffff
+ *                     (4.98:1); the one large line is #fee9e1, its
+ *                     --background (4.26:1, only at 28px+ bold).
+ * the rest   white, with VizWeight's site ink and link (see exp.css). */
+
+.skip {
+  position: absolute;
+  left: 12px;
+  top: -100px;
+  z-index: 10;
+  background: #0f1e3d;
+  color: #ffffff;
+  padding: 12px 16px;
+}
+
+.skip:focus {
+  top: 12px;
+}
+
+/* ---------- shared ---------- */
+
+.h2 {
+  font-size: clamp(2.125rem, 1.4rem + 2.8vw, 4rem);
+  font-stretch: 112%;
+  margin-bottom: 0.32em;
+}
+
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 22px;
+}
+
+.links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+.prose {
+  display: grid;
+  gap: 1em;
+  max-width: 36rem;
+}
+
+.span {
+  grid-column: 1 / -1;
+  margin-bottom: 0;
+}
+
+.cap {
+  margin-top: 10px;
+  max-width: 34ch;
+}
+
+.section {
+  padding: clamp(56px, 8vw, 120px) var(--gutter);
+}
+
+/* ---------- the top: vizweight | pickle-ai ---------- */
+
+.top {
+  display: grid;
+}
+
+@media (min-width: 1100px) {
+  .top {
+    grid-template-columns: minmax(0, 56fr) minmax(0, 44fr);
+  }
+}
+
+.viz {
+  background: #f29900;
+  color: #0f1e3d;
+  padding: 28px var(--gutter) clamp(56px, 7vw, 96px);
+  display: grid;
+  gap: clamp(40px, 5vw, 64px);
+  align-content: start;
+}
+
+.viz ::selection {
+  background: #0f1e3d;
+  color: #f29900;
+}
+
+.masthead {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-areas:
+    "name name"
+    "avatar who"
+    "links links";
+  gap: 14px 18px;
+  align-items: start;
+}
+
+@media (min-width: 720px) {
+  .masthead {
+    grid-template-areas:
+      "avatar name"
+      "avatar who"
+      "links links";
+    gap: 6px 20px;
+  }
+}
+
+.masthead .name {
+  grid-area: name;
+}
+
+.avatar {
+  grid-area: avatar;
+  width: 96px;
+  margin-top: 6px;
+}
+
+@media (min-width: 720px) {
+  .avatar {
+    width: 128px;
+  }
+}
+
+/* One line at every width: measured from 320 to 1920. The name is the one
+ * thing allowed to be bigger than a section heading. */
+.name {
+  font-size: clamp(2.75rem, 1rem + 8.6vw, 5.25rem);
+  font-stretch: 125%;
+  line-height: 0.9;
+  white-space: nowrap;
+}
+
+@media (min-width: 1100px) {
+  .masthead {
+    grid-template-areas:
+      "name name"
+      "avatar who"
+      "links links";
+  }
+
+  .name {
+    font-size: clamp(5rem, 1.2rem + 4.6vw, 6.25rem);
+  }
+}
+
+.who {
+  grid-area: who;
+  display: grid;
+  gap: 10px;
+}
+
+.bio {
+  max-width: 44ch;
+}
+
+.mastLinks {
+  grid-area: links;
+}
+
+.vizSection {
+  display: grid;
+  gap: clamp(40px, 5vw, 64px);
+}
+
+.vizBody {
+  display: grid;
+  gap: 32px var(--gutter);
+}
+
+@media (min-width: 760px) {
+  .vizBody {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 340px);
+    align-items: start;
+  }
+}
+
+.vizText {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1em;
+  align-content: start;
+}
+
+.answer {
+  max-width: 340px;
+}
+
+.confirm {
+  max-width: 260px;
+}
+
+.plate {
+  max-width: 320px;
+  margin-top: 16px;
+}
+
+.vizMore {
+  display: grid;
+  gap: 28px var(--gutter);
+}
+
+@media (min-width: 760px) {
+  .vizMore {
+    grid-template-columns: minmax(0, 260px) minmax(0, 1fr);
+    align-items: start;
+  }
+}
+
+.pickle {
+  background: #2d6a4f;
+  color: #ffffff;
+  padding: clamp(28px, 4vw, 48px) var(--gutter) clamp(56px, 7vw, 96px);
+  display: grid;
+  gap: 40px;
+  align-content: start;
+}
+
+.pickle ::selection {
+  background: #ffffff;
+  color: #2d6a4f;
+}
+
+.pickleMore {
+  display: grid;
+  gap: 28px var(--gutter);
+}
+
+@media (min-width: 760px) and (max-width: 1099px) {
+  .pickleMore {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 220px);
+    align-items: start;
+  }
+}
+
+@media (min-width: 1100px) {
+  .pickleMore figure {
+    max-width: 300px;
+  }
+}
+
+/* ---------- sidewalk ---------- */
+
+.sidewalk {
+  background: #17241e;
+  color: #e2ebe3;
+}
+
+.sidewalk ::selection {
+  background: #e2ebe3;
+  color: #17241e;
+}
+
+/* ---------- resource ---------- */
+
+.resource {
+  background: #96616b;
+  color: #ffffff;
+  display: grid;
+  gap: clamp(40px, 5vw, 64px);
+}
+
+.resource ::selection {
+  background: #ffffff;
+  color: #96616b;
+}
+
+.resHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 40px;
+}
+
+.resHead .h2 {
+  margin: 0;
+}
+
+.night {
+  font-family: var(--display);
+  font-weight: 700;
+  font-stretch: 100%;
+  font-size: clamp(1.75rem, 1.2rem + 1.5vw, 2.25rem);
+  line-height: 1.1;
+  color: #fee9e1;
+}
+
+.resIntro {
+  display: grid;
+  gap: 28px var(--gutter);
+}
+
+@media (min-width: 900px) {
+  .resIntro {
+    grid-template-columns: minmax(0, 36rem) minmax(0, 1fr);
+  }
+}
+
+.prompt code {
+  display: block;
+  margin-top: 8px;
+  font-size: 1.1em;
+}
+
+.sheet {
+  display: grid;
+  gap: 36px;
+}
+
+.group h3 {
+  font-family: var(--body);
+  font-weight: 400;
+  font-size: 1em;
+  letter-spacing: 0;
+  line-height: 1.5;
+  margin-bottom: 10px;
+  font-variant-numeric: tabular-nums;
+}
+
+.photos {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: 6px;
+}
+
+/* The nine identical red bulls from "init" get one strip of their own;
+ * the other four commits pair up under it. */
+@media (min-width: 900px) {
+  .sheet {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: var(--gutter);
+  }
+
+  .group:first-child {
+    grid-column: 1 / -1;
+  }
+
+  .group:first-child .photos {
+    grid-template-columns: repeat(9, minmax(0, 1fr));
+  }
+
+  .group:not(:first-child) .photos {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.log {
+  columns: 1;
+  column-gap: var(--gutter);
+}
+
+@media (min-width: 760px) {
+  .log {
+    columns: 2;
+  }
+}
+
+@media (min-width: 1200px) {
+  .log {
+    columns: 3;
+  }
+}
+
+.log li {
+  break-inside: avoid;
+  display: grid;
+  grid-template-columns: 5.6em minmax(0, 1fr);
+  gap: 12px;
+  padding-block: 3px;
+  font-variant-numeric: tabular-nums;
+}
+
+.log code {
+  font-size: max(1rem, 0.92em);
+  overflow-wrap: anywhere;
+}
+
+/* ---------- research ---------- */
+
+.research {
+  display: grid;
+  gap: 40px var(--gutter);
+}
+
+@media (min-width: 1000px) {
+  .research {
+    grid-template-columns: minmax(0, 22rem) minmax(0, 1fr);
+  }
+
+  .research > .h2 {
+    grid-column: 1 / -1;
+  }
+}
+
+.positions {
+  display: grid;
+  gap: 16px;
+  align-content: start;
+}
+
+.pubs {
+  display: grid;
+  gap: 22px;
+  max-width: 34rem;
+}
+
+.pubs li {
+  padding-left: 1.5em;
+  text-indent: -1.5em;
+}
+
+.pubs b {
+  font-weight: 700;
+}
+
+.muted {
+  color: var(--muted);
+}
+
+/* ---------- everything else ---------- */
+
+.ledger {
+  display: grid;
+  gap: 40px;
+}
+
+.year h3 {
+  font-size: clamp(2rem, 1.6rem + 1.2vw, 2.75rem);
+  font-stretch: 100%;
+  font-weight: 700;
+  margin-bottom: 20px;
+}
+
+.rows {
+  columns: 1;
+  column-gap: clamp(32px, 5vw, 72px);
+}
+
+@media (min-width: 900px) {
+  .rows {
+    columns: 2;
+  }
+}
+
+.row {
+  break-inside: avoid;
+  padding-bottom: 22px;
+  max-width: 40rem;
+}
+
+.row h4 {
+  margin: 0;
+  font-family: var(--display);
+  font-weight: 700;
+  font-stretch: 100%;
+  font-size: 1.2em;
+  line-height: 1.2;
+}
+
+.row .links {
+  gap: 0 18px;
+}
+
+.gap {
+  max-width: 40rem;
+}
+
+/* ---------- footer ---------- */
+
+.footer {
+  padding: 0 var(--gutter) clamp(56px, 8vw, 96px);
+  display: grid;
+  gap: 14px;
+  max-width: calc(36rem + 2 * var(--gutter));
+}

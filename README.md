@@ -9,7 +9,14 @@ framework. Each page has its own root layout:
   real data shape (a depth map, a street graph, a pass@k field, a meal's depth
   mesh) is pressed into a lit bed of pins. Yellow pin tips are what a model
   said; green is what something deterministic checked. The only page that uses
-  `next/font` or `three`.
+  `three`.
+- `/exp`: the projects page (`noindex` for now). Each featured project sits on
+  its own colors with the real thing it was tested on: vizweight's test plate,
+  pickle-ai's scan on six frames of its sample game, street rules recoloring
+  the city's 190 restricted streets by its own status code, ReSource's webcam
+  uploads and commit log. Then research, every project since 2020, and
+  `/exp/resume` (no GPA, no phone number). Uses `next/font` (Archivo, Atkinson
+  Hyperlegible Next and Mono).
 - `/zetamath`: a timed arithmetic drill, accounts, graphs of every run, stats on
   where the time goes, and tricks. System UI stack.
 - `/trader`: practice for trading-firm online tests. Every firm's process, a
@@ -38,6 +45,10 @@ load). See `node_modules/next/dist/docs/01-app/03-api-reference/03-file-conventi
 | `src/app/(lab)/experimental/_components/stage/` | The renderer: plain three, one canvas per bed, lazy-loaded after idle. The only code that imports `three`. |
 | `src/app/(lab)/experimental/_components/` | Store, capability probe, bed slot, controls, posters. |
 | `src/app/(lab)/experimental/_content/resourceCommits.json` | ReSource's real commit log (from the public `hoohacksv2` repo). |
+| `src/app/(exp)/exp/page.tsx` | All `/exp` copy, server-rendered. The only client island is `_components/StreetClock.tsx`; the swing scrubber is radios plus CSS `:has`. |
+| `src/app/(exp)/exp/_data/` | Everything `/exp` states, each with the source it came from: `work.ts` (every project), `resume.ts` (the resume, no GPA), `resource.ts`, `swing.ts`, `commits.ts`, `sidewalk.json` (built by `scripts/exp-sidewalk-data.mjs` from the Sidewalk repo). |
+| `src/app/(exp)/exp/_lib/street-rules/` | Street rules' status code, vendored unchanged from `yogendrarau/Sidewalk` (commit a180159). Re-copy, don't edit. |
+| `scripts/exp-resume-pdf.mjs` | Prints `/exp/resume` to `public/exp/brendan-lo-resume.pdf` from a running server (`node scripts/exp-resume-pdf.mjs http://localhost:3000`). Refuses to write if the page mentions a GPA. |
 | `src/app/(zetamath)/` | `/zetamath`: see below. |
 | `src/app/(trader)/` | `/trader`: see below. |
 | `scripts/verify-tensors.mts` | Checks for the `/experimental` tensors: shapes, BFS, pass@k monotonicity, the engine never letting a model lower urgency, MAP bounds. |
