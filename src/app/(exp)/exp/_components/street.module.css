@@ -1,0 +1,317 @@
+/* Street rules colors, all from yogendrarau/Sidewalk:
+ * - status strokes: STATUS_COLOR, src/components/marketplace/StreetRulesMap.jsx:26-31
+ * - land #e2ebe3 with #c3d2c6 outlines: the borough style, same file :103
+ * - #17241e: the selected-street stroke, same file :190. Here it is the water
+ *   and the casing under every street, so the two light statuses (#c98a12 is
+ *   2.42:1 on the land, #7ba895 2.19:1) still read as lines. */
+
+.clock {
+  display: grid;
+  gap: 32px var(--gutter);
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@media (min-width: 1000px) {
+  .clock {
+    grid-template-columns: minmax(0, 25rem) minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+    row-gap: 24px;
+    align-items: start;
+  }
+
+  .intro {
+    grid-area: 1 / 1;
+  }
+
+  .side {
+    grid-area: 2 / 1;
+  }
+
+  .maps {
+    grid-area: 1 / 2 / 3 / 3;
+  }
+}
+
+.side {
+  display: grid;
+  gap: 24px;
+  align-content: start;
+}
+
+.controls {
+  display: grid;
+  gap: 18px;
+  align-content: start;
+}
+
+/* Without scripting the controls can't do anything; the map and sentence
+ * stay at 5:01 pm. */
+@media (scripting: none) {
+  .controls {
+    display: none;
+  }
+}
+
+.days {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 18px;
+}
+
+.days legend {
+  padding: 0;
+  margin-bottom: 4px;
+}
+
+.day {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  cursor: pointer;
+}
+
+/* color: inherit so the global currentColor focus ring is the section's
+ * ink, not the browser's black field text. */
+.day input,
+.time input {
+  accent-color: #e2ebe3;
+  color: inherit;
+  margin: 0;
+}
+
+.day input {
+  width: 20px;
+  height: 20px;
+}
+
+.time {
+  display: grid;
+  gap: 4px;
+}
+
+.time b {
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+
+.time input {
+  width: 100%;
+  min-height: 44px;
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.buttons button {
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: 2px solid currentColor;
+  border-radius: 2px;
+  min-height: 44px;
+  padding: 6px 14px;
+  cursor: pointer;
+}
+
+.buttons button:hover {
+  background: #e2ebe3;
+  color: #17241e;
+}
+
+/* Hover fills the button with the ring's color, so pin the ring to the
+ * section's light ink. */
+.buttons button:focus-visible {
+  outline-color: #e2ebe3;
+}
+
+.buttons button[aria-disabled="true"] {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.buttons button[aria-disabled="true"]:hover {
+  background: transparent;
+  color: inherit;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .play {
+    display: none;
+  }
+}
+
+.sentence {
+  font-size: 1.15em;
+  max-width: 34ch;
+  font-variant-numeric: tabular-nums;
+}
+
+.key {
+  display: grid;
+  gap: 6px;
+}
+
+.key li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.key li::before {
+  content: "";
+  flex: none;
+  width: 28px;
+  height: 4px;
+  background: var(--c);
+  box-shadow: 0 0 0 1px #17241e, 0 0 0 2px #e2ebe3;
+}
+
+/* ---- maps ---- */
+
+.maps {
+  display: grid;
+  gap: 24px;
+  align-items: end;
+}
+
+/* Two columns from 1000px: the maps stay on screen while the controls
+ * beside them scroll past. The small map only moves beside the big one once
+ * there's room for the big one to stay the bigger of the two. */
+@media (min-width: 1000px) {
+  .maps {
+    position: sticky;
+    top: 24px;
+  }
+}
+
+@media (min-width: 1280px) {
+  .maps {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 15rem);
+  }
+}
+
+/* One column: the big map stays above the controls and the small city map
+ * drops below the key. */
+@media (max-width: 999px) {
+  .maps {
+    display: contents;
+  }
+
+  .cityFig {
+    order: 1;
+  }
+}
+
+/* Never taller than the screen, so the whole map and the slider can be seen
+ * at once. --ar is the frame's width / height, set on the svg. */
+.main {
+  width: min(100%, calc(70vh * var(--ar, 0.72)));
+  width: min(100%, calc(70svh * var(--ar, 0.72)));
+  height: auto;
+  background: #17241e;
+}
+
+@media (min-width: 1000px) {
+  .main {
+    width: min(100%, calc((100vh - 48px) * var(--ar, 0.72)));
+    width: min(100%, calc((100svh - 48px) * var(--ar, 0.72)));
+  }
+}
+
+/* Beside the small map, push the big one over against it. */
+@media (min-width: 1280px) {
+  .main {
+    margin-inline-start: auto;
+  }
+}
+
+.cityFig {
+  display: grid;
+  gap: 10px;
+  max-width: 20rem;
+}
+
+.city {
+  width: 100%;
+  height: auto;
+}
+
+.land {
+  fill: #e2ebe3;
+  stroke: #c3d2c6;
+  stroke-width: 1.5px;
+}
+
+.casing {
+  stroke: #17241e;
+  stroke-width: 6px;
+  stroke-linecap: round;
+}
+
+.rows {
+  stroke-width: 3.5px;
+  stroke-linecap: round;
+}
+
+.cityRows {
+  stroke-width: 1.75px;
+}
+
+/* The small map gets a casing too, so the two light statuses read as lines
+ * on the land there as well. */
+.cityCasing {
+  stroke-width: 3.25px;
+}
+
+.frameCase {
+  fill: none;
+  stroke: #17241e;
+  stroke-width: 4px;
+}
+
+.rows circle {
+  stroke: #17241e;
+  stroke-width: 1.5px;
+}
+
+.frameBox {
+  fill: none;
+  stroke: #f29900;
+  stroke-width: 1.5px;
+}
+
+.rows [data-s="restricted_now"],
+.key [data-s="restricted_now"] {
+  --c: #c0271c;
+}
+.rows [data-s="restricted_later_today"],
+.key [data-s="restricted_later_today"] {
+  --c: #c98a12;
+}
+.rows [data-s="not_restricted_today"],
+.key [data-s="not_restricted_today"] {
+  --c: #0d7a5f;
+}
+.rows [data-s="out_of_season"],
+.key [data-s="out_of_season"] {
+  --c: #7ba895;
+}
+.rows [data-s="unknown"],
+.key [data-s="unknown"] {
+  --c: #7b847f;
+}
+
+.rows use {
+  stroke: var(--c);
+}
+
+.rows circle {
+  fill: var(--c);
+}
