@@ -32,7 +32,7 @@ export default function StreetMap() {
   const f = data.frame;
 
   return (
-    <>
+    <div className={styles.mapWrap}>
       <svg
         className={styles.main}
         viewBox={`${f.x} ${f.y} ${f.w} ${f.h}`}
@@ -65,12 +65,13 @@ export default function StreetMap() {
         </g>
       </svg>
 
-      <figure className={styles.cityFig}>
+      {/* The five-borough inset, in the big map's top-right corner. */}
+      <div className={styles.cityFig}>
         <svg
           className={styles.city}
           viewBox={`0 0 ${data.w} ${data.h}`}
           role="img"
-          aria-label="all five boroughs, with all 190 rows"
+          aria-label={`all five boroughs, with all ${ROWS.length} rows; the box is the big map, which holds ${data.framed} of them`}
         >
           <use href="#sr-land" className={styles.land} />
           <g className={`${styles.casing} ${styles.cityCasing}`}>
@@ -88,10 +89,7 @@ export default function StreetMap() {
           <rect className={styles.frameCase} x={f.x} y={f.y} width={f.w} height={f.h} vectorEffect="non-scaling-stroke" />
           <rect className={styles.frameBox} x={f.x} y={f.y} width={f.w} height={f.h} vectorEffect="non-scaling-stroke" />
         </svg>
-        <figcaption>
-          all five boroughs. the box is the big map; {data.framed} of the 190 rows fall inside it.
-        </figcaption>
-      </figure>
-    </>
+      </div>
+    </div>
   );
 }

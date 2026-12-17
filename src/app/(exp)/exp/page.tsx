@@ -1,486 +1,308 @@
-import Image, { type StaticImageData } from "next/image";
+import Image from "next/image";
 import Link from "next/link";
+import type { CSSProperties, ReactNode } from "react";
+import Clip from "./_components/Clip";
+import { Facade, FacadeBox, FacadeLink } from "./_components/Facade";
+import Index from "./_components/Index";
+import x from "./_components/index.module.css";
+import { LiftProvider, Liftable } from "./_components/Lift";
+import Night from "./_components/Night";
+import Stepper from "./_components/Stepper";
 import StreetClock from "./_components/StreetClock";
-import StreetMap, { FRAMED, RULES, SOURCE } from "./_components/StreetMap";
-import Swing from "./_components/Swing";
-import { COMMITS } from "./_data/commits";
-import { PICKLE, RESOURCE_UPLOADS, VIZ } from "./_data/facts";
-import { NIGHT } from "./_data/resource";
-import { PUBLICATIONS, RESEARCH } from "./_data/resume";
-import { TEN_MINUTE_GAME } from "./_data/swing";
-import { ROWS } from "./_data/work";
-import pkReport from "./_img/pk-report.webp";
-import rs143253ef from "./_img/rs-143253ef.jpg";
-import rs15c7135b from "./_img/rs-15c7135b.jpg";
-import rs1ccc5697 from "./_img/rs-1ccc5697.jpg";
-import rs1de32ec5 from "./_img/rs-1de32ec5.jpg";
-import rs4e3a162d from "./_img/rs-4e3a162d.jpg";
-import rs6bc14476 from "./_img/rs-6bc14476.jpg";
-import rs79f1ba3c from "./_img/rs-79f1ba3c.jpg";
-import rsba90f318 from "./_img/rs-ba90f318.jpg";
-import rscba1a9ef from "./_img/rs-cba1a9ef.jpg";
-import rse62a1c98 from "./_img/rs-e62a1c98.jpg";
-import rse87c4c11 from "./_img/rs-e87c4c11.jpg";
+import StreetMap, { RULES } from "./_components/StreetMap";
+import ZetaRound from "./_components/ZetaRound";
+import { CAPTURED } from "./_data/facts";
+import { PROJECTS, TIER3, type Link as L, type Project } from "./_data/index";
+import vizAnswerFull from "./_img/viz-answer-full.webp";
 import vizAnswer from "./_img/viz-answer.webp";
+import vizConfirmFull from "./_img/viz-confirm-full.webp";
 import vizConfirm from "./_img/viz-confirm.webp";
-import vizPlate from "./_img/viz-plate.webp";
 import s from "./page.module.css";
 
-/* Each project shows up as the real thing it was tested on, next to what the
- * software said back. Every count and date in the write-ups comes from a _data
- * file (or sidewalk.json) that says where it came from. */
-
-const PHOTO: Record<string, StaticImageData> = {
-  "143253ef": rs143253ef,
-  "15c7135b": rs15c7135b,
-  "1ccc5697": rs1ccc5697,
-  "1de32ec5": rs1de32ec5,
-  "4e3a162d": rs4e3a162d,
-  "6bc14476": rs6bc14476,
-  "79f1ba3c": rs79f1ba3c,
-  ba90f318: rsba90f318,
-  cba1a9ef: rscba1a9ef,
-  e62a1c98: rse62a1c98,
-  e87c4c11: rse87c4c11,
-};
-
-// What each webcam photo is of, for alt text. Looked at, not guessed.
-const PHOTO_ALT: Record<string, string> = {
-  "143253ef": "a sugar-free red bull held up to the laptop camera",
-  "15c7135b": "a red bull held up to the camera",
-  "6bc14476": "a red bull held up to the camera",
-  ba90f318: "a red bull held up to the camera",
-  "79f1ba3c": "a bottle of kirkland water held up to the camera",
-  e87c4c11: "a bottle of kirkland water held up to the camera",
-  "1ccc5697": "a “sus it? sustainable” sticker held up to the camera",
-  cba1a9ef: "a “sus it? sustainable” sticker held up to the camera",
-  "4e3a162d": "a tide pen held up to the camera",
-  "1de32ec5": "a tide pen held up to the camera",
-  e62a1c98: "a tide pen held up to the camera",
-};
+/* /exp: the switchboard. Every project is a row; its stage is the real app,
+ * recording or data, and the page shows one at a time on desktop (Index.tsx).
+ * All the copy and numbers come from _data/index.ts; this file lays them out.
+ * Server-rendered, and it all works with JS off (index.module.css). */
 
 const EMAIL = "brendanlo@uchicago.edu";
 
-function clock(at: string) {
-  const [h, m] = at.slice(11).split(":").map(Number);
-  const h12 = h % 12 === 0 ? 12 : h % 12;
-  return `${h12}:${String(m).padStart(2, "0")} ${h < 12 ? "am" : "pm"}`;
+const VIZ_ALT = {
+  confirm: "vizweight’s confirm screen: raw banana kept, and raw red apple picked over gemini’s first guess, pear",
+  answer: `vizweight’s result: ${CAPTURED.vizKcal} calories eaten, 0.7 g protein, 27.5 g carbs, 0.3 g fat, 3.1 g fiber`,
+};
+
+function A({ l }: { l: L }) {
+  return l.href.startsWith("/") ? <Link href={l.href}>{l.label}</Link> : <a href={l.href}>{l.label}</a>;
 }
 
-function ordinal(n: number) {
-  const t = n % 100;
-  if (t >= 11 && t <= 13) return `${n}th`;
-  return `${n}${["th", "st", "nd", "rd"][n % 10] ?? "th"}`;
-}
-
-function Pub({ p }: { p: (typeof PUBLICATIONS)[number] }) {
+function Bar({ p, extra }: { p: Project; extra?: ReactNode }) {
   return (
-    <li>
-      {p.authors.map((a, i) => (
-        <span key={i}>
-          {i === p.me ? <b>{a}</b> : a}
-          {i < p.authors.length - 1 ? ", " : " "}
-        </span>
-      ))}
-      {p.year ? `(${p.year}). ` : ""}
-      {p.title} <i>{p.venue}</i>
-      {p.note && !p.note.startsWith("doi:") ? `, ${p.note}` : ""}.{" "}
-      {p.href ? (
-        <a href={p.href} className={s.muted}>
-          {p.href.replace("https://", "")}
-        </a>
+    <div className={x.bar}>
+      <p className={x.line}>{p.line}</p>
+      <div className={x.links}>
+        {extra}
+        {p.links.map((l) => (
+          <A key={l.href + l.label} l={l} />
+        ))}
+      </div>
+      {p.sources ? (
+        <details className={x.sources}>
+          <summary>sources</summary>
+          <p>{p.sources}</p>
+        </details>
       ) : null}
-    </li>
+    </div>
   );
 }
 
+/** Text in backticks is literal code. */
+function Code({ text }: { text: string }) {
+  return text.split(/(`[^`]+`)/).map((t, k) => (t.startsWith("`") ? <code key={k}>{t.slice(1, -1)}</code> : t));
+}
+
+/* A landscape still or recording fills the stage's width, but no taller
+ * than the room the stage leaves it (--room, index.module.css), and never
+ * past its own size (a recording, 1.4x). --fit is that width; desktop only. */
+const STILL = "(min-width: 960px) calc(100vw - 584px), 100vw";
+function fit({ width, height, w, h }: { width?: number; height?: number; w?: number; h?: number }) {
+  const W = (width ?? w)!;
+  const H = (height ?? h)!;
+  const cap = Math.round(w ? W * 1.4 : W);
+  return { "--fit": `min(100cqi, calc(var(--room) * ${(W / H).toFixed(4)}), ${cap}px)` } as CSSProperties;
+}
+
+function Stage({ p }: { p: Project }) {
+  const k = p.kind;
+  switch (k.type) {
+    case "viz":
+      return (
+        <>
+          <div className={`${x.media} ${x.viz}`} tabIndex={0} role="group" aria-label="vizweight’s screens">
+            <figure>
+              <Liftable full={vizConfirmFull} alt={VIZ_ALT.confirm} className={x.liftable}>
+                <Image
+                  src={vizConfirm}
+                  alt={VIZ_ALT.confirm}
+                  sizes="(min-width: 960px) 560px, 78vw"
+                  loading="eager"
+                  fetchPriority="high"
+                />
+              </Liftable>
+              <figcaption className={x.cap}>gemini guessed pear. fixed to apple.</figcaption>
+            </figure>
+            <figure>
+              <Liftable full={vizAnswerFull} alt={VIZ_ALT.answer} className={x.liftable}>
+                <Image src={vizAnswer} alt={VIZ_ALT.answer} sizes="(min-width: 960px) 560px, 78vw" loading="eager" />
+              </Liftable>
+              <figcaption className={x.cap}>{CAPTURED.vizKcal} kcal eaten</figcaption>
+            </figure>
+          </div>
+          <Bar p={p} />
+        </>
+      );
+    case "stepper":
+      return (
+        <div className={x.media}>
+          <Stepper name={p.id} steps={k.steps} layout={k.layout} start={k.start}>
+            <Bar p={p} />
+          </Stepper>
+        </div>
+      );
+    case "sidewalk":
+      return (
+        <div className={x.media}>
+          <StreetClock rules={RULES} bar={<Bar p={p} />}>
+            <StreetMap />
+          </StreetClock>
+        </div>
+      );
+    case "zeta":
+      return (
+        <>
+          <div className={x.media}>
+            <ZetaRound />
+          </div>
+          <Bar p={p} />
+        </>
+      );
+    case "night":
+      return (
+        <Facade
+          href="https://www.youtube.com/watch?v=wTmjsvxG6ok"
+          embed="https://www.youtube-nocookie.com/embed/wTmjsvxG6ok?autoplay=1"
+          title="resource, the hoohacks demo video"
+          preconnect="https://www.youtube-nocookie.com"
+        >
+          <div className={x.media}>
+            <Night />
+          </div>
+          <Bar p={p} extra={<FacadeLink>watch the demo here</FacadeLink>} />
+        </Facade>
+      );
+    case "lift":
+      return (
+        <>
+          <div className={x.media} style={fit(k.img)}>
+            <Liftable full={k.full ?? k.img} alt={k.alt} className={x.liftable}>
+              <Image src={k.img} alt={k.alt} className={x.still} sizes={STILL} />
+            </Liftable>
+          </div>
+          <Bar p={p} />
+        </>
+      );
+    case "clip":
+      return (
+        <>
+          <div className={x.media} style={fit(k.clip)}>
+            {k.caption ? (
+              <figure className={x.clipFig}>
+                <Clip stage={p.id} clip={k.clip} />
+                <figcaption className={x.cap}>{k.caption}</figcaption>
+              </figure>
+            ) : (
+              <Clip stage={p.id} clip={k.clip} />
+            )}
+          </div>
+          <Bar p={p} />
+        </>
+      );
+    case "facade":
+      return (
+        <Facade href={k.live} title={`${p.name}, live`} preconnect="https://cdnjs.cloudflare.com">
+          <FacadeBox className={x.media} style={fit(k.img)} frame={{ height: "var(--room)" }}>
+            <FacadeLink className={x.facade} phoneOut>
+              <Image src={k.img} alt={k.alt} className={x.still} sizes={STILL} />
+              <span className={x.chips}>
+                <span className={x.chip}>{k.chip}</span>
+              </span>
+            </FacadeLink>
+          </FacadeBox>
+          <Bar p={p} />
+        </Facade>
+      );
+    case "jeopardy":
+      return (
+        <Facade href={k.live} title={`${p.name}, live`}>
+          <FacadeBox
+            className={x.media}
+            style={fit(k.clip)}
+            frame={{ width: "var(--fit)", height: "auto", aspectRatio: `${k.clip.w} / ${k.clip.h}` }}
+          >
+            <Clip
+              stage={p.id}
+              clip={k.clip}
+              extra={
+                <FacadeLink className={x.chip} phoneOut>
+                  {k.chip}
+                </FacadeLink>
+              }
+            />
+          </FacadeBox>
+          <Bar p={p} />
+        </Facade>
+      );
+  }
+}
+
 export default function ExpPage() {
-  const first = NIGHT[0];
-  const last = NIGHT[NIGHT.length - 1];
-  const small = NIGHT.filter((c) => c.at.startsWith("2026-03-22") && Number(c.at.slice(11, 13)) < 7).length;
-  const lastPhoto = [...NIGHT].reverse().find((c) => c.photos);
-
-  const icml = PUBLICATIONS.filter((p) => p.venue.includes("ICML"));
-  const jcb = PUBLICATIONS.find((p) => p.venue === "Journal of Cell Biology")!;
-  const viz = PUBLICATIONS.find((p) => p.title.startsWith("VizWeight"))!;
-
-  const years = [...new Set(ROWS.map((r) => r.year))];
+  const tier2Years = [...new Set(PROJECTS.filter((p) => p.tier === 2).map((p) => p.year))];
+  // header + one grid row per project + one per year heading + the spacer
+  // under the last row (index.module.css)
+  const rows = 1 + PROJECTS.length + tier2Years.length + 1;
+  // A year heading above the first tier-2 row of each year.
+  const headed = (k: number) =>
+    PROJECTS[k].tier === 2 && (PROJECTS[k - 1]?.tier !== 2 || PROJECTS[k - 1].year !== PROJECTS[k].year);
 
   return (
-    <>
+    <LiftProvider>
       <a className={s.skip} href="#everything">
         skip to everything else
       </a>
       <main>
-        <div className={s.top}>
-          <div className={s.viz}>
-            <header className={s.masthead}>
-              <Image
-                className={s.avatar}
-                src={rs143253ef}
-                alt="me at hoohacks, holding a red bull up to my laptop camera"
-                sizes="128px"
-                preload
-              />
-              <h1 className={s.name}>brendan lo</h1>
-              <div className={s.who}>
-                <p className={s.bio}>
-                  18, cs + math @ uchicago. i enjoy ai/ml research, hanging out with my friends, and building really
-                  cool things.
-                </p>
-                <p className={s.bio}>
-                  3x icml (workshop posters), yc sus ’26, eagle scout, 2nd @ nyc hackathon, 1x journal of cell biology
-                  paper.
-                </p>
-              </div>
-              <nav className={s.mastLinks} aria-label="me elsewhere">
-                <ul className={s.links}>
-                  <li>
-                    <Link href="/exp/resume">resume</Link>
-                  </li>
-                  <li>
-                    <a href="https://github.com/patriotsbreeze">github</a>
-                  </li>
-                  <li>
-                    <a href="https://www.linkedin.com/in/brendan-lo-8b0b80247/">linkedin</a>
-                  </li>
-                  <li>
-                    <a href={`mailto:${EMAIL}`}>brendanlo [at] uchicago [dot] edu</a>
-                  </li>
-                </ul>
-              </nav>
-            </header>
-
-            <section className={s.vizSection} aria-labelledby="vizweight">
-            <div className={s.vizBody}>
-              <h2 id="vizweight" className={`${s.h2} ${s.span}`}>
-                vizweight
-              </h2>
-              <div className={s.vizText}>
-                <p>
-                  weigh the plate before you eat and again after. the difference is what you ate, and the plate’s own
-                  weight cancels out. you scan the plate first with an iphone pro’s lidar, and gemini names each food.
-                  it’s free on the app store.
-                </p>
-                <p>
-                  in our {VIZ.meals}-meal test with a kitchen scale, cal ai was off by {VIZ.calAiOff} calories a meal
-                  and vizweight by {VIZ.vizOff}. we make vizweight, so that isn’t an independent test.
-                </p>
-                <ul className={s.links}>
-                  <li>
-                    <a href="https://apps.apple.com/app/id6811005278">on the app store</a>
-                  </li>
-                  <li>
-                    <a href="https://patriotsbreeze.github.io/VizWeight/">the site</a>
-                  </li>
-                  <li>
-                    <a href="https://github.com/patriotsbreeze/VizWeight">the repo</a>
-                  </li>
-                </ul>
-                <figure className={s.plate}>
-                  <Image
-                    src={vizPlate}
-                    alt="overhead photo of a white plate with a red apple and a banana on it"
-                    sizes="320px"
-                  />
-                  <figcaption className={s.cap}>the test plate from the paper. 359 g before eating.</figcaption>
-                </figure>
-              </div>
-              <figure className={s.answer}>
-                <Image
-                  src={vizAnswer}
-                  alt="vizweight’s results screen for that plate: 116 calories consumed in an orange ring, with 0.7 g protein, 27.5 g carbs, 0.3 g fat and 3.1 g fiber from 210 g eaten"
-                  sizes="(min-width: 760px) 360px, 100vw"
-                  preload
-                />
-                <figcaption className={s.cap}>
-                  what it said was eaten from that plate. a simulator render of the same plate.
-                </figcaption>
-              </figure>
-            </div>
-
-            <div className={s.vizMore}>
-              <figure className={s.confirm}>
-                <Image
-                  src={vizConfirm}
-                  alt="vizweight’s confirm screen, where the food gemini named pear has been changed to apple"
-                  sizes="260px"
-                />
-                <figcaption className={s.cap}>gemini guessed pear. the person eating picked apple.</figcaption>
-              </figure>
-              <div className={s.prose}>
-                <p>
-                  usda’s current data dropped the inedible part of each food, like a banana’s peel, so vizweight pulls
-                  it for {VIZ.refuseFoods.toLocaleString("en-US")} foods from field {VIZ.refuseField} of an older usda
-                  file, sr28’s ABBREV.txt.
-                </p>
-                <p>
-                  first of {viz.authors.length} authors on the paper, {viz.venue.toLowerCase()} (in submission). built
-                  at nyu’s shasha lab starting in june 2026. all {VIZ.mainCommits} commits on its main branch are
-                  mine. the first was {VIZ.firstCommit}, and it went live on the app store {VIZ.onStore}.
-                </p>
-              </div>
-            </div>
-            </section>
-          </div>
-
-          <section className={s.pickle} aria-labelledby="pickle-ai">
-            <Swing />
-            <div className={s.pickleMore}>
-              <h2 id="pickle-ai" className={`${s.h2} ${s.span}`}>
-                pickle-ai
-              </h2>
-              <div className={s.prose}>
-                <p>
-                  an iphone app that grades your pickleball form from a video of a real game. you tap yourself once,
-                  and the phone finds your swings with pose estimation. only keyframes with the skeleton drawn in, plus
-                  a table of numbers, go to gemini, so the video never leaves the phone and a 10-minute game costs the
-                  same to grade as a 30-second clip.
-                </p>
-                <p>
-                  on a 10-minute game it found {TEN_MINUTE_GAME.found} possible swings, measured{" "}
-                  {TEN_MINUTE_GAME.measured} and graded {TEN_MINUTE_GAME.graded}. it only grades the ones it can see
-                  clearly. first commit {PICKLE.firstCommit}, on the app store {PICKLE.onStore}. apple bounced it once
-                  on the way, for a missing terms of use link.
-                </p>
-                <ul className={s.links}>
-                  <li>
-                    <a href="https://apps.apple.com/app/id6799509159">on the app store</a>
-                  </li>
-                  <li>
-                    <a href="https://pickle-ai.app">pickle-ai.app</a>
-                  </li>
-                </ul>
-              </div>
-              <figure>
-                <Image
-                  src={pkReport}
-                  alt="pickle-ai’s game report screen, with a form score and thumbnails of graded swings"
-                  sizes="(min-width: 1100px) 300px, 220px"
-                />
-                <figcaption className={s.cap}>a game report, from the app store screenshots. a different game.</figcaption>
-              </figure>
-            </div>
-          </section>
-        </div>
-
-        <section className={`${s.section} ${s.sidewalk}`} aria-labelledby="sidewalk">
-          <StreetClock
-            rules={RULES}
-            intro={
-              <div className={s.prose}>
-                <h2 id="sidewalk" className={s.h2}>
-                  sidewalk
-                </h2>
-                <p>
-                  2nd place at the nyc hackathon (shopify × base44), aug 2026, on a team of four. my part was street
-                  rules. nyc’s health department publishes the streets where food vendors are restricted only as a pdf,{" "}
-                  {SOURCE.counts.rows} rows of streets, hours and seasons. i turned every row into map geometry, and
-                  the parser stops with an error unless it reads exactly {SOURCE.counts.rows}.
-                </p>
-                <p>
-                  {SOURCE.counts.polyline} rows became block ranges walked along the city’s street centerline graph,{" "}
-                  {SOURCE.counts.corridor}, where that graph breaks up, became the pieces of the street that lie near a
-                  straight line between the two cross streets, and {SOURCE.counts.midpoint_pin} became single points.
-                  every line on these maps is one of
-                  those rows, colored by the same code the app uses to tell a vendor whether a block is restricted
-                  right now. the big map holds {FRAMED} of them.
-                </p>
-                <p>yogendra rautela, jiwon (izzie) lee and aiden jin built the marketplace and the rest of the app.</p>
-                <ul className={s.links}>
-                  <li>
-                    <a href="https://github.com/yogendrarau/Sidewalk">the team repo</a>
-                  </li>
-                  <li>
-                    <a href="https://www.nyc.gov/assets/doh/downloads/pdf/permit/mfv_restricted_streets.pdf">
-                      the city’s pdf
-                    </a>
-                  </li>
-                </ul>
-              </div>
-            }
-          >
-            <StreetMap />
-          </StreetClock>
-        </section>
-
-        <section className={`${s.section} ${s.resource}`} aria-labelledby="resource">
-          <div className={s.resHead}>
-            <h2 id="resource" className={s.h2}>
-              resource
-            </h2>
-            <p className={s.night}>
-              first commit {clock(first.at)}. last commit {clock(last.at)}.
+        <Index rows={rows}>
+          <header className={s.head}>
+            <h1 className={s.name}>brendan lo</h1>
+            <p>
+              18, cs + math @ uchicago. 3x icml (workshop posters), yc sus ’26, eagle scout, 2nd @ nyc hackathon, 1x
+              journal of cell biology paper.
             </p>
-          </div>
+            <nav aria-label="me elsewhere" className={s.headLinks}>
+              <Link href="/exp/resume">resume</Link>
+              <a href="https://github.com/patriotsbreeze">github</a>
+              <a href="https://www.linkedin.com/in/brendan-lo-8b0b80247/">linkedin</a>
+              {/* Same decoy-string + mailto pattern as the home page. */}
+              <a href={`mailto:${EMAIL}`}>brendanlo [at] uchicago [dot] edu</a>
+            </nav>
+          </header>
+          <nav aria-label="projects" className={x.nav}>
+            {PROJECTS.map((p, k) => {
+              const heading = headed(k);
+              const vars = {
+                "--f": p.f,
+                "--i": p.i,
+                ...(p.band ? { "--bf": p.band[0], "--bi": p.band[1] } : {}),
+              } as CSSProperties;
+              const whole = p.kind.type === "sidewalk" || p.kind.type === "stepper";
+              return (
+                <div key={p.id} className={x.item} data-id={p.id} data-tier={p.tier} style={vars}>
+                  {heading ? <h2 className={x.year}>{p.year}</h2> : null}
+                  <a className={x.row} id={`r-${p.id}`} href={`#p-${p.id}`} data-row={p.id}>
+                    <span className={x.name}>{p.name}</span>{" "}
+                    <span className={x.label}>
+                      {p.label} {p.when}
+                    </span>
+                  </a>
+                  <section
+                    className={x.stage}
+                    id={`p-${p.id}`}
+                    aria-labelledby={`r-${p.id}`}
+                    data-stage={p.id}
+                    data-default={p.id === PROJECTS[0].id ? "" : undefined}
+                    data-whole={whole ? "" : undefined}
+                    data-arrange={p.arrange}
+                  >
+                    <Stage p={p} />
+                  </section>
+                </div>
+              );
+            })}
+          </nav>
+        </Index>
 
-          <div className={s.resIntro}>
-            <div className={s.prose}>
-              <p>
-                hoohacks 2026. resource is a map for leftover scrap and e-waste around uva. you take a photo, gemini
-                writes the listing and suggests where it should go, and someone claims it.
-              </p>
-              <p>
-                the repo still has the photos from my laptop camera while i wired up the upload.{" "}
-                {RESOURCE_UPLOADS.redBull} of them are a red bull, and {RESOURCE_UPLOADS.sameFile} of those are the
-                exact same file.
-              </p>
-              <ul className={s.links}>
-                <li>
-                  <a href="https://github.com/patriotsbreeze/hoohacksv2">the repo</a>
-                </li>
-              </ul>
-            </div>
-            <p className={s.prompt}>
-              gemini has to put a price on everything. from the prompt,
-              <code>DO NOT say &apos;Free&apos; or &apos;N/A&apos;</code>
-            </p>
-          </div>
-
-          <div className={s.sheet}>
-            {NIGHT.filter((c) => c.photos).map((c) => (
-              <div key={c.at} className={s.group}>
-                <h3>
-                  {clock(c.at)}, <code>{c.msg}</code>
-                </h3>
-                <ul className={s.photos}>
-                  {c.photos!.map((h, i) => (
-                    <li key={i}>
-                      <Image src={PHOTO[h]} alt={PHOTO_ALT[h]} sizes="(min-width: 900px) 220px, 30vw" />
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ))}
-          </div>
-
-          <p>
-            {small} of the {NIGHT.length} commits are between midnight and 7 am. the photos stop at{" "}
-            {clock(lastPhoto!.at)}, at “{lastPhoto!.msg}”.
-          </p>
-
-          <ol className={s.log} aria-label="every commit, oldest first">
-            {NIGHT.map((c) => (
-              <li key={c.at + c.msg}>
-                <span>{clock(c.at)}</span>
-                <code>{c.msg}</code>
-              </li>
-            ))}
-          </ol>
-        </section>
-
-        <section className={`${s.section} ${s.research}`} aria-labelledby="research">
-          <h2 id="research" className={s.h2}>
-            research
+        <section id="everything" className={s.everything} aria-labelledby="everything-h">
+          <h2 id="everything-h" className={s.h2}>
+            everything else
           </h2>
-          <div className={s.positions}>
-            {RESEARCH.map((r) => (
-              <p key={r.what}>{r.site}</p>
-            ))}
-            <p>
-              {icml.length} icml 2026 workshop posters, where i’m {icml
-                .map((p) => p.me + 1)
-                .sort((a, b) => a - b)
-                .map(ordinal)
-                .join(", ")
-                .replace(/, ([^,]*)$/, " and $1")}{" "}
-              of {icml[0].authors.length} authors. {ordinal(jcb.me + 1)} of {jcb.authors.length} on a journal of cell
-              biology paper from the kuhn & liu lab at weill cornell. first of {viz.authors.length} on the vizweight
-              paper.
-            </p>
-            <ul className={s.links}>
-              <li>
-                <Link href="/exp/resume">the full resume</Link>
-              </li>
-            </ul>
-          </div>
-          <ol className={s.pubs}>
-            {PUBLICATIONS.map((p) => (
-              <Pub key={p.title} p={p} />
-            ))}
-          </ol>
-        </section>
-
-        <section id="everything" className={`${s.section} ${s.ledger}`} aria-labelledby="everything-h">
-          <div className={s.prose}>
-            <h2 id="everything-h" className={s.h2}>
-              everything else
-            </h2>
-            <p>
-              {ROWS.length} things since sep 2020, newest first, the ones above included. private repos have no link.
-            </p>
-          </div>
-          {years.map((y) => (
-            <div key={y} className={s.year}>
-              <h3>{y}</h3>
-              <ul className={s.rows}>
-                {ROWS.filter((r) => r.year === y).map((r) => (
-                  <li key={r.name} className={s.row}>
-                    <h4>{r.name}</h4>
-                    <p>
-                      {r.when}. {r.line}
-                    </p>
-                    {r.links ? (
-                      <ul className={s.links}>
-                        {r.links.map((l) =>
-                          l.href.startsWith("/") ? (
-                            <li key={l.href}>
-                              <Link href={l.href}>{l.label}</Link>
-                            </li>
-                          ) : (
-                            <li key={l.href}>
-                              <a href={l.href}>{l.label}</a>
-                            </li>
-                          ),
-                        )}
-                      </ul>
-                    ) : null}
-                  </li>
+          <div className={s.cols}>
+            {TIER3.map((g) => (
+              <div key={g.year} className={s.group}>
+                <h3 className={s.h3}>{g.year}</h3>
+                {g.items.map((t) => (
+                  <p key={t.name} className={s.t3}>
+                    <b>{t.name}</b> <Code text={t.line} />
+                    {t.links?.map((l) => (
+                      <span key={l.href + l.label}>
+                        {" "}
+                        <A l={l} />
+                      </span>
+                    ))}
+                  </p>
                 ))}
-              </ul>
-            </div>
-          ))}
-          <p className={s.gap}>
-            my github has nothing between {COMMITS.quietFrom} and {COMMITS.quietTo}, {COMMITS.quietDays.toLocaleString("en-US")}{" "}
-            days.
-          </p>
+              </div>
+            ))}
+          </div>
         </section>
       </main>
 
       <footer className={s.footer}>
-        <ul className={s.links}>
-          <li>
-            <a href={`mailto:${EMAIL}`}>brendanlo [at] uchicago [dot] edu</a>
-          </li>
-          <li>
-            <a href="https://github.com/patriotsbreeze">github</a>
-          </li>
-          <li>
-            <a href="https://www.linkedin.com/in/brendan-lo-8b0b80247/">linkedin</a>
-          </li>
-          <li>
-            <Link href="/exp/resume">resume</Link>
-          </li>
-        </ul>
         <p>
-          i also rank restaurants on <a href="https://beliapp.co/app/brendanlo">beli</a>.
+          other versions: <Link href="/">brendanlo.dev</Link> and <Link href="/experimental">/experimental</Link>.
         </p>
         <p>
-          {COMMITS.total.toLocaleString("en-US")} commits on github as of dec 17, 2026,{" "}
-          {COMMITS.thisYear.toLocaleString("en-US")} of them in 2026. {COMMITS.busiestHour % 12 || 12} {COMMITS.busiestHour < 12 ? "am" : "pm"} is the busiest
-          hour, with {COMMITS.busiestHourCount}, and {COMMITS.midnightToSix} came
-          between midnight and 6 am.
-        </p>
-        <p>
-          this is the december 2026 version. the plain one is at <Link href="/">brendanlo.dev</Link>, and there’s a 3d
-          one at <Link href="/experimental">/experimental</Link>.
-        </p>
-        <p>
-          set in archivo, which pickle-ai.app sets its headlines in, and atkinson hyperlegible next, the vizweight
-          site’s body face. each section’s colors come from that project’s own app or code, and the css names the file
-          each one came from.
+          i enjoy going to hackathons (esp b/c free things + prizes). i also rank restaurants on{" "}
+          <a href="https://beliapp.co/app/brendanlo">beli</a>.
         </p>
       </footer>
-    </>
+    </LiftProvider>
   );
 }

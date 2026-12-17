@@ -10,12 +10,15 @@ framework. Each page has its own root layout:
   mesh) is pressed into a lit bed of pins. Yellow pin tips are what a model
   said; green is what something deterministic checked. The only page that uses
   `three`.
-- `/exp`: the projects page (`noindex` for now). Each featured project sits on
-  its own colors with the real thing it was tested on: vizweight's test plate,
-  pickle-ai's scan on six frames of its sample game, street rules recoloring
-  the city's 190 restricted streets by its own status code, ReSource's webcam
-  uploads and commit log. Then research, every project since 2020, and
-  `/exp/resume` (no GPA, no phone number). Uses `next/font` (Archivo, Atkinson
+- `/exp`: the projects page (`noindex` for now). A switchboard: the project
+  rows sit on the left and the active project's stage on the right, each on
+  colors sampled from its own app. Hover, tap or use the arrow keys to switch.
+  The stages are the real things: vizweight's two screens, pickle-ai's five
+  steps, street rules recoloring the city's 190 restricted streets by its own
+  status code, a 30-second zetamath round, ReSource's commits and webcam
+  uploads, then clips, embeds and figures for the smaller projects. Then
+  everything since 2020, and `/exp/resume` (no GPA, no phone number). Works
+  without JavaScript (`:target`). Uses `next/font` (Archivo, Atkinson
   Hyperlegible Next and Mono).
 - `/zetamath`: a timed arithmetic drill, accounts, graphs of every run, stats on
   where the time goes, and tricks. System UI stack.
@@ -45,9 +48,11 @@ load). See `node_modules/next/dist/docs/01-app/03-api-reference/03-file-conventi
 | `src/app/(lab)/experimental/_components/stage/` | The renderer: plain three, one canvas per bed, lazy-loaded after idle. The only code that imports `three`. |
 | `src/app/(lab)/experimental/_components/` | Store, capability probe, bed slot, controls, posters. |
 | `src/app/(lab)/experimental/_content/resourceCommits.json` | ReSource's real commit log (from the public `hoohacksv2` repo). |
-| `src/app/(exp)/exp/page.tsx` | All `/exp` copy, server-rendered. The only client island is `_components/StreetClock.tsx`; the swing scrubber is radios plus CSS `:has`. |
-| `src/app/(exp)/exp/_data/` | Everything `/exp` states, each with the source it came from: `work.ts` (every project), `resume.ts` (the resume, no GPA), `resource.ts`, `swing.ts`, `commits.ts`, `sidewalk.json` (built by `scripts/exp-sidewalk-data.mjs` from the Sidewalk repo). |
+| `src/app/(exp)/exp/page.tsx` | `/exp`, server-rendered: header, the rows and their stages, tier 3. Client islands in `_components/`: `Index` (which stage shows, hover intent, keys, the clip registry), `Clip` (video), `Facade` (YouTube and github.io embeds load only on click), `Lift` (full-size image dialog), `ZetaRound` (a round of `/zetamath`'s game), `Night` (ReSource's commit scrubber), `StreetClock`. `Stepper` is radios plus CSS `:has`, no JS. |
+| `src/app/(exp)/exp/_data/` | Everything `/exp` states, each with the source it came from: `index.ts` (the rows, stages, links and tier 3), `work.ts` (every project), `resume.ts` (the resume, no GPA), `resource.ts`, `facts.ts` (counts read off the apps), `sidewalk.json` (built by `scripts/exp-sidewalk-data.mjs` from the Sidewalk repo). |
 | `src/app/(exp)/exp/_lib/street-rules/` | Street rules' status code, vendored unchanged from `yogendrarau/Sidewalk` (commit a180159). Re-copy, don't edit. |
+| `src/app/(exp)/exp/_img/`, `public/exp/v/` | `/exp`'s stills (through `next/image`) and clips (mp4/webm with a `.poster.webp`). |
+| `scripts/exp-words.mjs` | Counts `/exp`'s visible words from a running server (`node scripts/exp-words.mjs [url] [--dump]`), every stage forced open. Fails over 900 words, or over 35 in any project's sources. |
 | `scripts/exp-resume-pdf.mjs` | Prints `/exp/resume` to `public/exp/brendan-lo-resume.pdf` from a running server (`node scripts/exp-resume-pdf.mjs http://localhost:3000`). Refuses to write if the page mentions a GPA. The home page's resume link points at its output. |
 | `src/app/(zetamath)/` | `/zetamath`: see below. |
 | `src/app/(trader)/` | `/trader`: see below. |

@@ -1,0 +1,212 @@
+/* zetamath's real UI in its own font stack. These are the game rules from
+ * src/app/(zetamath)/zetamath.css (.game through .quit, and its :root
+ * variables), copied and scoped to the panel. That file can't be imported
+ * here: it styles html and body. The system-ui stack is the rulebook's one
+ * exception, because this is his app, not a mock of it. */
+
+.panel {
+  --bg: #ffffff;
+  --ink: #000000;
+  --ink-muted: #333333;
+  --soft: #666666;
+  --rule: #e5e5e5;
+  --red: #b3202c;
+  --font-sans: -apple-system, system-ui, "Segoe UI", Roboto, Oxygen, Ubuntu, Cantarell, "Helvetica Neue", sans-serif;
+
+  background: var(--bg);
+  color: var(--ink-muted);
+  font-family: var(--font-sans);
+  font-size: 16px;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+  width: 100%;
+  min-height: 440px;
+  padding: 20px 24px 24px;
+  display: grid;
+  scroll-margin-top: 8px;
+}
+
+.panel ::selection {
+  background: var(--ink);
+  color: #ffffff;
+}
+
+.panel :focus-visible {
+  outline-color: var(--ink);
+}
+
+@media (min-width: 960px) {
+  .panel {
+    width: 84cqi;
+  }
+}
+
+.panel :global(.game) {
+  padding-top: 8px;
+  display: grid;
+  grid-template-rows: auto 1fr;
+}
+
+.panel :global(.status) {
+  display: flex;
+  justify-content: space-between;
+  color: var(--soft);
+  font-variant-numeric: tabular-nums;
+}
+
+.panel :global(.status b) {
+  color: var(--ink);
+  font-weight: 500;
+}
+
+.panel :global(.question) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0 0.28em;
+  margin: clamp(28px, 9vh, 88px) 0;
+  color: var(--ink);
+  font-size: clamp(2.1rem, 9vw, 4.25rem);
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+
+.panel :global(.problem) {
+  min-width: 5.8em;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.panel :global(.eq) {
+  margin-left: 0.28em;
+  color: var(--soft);
+}
+
+.panel :global(.question input.answer) {
+  width: 4.2ch;
+  padding: 0 0.1em;
+  border: 0;
+  border-bottom: 2px solid var(--ink);
+  border-radius: 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: inherit;
+  letter-spacing: inherit;
+  font-variant-numeric: tabular-nums;
+}
+
+.panel :global(.question input.answer:focus) {
+  outline: none;
+}
+
+/* The app sets outline: none on the box; here the underline thickens
+ * instead, so focus is still visible. */
+.panel :global(.answer:focus) {
+  border-bottom-width: 4px;
+}
+
+.panel :global(.tape) {
+  display: block;
+  width: 100%;
+  height: 20px;
+}
+
+.panel :global(.tape line) {
+  stroke: var(--rule);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+
+.panel :global(.tape .run),
+.panel :global(.tape .tick) {
+  stroke: var(--ink);
+}
+
+.panel :global(.tape .tick.slow) {
+  stroke: var(--red);
+  stroke-width: 2;
+}
+
+.panel :global(.tape .gap) {
+  fill: var(--red);
+  opacity: 0.1;
+}
+
+.panel :global(.link) {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+  color: var(--ink);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 2px;
+}
+
+/* The app sets quit at 13px; here it's 16, the page's floor, and 44 tall. */
+.panel :global(.quit) {
+  justify-self: start;
+  min-height: 44px;
+  margin-top: 8px;
+  color: var(--soft);
+  font-size: 16px;
+}
+
+/* ---- the panel's own states: start, the no-JS still, the result ---- */
+
+.idle,
+.still,
+.done {
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 20px;
+}
+
+.still {
+  position: relative;
+}
+
+.still img {
+  width: 100%;
+  height: auto;
+  max-height: 340px;
+  object-fit: contain;
+}
+
+.still .start {
+  position: absolute;
+  inset: 50% auto auto 50%;
+  translate: -50% -50%;
+  background: var(--bg);
+  padding: 4px 16px;
+}
+
+.start {
+  font: inherit;
+  font-size: clamp(1.6rem, 6vw, 2.6rem);
+  line-height: 1.25;
+  color: var(--ink);
+  background: none;
+  border: 0;
+  padding: 4px 8px;
+  min-height: 44px;
+  cursor: pointer;
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.15em;
+  text-align: center;
+}
+
+.score {
+  color: var(--ink);
+  font-size: clamp(1.4rem, 5vw, 2rem);
+}
+
+.done {
+  width: 100%;
+}

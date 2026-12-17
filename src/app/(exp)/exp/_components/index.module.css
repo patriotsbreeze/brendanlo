@@ -1,0 +1,600 @@
+/* The switchboard: rows and stages (Index.tsx), and what sits on a stage.
+ *
+ * Desktop (960 and up): a two-column grid. The header, rows and year
+ * headings stack in column 1; every stage sits in column 2, spanning all of
+ * column 1's rows, sticky at the top, 100svh tall, and only the active one
+ * is displayed. A spacer under the last row keeps the stage pinned while
+ * the bottom rows are hovered.
+ *
+ * On a stage the bar sits right under the media, and the media take all
+ * the width the stage has and the height it leaves (--room). Three ways to
+ * lay one out: media then bar (most); frame beside its labels and bar (the
+ * steppers, data-whole); and the line as a title over a figure, links
+ * under it (data-arrange="title"). The active row's band is the stage's own field, so row and
+ * stage read as one L of color. Items are display: contents, so a row and
+ * its stage are siblings in the DOM (Tab goes row, its controls, next row)
+ * but sit in different columns.
+ *
+ * Phone: one column. Tier 1 is always open, each its own colored block;
+ * tier 2 opens one at a time under its row.
+ *
+ * Without JS, rows are hash links and :target shows a stage (vizweight when
+ * nothing is targeted). With JS, data-js on .index hands that to
+ * data-active. Each item sets --f (field) and --i (ink) inline; see
+ * _data/index.ts for where each was sampled. */
+
+.index {
+  position: relative;
+}
+
+.nav {
+  display: block;
+}
+
+.item {
+  display: contents;
+}
+
+/* ---------- rows ---------- */
+
+.row {
+  display: block;
+  min-height: 76px;
+  padding: 14px 20px;
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.row:hover .name {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.12em;
+}
+
+/* Inside the band, so it shows on every field. */
+.row:focus-visible {
+  outline-offset: -4px;
+}
+
+.name {
+  display: block;
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: 28px;
+  line-height: 32px;
+  text-wrap: balance;
+}
+
+.label {
+  display: block;
+  text-wrap: pretty;
+}
+
+.item[data-tier="2"] > .row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 10px;
+  min-height: 48px;
+  padding: 9px 20px;
+}
+
+.item[data-tier="2"] .name {
+  font-size: 22px;
+  line-height: 26px;
+}
+
+.item[data-tier="2"] .label {
+  font-size: 17px;
+  line-height: 25px;
+}
+
+.year {
+  padding: 20px 20px 4px;
+  color: var(--muted);
+  font-size: 22px;
+  line-height: 26px;
+}
+
+/* The band: the active row (with JS), or the targeted one (without). */
+.row[aria-current="true"],
+.index:not([data-js]) .item:has(> .stage:target) > .row {
+  background: var(--bf, var(--f));
+  color: var(--bi, var(--i));
+}
+
+/* ---------- stages ---------- */
+
+.stage {
+  display: none;
+  background: var(--f);
+  color: var(--i);
+  container-type: inline-size;
+  padding: 8px 20px 32px;
+  /* The most height a still or recording gets (page.tsx fit()). */
+  --room: calc(100svh - 120px);
+}
+
+.stage ::selection {
+  background: var(--i);
+  color: var(--f);
+}
+
+.index:not([data-js]) .stage:target,
+.index:not([data-js]):not(:has(.stage:target)) .stage[data-default],
+.stage[data-active] {
+  display: block;
+}
+
+@media (max-width: 959px) {
+  /* Phone: every flagship is open, row and stage one colored block. */
+  .item[data-tier="1"] > .stage {
+    display: block;
+  }
+
+  .item[data-tier="1"] > .row {
+    background: var(--f);
+    color: var(--i);
+  }
+
+  .stage > * + * {
+    margin-top: 24px;
+  }
+}
+
+@media (min-width: 960px) {
+  .index {
+    display: grid;
+    grid-template-columns: minmax(380px, 520px) minmax(0, 1fr);
+  }
+
+  .nav {
+    display: contents;
+  }
+
+  .row,
+  .year {
+    grid-column: 1;
+  }
+
+  /* The stage is sticky only within the grid, so without this it scrolls
+   * off the top while the last rows are on screen. Half a screen: the last
+   * row can come up to the middle with its stage still whole. Counted in
+   * page.tsx's --rows. */
+  .index::after {
+    content: "";
+    grid-column: 1;
+    height: 50vh;
+    height: 50svh;
+  }
+
+  /* 12, not 14: at 1440x900 that keeps three tier-2 rows on the first
+   * screen ("python for cs 142" wraps to two lines). */
+  .row {
+    padding: 12px 32px;
+  }
+
+  .item[data-tier="1"] .name {
+    font-size: 32px;
+    line-height: 36px;
+  }
+
+  .item[data-tier="2"] > .row {
+    padding: 9px 32px;
+  }
+
+  .item[data-tier="2"] .name {
+    font-size: 23px;
+    line-height: 28px;
+  }
+
+  .year {
+    padding: 16px 32px 2px;
+    font-size: 23px;
+    line-height: 28px;
+  }
+
+  .stage {
+    grid-column: 2;
+    grid-row: 1 / span var(--rows);
+    position: sticky;
+    top: 0;
+    align-self: start;
+    height: 100vh;
+    height: 100svh;
+    padding: 32px;
+    /* The bar right under the media; what's left of the height is below. */
+    grid-template-rows: auto;
+    align-content: start;
+    gap: 24px;
+    --room: calc(100svh - 220px);
+    /* A safety net for short or narrow windows (960 wide, or under about
+     * 720 tall): the stage scrolls rather than spill. At 1440x900 nothing
+     * overflows. */
+    overflow-y: auto;
+  }
+
+  .index:not([data-js]) .stage:target,
+  .index:not([data-js]):not(:has(.stage:target)) .stage[data-default],
+  .index[data-js]:not(:has(.stage[data-active])) .stage[data-default],
+  .stage[data-active] {
+    display: grid;
+  }
+
+  /* Without JS and with nothing targeted, the default row wears the band. */
+  .index:not([data-js]):not(:has(.stage:target)) .item:has(> .stage[data-default]) > .row {
+    background: var(--bf, var(--f));
+    color: var(--bi, var(--i));
+  }
+
+  /* Stages whose bar lives inside their media (the steppers, sidewalk). */
+  .stage[data-whole] {
+    grid-template-rows: minmax(0, 1fr);
+    align-content: normal;
+  }
+
+  /* A figure under its line, set as a title; links (and sources) under. */
+  .stage[data-arrange="title"] {
+    grid-template-columns: auto minmax(0, 1fr);
+    column-gap: 40px;
+    --room: calc(100svh - 250px);
+  }
+
+  .stage[data-arrange="title"] > .bar {
+    display: contents;
+  }
+
+  .stage[data-arrange="title"] > .media {
+    grid-column: 1 / -1;
+  }
+
+  .stage[data-arrange="title"] > .bar > .line {
+    order: -1;
+    grid-column: 1 / -1;
+    grid-row: auto;
+    max-width: 34ch;
+    font-family: var(--display);
+    font-weight: 600;
+    font-size: 28px;
+    line-height: 34px;
+    text-wrap: balance;
+  }
+}
+
+/* ---------- the bar: line, links, sources ---------- */
+
+.bar {
+  display: grid;
+  gap: 4px 40px;
+  align-content: start;
+}
+
+.line {
+  max-width: 46ch;
+}
+
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 20px;
+}
+
+.links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: inherit;
+}
+
+.sources summary {
+  min-height: 44px;
+  padding-block: 11px;
+  cursor: pointer;
+  font-size: 16px;
+  line-height: 22px;
+  width: fit-content;
+}
+
+.sources p {
+  max-width: 60ch;
+  font-size: 16px;
+  line-height: 22px;
+  padding-bottom: 4px;
+}
+
+@container (min-width: 700px) {
+  /* Line on the left; links, then sources, on the right. */
+  .stage:not([data-whole]) > .bar {
+    grid-template-columns: minmax(0, 46ch) minmax(0, 1fr);
+  }
+
+  .stage:not([data-whole]) > .bar > .line {
+    grid-row: 1 / span 2;
+  }
+}
+
+/* ---------- media ---------- */
+
+.media {
+  min-width: 0;
+  min-height: 0;
+}
+
+/* vizweight: a snap strip on a phone, two screens side by side on desktop. */
+.viz {
+  display: flex;
+  gap: 12px;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scroll-padding-inline: 20px;
+  padding-inline: 20px;
+  margin-inline: -20px;
+  overscroll-behavior-x: contain;
+}
+
+.viz figure {
+  flex: none;
+  /* 78vw, not 72: at 390 wide that keeps 400+ px of the confirm screen on
+   * the first screen. */
+  width: 78vw;
+  scroll-snap-align: start;
+}
+
+.viz img {
+  width: 100%;
+  height: auto;
+}
+
+.cap {
+  margin-top: 8px;
+  font-size: 16px;
+  line-height: 22px;
+}
+
+@media (min-width: 960px) {
+  .viz {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 560px));
+    gap: 24px;
+    align-items: end;
+    overflow: visible;
+    padding: 0;
+    margin: 0;
+  }
+
+  .viz figure {
+    width: auto;
+  }
+
+  /* 560 wide at most (the files are 1120), and short enough for the
+   * caption and bar under them. */
+  .viz img {
+    width: min(560px, calc((100cqi - 24px) / 2));
+    height: auto;
+    max-height: calc(100vh - 252px);
+    max-height: calc(100svh - 252px);
+    object-fit: contain;
+    object-position: bottom;
+  }
+}
+
+.liftable {
+  display: block;
+  cursor: zoom-in;
+}
+
+/* Stills: full width on a phone; on desktop --fit wide (page.tsx). */
+.still {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+@media (min-width: 960px) {
+  .media:has(> .liftable),
+  .media:has(> .facade) {
+    display: flex;
+    align-items: flex-start;
+  }
+
+  .media > .liftable .still,
+  .facade .still {
+    width: var(--fit);
+    height: auto;
+  }
+}
+
+/* ---------- recordings (Clip) ---------- */
+
+.clipFig {
+  width: fit-content;
+  max-width: 100%;
+}
+
+.clip {
+  position: relative;
+  width: fit-content;
+  max-width: 100%;
+}
+
+.clip video {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+@media (min-width: 960px) {
+  .clip video {
+    width: var(--fit);
+    height: auto;
+  }
+}
+
+.chips {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  display: flex;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 0;
+  background: #121821;
+  color: #ffffff;
+  font: inherit;
+  font-size: 16px;
+  cursor: pointer;
+  text-decoration: none;
+}
+
+.chip:hover {
+  text-decoration: underline;
+}
+
+.chip:focus-visible {
+  outline: 3px solid #ffffff;
+  outline-offset: -6px;
+}
+
+/* ---------- facades (cba3, jeopardy, the resource demo) ---------- */
+
+.facade {
+  position: relative;
+  display: block;
+  width: fit-content;
+  max-width: 100%;
+}
+
+.facade .chips {
+  pointer-events: none;
+}
+
+.frameBox {
+  width: 100%;
+}
+
+.frame {
+  display: block;
+  width: 100%;
+  border: 0;
+  background: #ffffff;
+}
+
+
+/* ---------- the lift dialog ---------- */
+
+.lift {
+  width: 100vw;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 16px;
+  border: 0;
+  background: #121821;
+  color: #ffffff;
+}
+
+.lift[open] {
+  display: grid;
+  place-items: center;
+}
+
+.lift::backdrop {
+  background: #121821;
+}
+
+.lift figure {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+}
+
+.lift img {
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: 88vh;
+  max-height: 88dvh;
+}
+
+.lift figcaption {
+  max-width: 60ch;
+  font-size: 16px;
+  line-height: 22px;
+  text-align: center;
+}
+
+/* On a phone a landscape capture shown at screen width is no bigger than
+ * on the stage, so it opens at 900px wide instead and pans. The caption
+ * stays on screen. */
+@media (max-width: 959px) {
+  .lift:has(img[data-wide]) {
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+
+  .lift[open]:has(img[data-wide]) {
+    place-items: center start;
+  }
+
+  .lift img[data-wide] {
+    width: 900px;
+    max-width: none;
+    max-height: none;
+  }
+
+  .lift figure:has(img[data-wide]) {
+    justify-items: start;
+  }
+
+  .lift figure:has(img[data-wide]) figcaption {
+    position: sticky;
+    left: 0;
+    width: calc(100vw - 32px);
+  }
+}
+
+.lift ::selection {
+  background: #ffffff;
+  color: #121821;
+}
+
+.close {
+  position: fixed;
+  top: 8px;
+  right: 8px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 0;
+  background: transparent;
+  color: #ffffff;
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+  cursor: pointer;
+}
+
+/* ---------- zetamath: the white panel, high on the red field ---------- */
+
+.zeta {
+  display: grid;
+  gap: 20px;
+  align-content: start;
+}
+
+/* Without JS the <noscript> copy of each recording (with its poster and
+ * native controls) shows instead of the scripted one. */
+@media (scripting: none) {
+  .clip > .js {
+    display: none;
+  }
+}

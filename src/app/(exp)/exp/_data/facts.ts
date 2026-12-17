@@ -39,3 +39,36 @@ export const RESOURCE_UPLOADS = {
   redBull: 12,
   sameFile: 9,
 };
+
+/* Read off the captures the stages show (under redesign/assets/ when they
+ * were made), so the copy beside each one matches it. */
+export const CAPTURED = {
+  // vizweight/shot-answer-full.webp: "116 calories consumed" in the ring.
+  vizKcal: 116,
+  // pickle-ai/game-hero.png: "15 detected · 8 measured · 5 graded".
+  pickleDetected: 15,
+  pickleMeasured: 8,
+  pickleGraded: 5,
+};
+
+/* Numbers in the tier-2 lines. Each repeats a work.ts row's line, and that
+ * row's `src` says where it came from. */
+export const TIER2 = {
+  // trader: src/app/(trader); README /trader section
+  traderFirms: 24,
+  traderSims: 30,
+  // cba3 judge: patriotsbreeze/cmsc problem files (10 + 21 + 20); README
+  cbaProblems: 51,
+  cbaTests: 267,
+  // exitplan: ZHANGV25/gb10hack git log, 6 of 57 by patriotsbreeze
+  exitMine: 6,
+  exitTotal: 57,
+  // rbac-hnsw: Similarity-RBAC, the permission mask is a uint64
+  maskBits: 64,
+  // dva-mcts: Test-Time-Scaling results/small_tree_exploitation.json
+  dvaNodes: 30,
+  dvaCalls: 21.48,
+  dvaBaseline: 401,
+  // monops-eq: Monops-Eq paper/main.pdf
+  monopsPages: 51,
+};
