@@ -48,12 +48,12 @@ load). See `node_modules/next/dist/docs/01-app/03-api-reference/03-file-conventi
 | `src/app/(exp)/exp/page.tsx` | All `/exp` copy, server-rendered. The only client island is `_components/StreetClock.tsx`; the swing scrubber is radios plus CSS `:has`. |
 | `src/app/(exp)/exp/_data/` | Everything `/exp` states, each with the source it came from: `work.ts` (every project), `resume.ts` (the resume, no GPA), `resource.ts`, `swing.ts`, `commits.ts`, `sidewalk.json` (built by `scripts/exp-sidewalk-data.mjs` from the Sidewalk repo). |
 | `src/app/(exp)/exp/_lib/street-rules/` | Street rules' status code, vendored unchanged from `yogendrarau/Sidewalk` (commit a180159). Re-copy, don't edit. |
-| `scripts/exp-resume-pdf.mjs` | Prints `/exp/resume` to `public/exp/brendan-lo-resume.pdf` from a running server (`node scripts/exp-resume-pdf.mjs http://localhost:3000`). Refuses to write if the page mentions a GPA. |
+| `scripts/exp-resume-pdf.mjs` | Prints `/exp/resume` to `public/exp/brendan-lo-resume.pdf` from a running server (`node scripts/exp-resume-pdf.mjs http://localhost:3000`). Refuses to write if the page mentions a GPA. The home page's resume link points at its output. |
 | `src/app/(zetamath)/` | `/zetamath`: see below. |
 | `src/app/(trader)/` | `/trader`: see below. |
 | `scripts/verify-tensors.mts` | Checks for the `/experimental` tensors: shapes, BFS, pass@k monotonicity, the engine never letting a model lower urgency, MAP bounds. |
 | `src/app/icon.png`, `apple-icon.png` | Favicon and touch icon (headshot). Apply to every page. |
-| `public/BrendanLo_Resume.pdf` | Resume, linked from the home page's top row. |
+| `public/BrendanLo_Resume.pdf` | Older image-only resume. Nothing links to it any more; the home page links `public/exp/brendan-lo-resume.pdf`. |
 | `public/robots.txt`, `sitemap.xml` | Hand-written; `sitemap.xml` has a `lastmod` to bump. |
 
 The home description string is shared between `metadata` and the JSON-LD in
