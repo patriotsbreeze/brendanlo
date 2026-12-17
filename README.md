@@ -53,7 +53,6 @@ load). See `node_modules/next/dist/docs/01-app/03-api-reference/03-file-conventi
 | `src/app/(trader)/` | `/trader`: see below. |
 | `scripts/verify-tensors.mts` | Checks for the `/experimental` tensors: shapes, BFS, pass@k monotonicity, the engine never letting a model lower urgency, MAP bounds. |
 | `src/app/icon.png`, `apple-icon.png` | Favicon and touch icon (headshot). Apply to every page. |
-| `public/BrendanLo_Resume.pdf` | Older image-only resume. Nothing links to it any more; the home page links `public/exp/brendan-lo-resume.pdf`. |
 | `public/robots.txt`, `sitemap.xml` | Hand-written; `sitemap.xml` has a `lastmod` to bump. |
 
 The home description string is shared between `metadata` and the JSON-LD in
