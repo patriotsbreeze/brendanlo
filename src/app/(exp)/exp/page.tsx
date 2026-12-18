@@ -2,21 +2,24 @@ import Image from "next/image";
 import Link from "next/link";
 import type { CSSProperties, ReactNode } from "react";
 import Clip from "./_components/Clip";
+import Device from "./_components/Device";
 import { Facade, FacadeBox, FacadeLink } from "./_components/Facade";
+import GlBox from "./_components/GlBox";
+import g from "./_components/gl.module.css";
 import Index from "./_components/Index";
 import x from "./_components/index.module.css";
 import { LiftProvider, Liftable } from "./_components/Lift";
 import Night from "./_components/Night";
+import Pins from "./_components/Pins";
+import Plate from "./_components/Plate";
 import Stepper from "./_components/Stepper";
 import StreetClock from "./_components/StreetClock";
 import StreetMap, { RULES } from "./_components/StreetMap";
+import Theater from "./_components/Theater";
 import ZetaRound from "./_components/ZetaRound";
-import { CAPTURED } from "./_data/facts";
 import { PROJECTS, TIER3, type Link as L, type Project } from "./_data/index";
-import vizAnswerFull from "./_img/viz-answer-full.webp";
-import vizAnswer from "./_img/viz-answer.webp";
-import vizConfirmFull from "./_img/viz-confirm-full.webp";
-import vizConfirm from "./_img/viz-confirm.webp";
+import { STATUS_ORDER } from "./_lib/street";
+import plateImg from "./_img/vizweight-plate-before-700.webp";
 import s from "./page.module.css";
 
 /* /exp: the switchboard. Every project is a row; its stage is the real app,
@@ -26,10 +29,8 @@ import s from "./page.module.css";
 
 const EMAIL = "brendanlo@uchicago.edu";
 
-const VIZ_ALT = {
-  confirm: "vizweight’s confirm screen: raw banana kept, and raw red apple picked over gemini’s first guess, pear",
-  answer: `vizweight’s result: ${CAPTURED.vizKcal} calories eaten, 0.7 g protein, 27.5 g carbs, 0.3 g fat, 3.1 g fiber`,
-};
+// the legend's labels, for the 3d city's hover readout
+const STATUS_LABELS = Object.fromEntries(STATUS_ORDER.map(({ s, label }) => [s, label]));
 
 function A({ l }: { l: L }) {
   return l.href.startsWith("/") ? <Link href={l.href}>{l.label}</Link> : <a href={l.href}>{l.label}</a>;
@@ -74,29 +75,33 @@ function fit({ width, height, w, h }: { width?: number; height?: number; w?: num
 function Stage({ p }: { p: Project }) {
   const k = p.kind;
   switch (k.type) {
-    case "viz":
+    case "device":
+      // A phone stage: the server markup (plate, CSS phone, pins) is the
+      // whole thing with no JS or no WebGL; GlBox lays the 3d scene over it.
       return (
         <>
-          <div className={`${x.media} ${x.viz}`} tabIndex={0} role="group" aria-label="vizweight’s screens">
-            <figure>
-              <Liftable full={vizConfirmFull} alt={VIZ_ALT.confirm} className={x.liftable}>
-                <Image
-                  src={vizConfirm}
-                  alt={VIZ_ALT.confirm}
-                  sizes="(min-width: 960px) 560px, 78vw"
-                  loading="eager"
-                  fetchPriority="high"
-                />
-              </Liftable>
-              <figcaption className={x.cap}>gemini guessed pear. fixed to apple.</figcaption>
-            </figure>
-            <figure>
-              <Liftable full={vizAnswerFull} alt={VIZ_ALT.answer} className={x.liftable}>
-                <Image src={vizAnswer} alt={VIZ_ALT.answer} sizes="(min-width: 960px) 560px, 78vw" loading="eager" />
-              </Liftable>
-              <figcaption className={x.cap}>{CAPTURED.vizKcal} kcal eaten</figcaption>
-            </figure>
-          </div>
+          <GlBox
+            id={k.scene}
+            className={g.box}
+            cfg={
+              k.scene === "vizweight"
+                ? {
+                    id: "vizweight",
+                    start: k.start,
+                    plate: plateImg.src,
+                    screens: k.steps.map((st) => ({ big: st.img.src, small: st.small.src })),
+                  }
+                : {
+                    id: "pickle-ai",
+                    start: k.start,
+                    screens: k.steps.map((st) => ({ big: st.img.src, small: st.small.src })),
+                  }
+            }
+          >
+            {k.scene === "vizweight" ? <Plate /> : null}
+            <Device name={p.id} steps={k.steps} start={k.start} />
+            <Pins pins={k.pins} />
+          </GlBox>
           <Bar p={p} />
         </>
       );
@@ -112,7 +117,10 @@ function Stage({ p }: { p: Project }) {
       return (
         <div className={x.media}>
           <StreetClock rules={RULES} bar={<Bar p={p} />}>
-            <StreetMap />
+            {/* the svg map is the poster; GlBox lays the city tile over it */}
+            <GlBox id="sidewalk" className={g.mapBox} cfg={{ id: "sidewalk", labels: STATUS_LABELS }}>
+              <StreetMap />
+            </GlBox>
           </StreetClock>
         </div>
       );
@@ -220,6 +228,7 @@ export default function ExpPage() {
       </a>
       <main>
         <Index rows={rows}>
+          <Theater>
           <header className={s.head}>
             <h1 className={s.name}>brendan lo</h1>
             <p>
@@ -259,6 +268,8 @@ export default function ExpPage() {
                     data-stage={p.id}
                     data-default={p.id === PROJECTS[0].id ? "" : undefined}
                     data-whole={whole ? "" : undefined}
+                    data-device={p.kind.type === "device" ? "" : undefined}
+                    data-gl={p.kind.type === "device" || p.kind.type === "sidewalk" ? "" : undefined}
                     data-arrange={p.arrange}
                   >
                     <Stage p={p} />
@@ -267,6 +278,7 @@ export default function ExpPage() {
               );
             })}
           </nav>
+          </Theater>
         </Index>
 
         <section id="everything" className={s.everything} aria-labelledby="everything-h">

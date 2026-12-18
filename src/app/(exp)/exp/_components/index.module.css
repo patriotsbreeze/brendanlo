@@ -227,6 +227,20 @@
     color: var(--bi, var(--i));
   }
 
+  /* The phone stages (and any 3d box): the box takes the height, the bar
+   * sits under it. */
+  .stage[data-gl] {
+    grid-template-rows: minmax(0, 1fr) auto;
+    align-content: normal;
+  }
+
+  /* The canvas of a phone stage runs out under the bar (gl.module.css
+   * bleed): positioned, so the bar paints over it. */
+  .stage[data-device] > .bar {
+    position: relative;
+    z-index: 2;
+  }
+
   /* Stages whose bar lives inside their media (the steppers, sidewalk). */
   .stage[data-whole] {
     grid-template-rows: minmax(0, 1fr);
@@ -283,6 +297,8 @@
   display: inline-flex;
   align-items: center;
   min-height: 44px;
+  /* a short one ("repo") is still a 44px target; the text stays at its start */
+  min-width: 44px;
   color: inherit;
 }
 
@@ -320,62 +336,10 @@
   min-height: 0;
 }
 
-/* vizweight: a snap strip on a phone, two screens side by side on desktop. */
-.viz {
-  display: flex;
-  gap: 12px;
-  overflow-x: auto;
-  scroll-snap-type: x mandatory;
-  scroll-padding-inline: 20px;
-  padding-inline: 20px;
-  margin-inline: -20px;
-  overscroll-behavior-x: contain;
-}
-
-.viz figure {
-  flex: none;
-  /* 78vw, not 72: at 390 wide that keeps 400+ px of the confirm screen on
-   * the first screen. */
-  width: 78vw;
-  scroll-snap-align: start;
-}
-
-.viz img {
-  width: 100%;
-  height: auto;
-}
-
 .cap {
   margin-top: 8px;
   font-size: 16px;
   line-height: 22px;
-}
-
-@media (min-width: 960px) {
-  .viz {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 560px));
-    gap: 24px;
-    align-items: end;
-    overflow: visible;
-    padding: 0;
-    margin: 0;
-  }
-
-  .viz figure {
-    width: auto;
-  }
-
-  /* 560 wide at most (the files are 1120), and short enough for the
-   * caption and bar under them. */
-  .viz img {
-    width: min(560px, calc((100cqi - 24px) / 2));
-    height: auto;
-    max-height: calc(100vh - 252px);
-    max-height: calc(100svh - 252px);
-    object-fit: contain;
-    object-position: bottom;
-  }
 }
 
 .liftable {

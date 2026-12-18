@@ -29,7 +29,8 @@
 }
 
 .name {
-  font-weight: 700;
+  font-weight: 800;
+  font-stretch: 112%;
   font-size: 44px;
   line-height: 46px;
   letter-spacing: -0.02em;

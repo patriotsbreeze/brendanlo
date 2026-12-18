@@ -7,8 +7,14 @@ import exitplanRegister from "../_img/exitplan-register.webp";
 import figDva from "../_img/fig-dva.webp";
 import figMonops from "../_img/fig-monops.webp";
 import figRbac from "../_img/fig-rbac.webp";
-import pkProcessing from "../_img/pk-processing.webp";
-import pkShot from "../_img/pk-shot-section.webp";
+import pkDrill1 from "../_img/pickle-drill-card-1024.webp";
+import pkDrill2 from "../_img/pickle-drill-card-2048.webp";
+import pkHome1 from "../_img/pickle-home-rating-1024.webp";
+import pkHome2 from "../_img/pickle-home-rating-2048.webp";
+import pkMeasure1 from "../_img/pickle-processing-1024.webp";
+import pkMeasure2 from "../_img/pickle-processing-2048.webp";
+import pkFix1 from "../_img/pickle-shot-section-1024.webp";
+import pkFix2 from "../_img/pickle-shot-section-2048.webp";
 import plumb1 from "../_img/plumb-01-rescue-start.webp";
 import plumb2 from "../_img/plumb-02-rescue-push-harder.webp";
 import plumb3 from "../_img/plumb-03-rescue-good.webp";
@@ -16,6 +22,12 @@ import plumb4 from "../_img/plumb-04-rescue-estimating.webp";
 import plumb5 from "../_img/plumb-05-rescue-rate-only.webp";
 import plumb6 from "../_img/plumb-06-rescue-paused-4s.webp";
 import py142 from "../_img/py142.webp";
+import vizAnswer1 from "../_img/vizweight-answer-1024.webp";
+import vizAnswer2 from "../_img/vizweight-answer-2048.webp";
+import vizConfirm1 from "../_img/vizweight-confirm-1024.webp";
+import vizConfirm2 from "../_img/vizweight-confirm-2048.webp";
+import vizWeigh1 from "../_img/vizweight-weigh-1024.webp";
+import vizWeigh2 from "../_img/vizweight-weigh-2048.webp";
 import { CAPTURED, PICKLE, RESOURCE_UPLOADS, TIER2, VIZ } from "./facts";
 import { PUBLICATIONS } from "./resume";
 import { ROWS } from "./work";
@@ -42,9 +54,26 @@ export type Clip = {
 
 export type Step = { label: string; img: StaticImageData; alt: string };
 
+/** One screen of a phone stage (Device.tsx, and the 3d phone over it). */
+export type DeviceStep = {
+  label: string;
+  img: StaticImageData; // the 2048-tall capture: <Image> source, Lift full size, desktop texture
+  small: StaticImageData; // the 1024-tall capture: phone texture
+  alt: string;
+  note?: string; // a line shown under the step labels while this step is checked
+};
+
+/** A label pinned to a point on a phone stage (Pins.tsx). */
+export type Pin = {
+  id: string;
+  parts: (string | { fig: string })[]; // in order; a { fig } renders as <b> (Archivo 800, 30/32)
+  steps: number[]; // step indexes it shows on
+  gl?: boolean; // only when the 3d scene is live (it points at something only the scene draws)
+};
+
 export type Media =
-  | { type: "viz" }
-  | { type: "stepper"; layout: "phone" | "panel"; steps: Step[]; start?: number }
+  | { type: "device"; scene: "vizweight" | "pickle-ai"; steps: DeviceStep[]; start: number; pins: Pin[] }
+  | { type: "stepper"; layout: "panel"; steps: Step[]; start?: number }
   | { type: "sidewalk" }
   | { type: "zeta" }
   | { type: "night" }
@@ -98,9 +127,40 @@ export const PROJECTS: Project[] = [
       { label: "the site", href: "https://patriotsbreeze.github.io/VizWeight/" },
       { label: "repo", href: "https://github.com/patriotsbreeze/VizWeight" },
     ],
-    sources:
-      "simulator renders from the repo, status bar cut off. test numbers from technical.md. needs an iphone 12 pro or newer for lidar.",
-    kind: { type: "viz" },
+    sources: `simulator renders from the repo, status bar as captured. ${CAPTURED.vizPlate} is the weigh screen’s plate. test numbers from technical.md. needs an iphone 12 pro or newer for lidar.`,
+    kind: {
+      type: "device",
+      scene: "vizweight",
+      start: 2,
+      steps: [
+        {
+          label: "weigh",
+          img: vizWeigh2,
+          small: vizWeigh1,
+          alt: `vizweight’s before-eating screen: the whole plate, food and all, weighed at ${CAPTURED.vizPlate} g`,
+        },
+        {
+          label: "confirm",
+          img: vizConfirm2,
+          small: vizConfirm1,
+          alt: "vizweight’s confirm screen: raw banana kept, and raw red apple picked over gemini’s first guess, pear",
+        },
+        {
+          label: "answer",
+          img: vizAnswer2,
+          small: vizAnswer1,
+          alt: `vizweight’s result: ${CAPTURED.vizKcal} calories eaten, 0.7 g protein, 27.5 g carbs, 0.3 g fat, 3.1 g fiber`,
+        },
+      ],
+      pins: [
+        // "plate before" + 359 g: VizWeight docs/index.html:97 pins the same words on this photo
+        { id: "plate", parts: ["plate before, ", { fig: `${CAPTURED.vizPlate} g` }], steps: [0, 1, 2] },
+        { id: "fix", parts: ["gemini guessed pear. fixed to apple."], steps: [1] },
+        // VizWeight docs/index.html:107, "the blue dots on the fruit are drawn to show the idea", shortened
+        { id: "dots", parts: ["the blue dots are drawn to show the idea."], steps: [1, 2] },
+        { id: "kcal", parts: [{ fig: `${CAPTURED.vizKcal}` }, " kcal eaten"], steps: [2] },
+      ],
+    },
   },
   {
     id: "pickle-ai",
@@ -109,24 +169,46 @@ export const PROJECTS: Project[] = [
     name: "pickle-ai",
     label: "grades your pickleball form from a game video.",
     when: "jul 2026",
-    f: "#2d6a4f", // the "Yes — scan the game" button in pickle-ai/anchor-skeleton.png; the same green fills the progress bar in processing.png
+    f: "#2d6a4f", // the yes, scan the game button on pickle-ai's tap-yourself screen (a footage capture, not shown here); the same green fills the progress bar in processing.png
     i: "#ffffff", // 6.39:1
     line: `film a game, tap yourself once, and it grades your swings. ${pickleDays} days from first commit to the app store.`,
     links: [
       { label: "app store", href: "https://apps.apple.com/app/id6799509159" },
       { label: "pickle-ai.app", href: "https://pickle-ai.app" },
     ],
-    sources: `app store screenshots of one game, status bar cut off. it skips swings it can’t measure. in this game, ${CAPTURED.pickleDetected} detected, ${CAPTURED.pickleMeasured} measured, ${CAPTURED.pickleGraded} graded.`,
+    sources: `app store captures, status bar as captured. it skips swings it can’t measure. one game’s report: ${CAPTURED.pickleDetected} detected, ${CAPTURED.pickleMeasured} measured, ${CAPTURED.pickleGraded} graded. the measuring screen is from another game.`,
     kind: {
-      type: "stepper",
-      layout: "phone",
+      type: "device",
+      scene: "pickle-ai",
+      start: 1,
+      // Only the screens with no game footage in them: the others show frames
+      // of the sample game, with other players in frame and the near player
+      // not yet confirmed as him (inventory.json, spec section 11 ask 2).
+      // home is a test account’s (assets.json caption_rule); never caption it as his.
       steps: [
-        // Only the screens with no game footage in them: the others show frames
-        // of the sample game, with other players in frame and the near player
-        // not yet confirmed as him (inventory.json, spec section 11 ask 2).
-        { label: "measuring", img: pkProcessing, alt: "measuring your swings, 6 of 16, 16 swings found" },
-        { label: "one fix", img: pkShot, alt: "the first fix, lower your contact point, and a recommended drill" },
+        { label: "measuring", img: pkMeasure2, small: pkMeasure1, alt: "measuring your swings, 6 of 16, 16 swings found" },
+        {
+          label: "one fix",
+          img: pkFix2,
+          small: pkFix1,
+          alt: "the first fix, lower your contact point, and a recommended drill",
+        },
+        {
+          label: "one drill",
+          img: pkDrill2,
+          small: pkDrill1,
+          alt: "a recommended drill, low-to-high shadow drops, with a question about whether it matched what a coach said",
+        },
+        {
+          label: "home",
+          img: pkHome2,
+          small: pkHome1,
+          alt: "a test account’s home screen: a serve rating of 4.1, about 3.5 to 4.5 on the dupr scale, and its drill",
+          note: "home is a test account.",
+        },
       ],
+      // "phone here, side-on" is pickle-ai.app's own court note (CourtDiagram.astro:59)
+      pins: [{ id: "spot", parts: ["phone here, side-on."], steps: [0, 1, 2, 3], gl: true }],
     },
   },
   {

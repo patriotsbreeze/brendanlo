@@ -239,7 +239,12 @@ export default function StreetClock({
         <ul className={styles.key}>
           {STATUS_ORDER.map(({ s, label }) => (
             <li key={s} data-s={s}>
-              {label}
+              {/* one flex item, so the comma sits right after the label */}
+              <span>
+                {label}
+                {/* only true of the 3d tile, so shown only while it is live (street.module.css) */}
+                {s === "restricted_now" ? <span className={styles.standing}>, standing up</span> : null}
+              </span>
             </li>
           ))}
         </ul>

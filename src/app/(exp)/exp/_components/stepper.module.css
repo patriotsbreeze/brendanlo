@@ -79,12 +79,6 @@
 /* ---- the frame: stacked over its labels on a phone, beside them (and
  * the stage's bar) once the stage has room ---- */
 
-.phone {
-  /* pickle-ai's phone screens: their source is 1000 wide */
-  --small: min(320px, 82vw);
-  --hmax: 960px;
-}
-
 .panel {
   /* plumb's ui panel, a 1x render 804 tall: at most about 1.15x */
   --small: 100%;

@@ -9,8 +9,8 @@ import s from "./stepper.module.css";
  * label jumps to it; arrow keys move between the radios natively. The frame
  * sits beside its labels and the stage's bar once the stage has room.
  * Frames other than the first shown are lazy, and the index makes them eager
- * once a pointer is over the stage. Used by pickle-ai (phone screens) and
- * plumb (the render's ui panel); `start` picks the screen shown first. */
+ * once a pointer is over the stage. Used by plumb (the render's ui panel);
+ * `start` picks the screen shown first. Phone screens use Device instead. */
 
 export default function Stepper({
   name,
@@ -21,7 +21,7 @@ export default function Stepper({
 }: {
   name: string;
   steps: Step[];
-  layout: "phone" | "panel";
+  layout: "panel";
   start?: number;
   children?: ReactNode;
 }) {
@@ -50,7 +50,7 @@ export default function Stepper({
             <Image
               src={st.img}
               alt=""
-              sizes={layout === "phone" ? "(min-width: 960px) 540px, 82vw" : "(min-width: 960px) 780px, 100vw"}
+              sizes="(min-width: 960px) 780px, 100vw"
               loading={k === start ? undefined : "lazy"}
             />
           </label>
