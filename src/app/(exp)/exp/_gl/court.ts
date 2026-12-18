@@ -19,9 +19,11 @@ import {
 } from "three";
 import { COURT } from "../_data/facts";
 import { makePhone, merge } from "./device";
-import { boxProjector, clearOf, fitDist, frameView, offsets, place, shift, type Bounds } from "./fit";
+import { boxProjector, clearOf, rectOf, fitDist, frameView, offsets, place, shift, type Bounds } from "./fit";
 import { makeBlobs, shadowPlane } from "./shadow";
-import type { Bleed, FrameInfo, GlScene, Rect, SceneCfg, SceneCtx } from "./types";
+import * as kit from "./kit";
+import type { Tap } from "./tap";
+import type { Bleed, FrameInfo, GlScene, SceneCfg, SceneCtx } from "./types";
 
 /* pickle-ai: a court (44 x 20 ft, kitchen 7 ft, 2 in lines, the net 34 in at
  * the centre; COURT in _data/facts.ts) on the stage's green, and the phone
@@ -37,7 +39,10 @@ import type { Bleed, FrameInfo, GlScene, Rect, SceneCfg, SceneCtx } from "./type
  * (920 x 900) and the concept prototype's portrait (390 x 520). Lit by the
  * room environment the engine bakes; the ground, the lines and the screen
  * are unlit and not tone mapped, so the green is the stage's exact field.
- * Nothing moves at rest. */
+ * Nothing moves at rest.
+ *
+ * The first step is the app's "tap yourself" screen: a stand-in player and
+ * the phone's own view of it (tap.ts, loaded with the first screen). */
 
 type Cfg = Extract<SceneCfg, { id: "pickle-ai" }>;
 
@@ -72,7 +77,17 @@ type Pose = {
   net: boolean; // keep the net's near end in frame
   centre: boolean; // centre the phone in the box (as far as the bounds let it)
   rig: number; // the phone's own turn, degrees
+  // where the stand-in stands (tap.ts): at the net in this half, a step
+  // into the kitchen as for a dink, in the phone's view and clear of the
+  // phone in the picture
+  player: Vector3;
+  // the phone's extra turn on the tap step (degrees), so its screen reads
+  tap: number;
 };
+
+// the portrait phone's extra turn toward the camera on the tap step,
+// degrees (Pose.tap; positive turns toward the camera, as rig does)
+const TAP_TURN = 24;
 
 const LANDSCAPE: Pose = {
   at: new Vector3(-1.3, 0.78, -1.95),
@@ -81,7 +96,9 @@ const LANDSCAPE: Pose = {
   target: 0.62,
   net: true,
   centre: false,
-  rig: -6,
+  rig: 10,
+  player: new Vector3(1.1, TOP, 0.85),
+  tap: 0,
 };
 // Portrait swings round to look along the near sideline toward the net, so
 // the net crosses behind the phone and stays in frame (without it the court
@@ -97,6 +114,10 @@ const PORTRAIT: Pose = {
   net: true,
   centre: true,
   rig: 16,
+  player: new Vector3(1.2, TOP, -0.35),
+  // on a phone the tap screen faced away enough to blur: turned to face
+  // the camera more (its own camera still aims at the player)
+  tap: TAP_TURN,
 };
 const BOUNDS: Bounds = { x: 0.97, y: 0.95 };
 
@@ -254,10 +275,38 @@ export function createCourt(ctx: SceneCtx, cfg: Cfg): GlScene {
     sy: 0, syT: 0,
     // step flick
     fy: 0, fyT: 0, fT: 0,
+    // the tap step's turn (Pose.tap), λ 8
+    ty: 0,
     // arrival
     am: 1, ay: 0, ap: 0,
   };
   let flicking = false;
+
+  // ---- the tap step (tap.ts), its own chunk as only this scene draws it;
+  // the scene is ready once it is here (or failed: the step's still shows)
+  let tap: Tap | null = null;
+  let gone = false;
+  const tapP = import("./tap")
+    .then(({ createTap }) => {
+      if (gone) return;
+      tap = createTap(kit, {
+        ctx,
+        scene,
+        phone,
+        hide: [rig, footShadow, courtShadow, ground],
+        single: netMat,
+        shadow: blobs.round,
+        ft: FT,
+        top: TOP,
+        field: FIELD,
+        body: LINE,
+        paddle: NET,
+        confirm: ctx.narrow || ctx.tier !== "high" ? cfg.confirm.small : cfg.confirm.big,
+      });
+      tap.stand(pose.player);
+      if (shownK === 0) tap.show(true);
+    })
+    .catch(() => {});
 
   let k = cfg.start;
   let shownK = -1;
@@ -272,6 +321,7 @@ export function createCourt(ctx: SceneCtx, cfg: Cfg): GlScene {
     phone.setScreen(t);
     shownK = i;
     shownUrl = urlOf(i);
+    tap?.show(!i);
   }
 
   function loadScreen(i: number): Promise<void> {
@@ -295,6 +345,8 @@ export function createCourt(ctx: SceneCtx, cfg: Cfg): GlScene {
     camera.updateProjectionMatrix();
     proj.set(w, h, bleed);
     pose = w / h >= 0.9 ? LANDSCAPE : PORTRAIT;
+    S.ty = k === 0 ? pose.tap : 0;
+    tap?.stand(pose.player);
     rig.rotation.y = D(pose.rig);
     lean.rotation.x = -D(12);
     // the foot's shadow turns with the phone (8 degrees past it, as cast)
@@ -355,7 +407,7 @@ export function createCourt(ctx: SceneCtx, cfg: Cfg): GlScene {
   const at = () => atV.copy(SPOT).add(pose.at);
 
   function apply() {
-    rig.rotation.y = D(pose.rig + S.ry + S.sy + S.fy);
+    rig.rotation.y = D(pose.rig + S.ry + S.sy + S.fy + S.ty);
     lean.rotation.x = -D(12) + D(S.rp);
     place(camera, {
       at: at(),
@@ -388,7 +440,7 @@ export function createCourt(ctx: SceneCtx, cfg: Cfg): GlScene {
 
   let readyP: Promise<void> | null = null;
   function ready() {
-    readyP ??= (has(k) ? Promise.resolve() : loadScreen(k)).then(() => {
+    readyP ??= Promise.all([tapP, has(k) || loadScreen(k)]).then(() => {
       if (shownK !== k && has(k)) showScreen(k);
       const idle = (fn: () => void) =>
         typeof window.requestIdleCallback === "function" ? window.requestIdleCallback(fn, { timeout: 3000 }) : window.setTimeout(fn, 400);
@@ -426,10 +478,12 @@ export function createCourt(ctx: SceneCtx, cfg: Cfg): GlScene {
       }
       moving = true;
     } else go("fy", 0, 10);
+    go("ty", k === 0 ? pose.tap : 0, 8);
     go("am", 1, 8, 1e-4);
     go("ay", 0, 8);
     go("ap", 0, 8);
     apply();
+    if (tap?.update(dt)) moving = true;
     return moving;
   }
 
@@ -438,31 +492,27 @@ export function createCourt(ctx: SceneCtx, cfg: Cfg): GlScene {
   const spotPin = new Vector3(SPOT.x - 1.2, TOP + 0.01, SPOT.z - 0.9);
   const sp = new Vector3();
 
+  /** The box's rect round a part of the phone's screen (u, v from its top left). */
+  const onScreen = (u0: number, v0: number, u1: number, v1: number) =>
+    rectOf(
+      [u0, u1].flatMap((u) => [v0, v1].map((v) => toBox(phone.group.localToWorld(phone.screenPoint(u, v, sp))))),
+    );
+
   function frame(): FrameInfo {
-    let x0 = Infinity;
-    let y0 = Infinity;
-    let x1 = -Infinity;
-    let y1 = -Infinity;
-    for (const [u, v] of [
-      [0, 0],
-      [1, 0],
-      [1, 1],
-      [0, 1],
-    ]) {
-      const p = toBox(phone.group.localToWorld(phone.screenPoint(u, v, sp)));
-      x0 = Math.min(x0, p.x);
-      y0 = Math.min(y0, p.y);
-      x1 = Math.max(x1, p.x);
-      y1 = Math.max(y1, p.y);
-    }
-    const hit: Rect = { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
-    return { id: "pickle-ai", pins: { spot: toBox(spotPin) }, hit };
+    const pins: Record<string, { x: number; y: number }> = { spot: toBox(spotPin) };
+    return { id: "pickle-ai", pins, hit: onScreen(0, 0, 1, 1), ...tap?.frame(pins, toBox, onScreen) };
   }
 
   return {
     id: "pickle-ai",
     scene,
     camera,
+    act: () => tap?.act() ?? Promise.resolve(false),
+    leave() {
+      tap?.show(false);
+      // shown again from the start when the canvas comes back
+      shownK = -1;
+    },
     ready,
     layout,
     point(nx, ny) {
@@ -488,8 +538,10 @@ export function createCourt(ctx: SceneCtx, cfg: Cfg): GlScene {
     },
     update,
     frame,
-    showing: () => [shownUrl, pendingUrl].filter(Boolean),
+    showing: () => [shownUrl, pendingUrl, ...(tap?.showing() ?? [])].filter(Boolean),
     dispose() {
+      gone = true;
+      tap?.dispose();
       for (const d of disposables) d.dispose();
     },
   };

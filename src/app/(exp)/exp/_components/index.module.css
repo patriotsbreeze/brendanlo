@@ -168,8 +168,8 @@
     height: 50svh;
   }
 
-  /* 12, not 14: at 1440x900 that keeps three tier-2 rows on the first
-   * screen ("python for cs 142" wraps to two lines). */
+  /* 12, not 14: more of the tier-2 list fits on the first screen at
+   * 1440x900. */
   .row {
     padding: 12px 32px;
   }
@@ -355,14 +355,12 @@
 }
 
 @media (min-width: 960px) {
-  .media:has(> .liftable),
-  .media:has(> .facade) {
+  .media:has(> .liftable) {
     display: flex;
     align-items: flex-start;
   }
 
-  .media > .liftable .still,
-  .facade .still {
+  .media > .liftable .still {
     width: var(--fit);
     height: auto;
   }
@@ -427,18 +425,7 @@
   outline-offset: -6px;
 }
 
-/* ---------- facades (cba3, jeopardy, the resource demo) ---------- */
-
-.facade {
-  position: relative;
-  display: block;
-  width: fit-content;
-  max-width: 100%;
-}
-
-.facade .chips {
-  pointer-events: none;
-}
+/* ---------- the facade (the resource demo) ---------- */
 
 .frameBox {
   width: 100%;

@@ -148,3 +148,12 @@ export function boxProjector(cam: PerspectiveCamera) {
     },
   };
 }
+
+/** The rect round some points. */
+export function rectOf(pts: { x: number; y: number }[]): Rect {
+  const xs = pts.map((p) => p.x);
+  const ys = pts.map((p) => p.y);
+  const x = Math.min(...xs);
+  const y = Math.min(...ys);
+  return { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y };
+}

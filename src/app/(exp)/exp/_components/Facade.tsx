@@ -3,14 +3,13 @@
 import { createContext, useContext, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import s from "./index.module.css";
 
-/* Click to load a live thing in place: the cba3 judge, kids jeopardy and the
- * resource demo. Until the click it's a plain link and nothing from the live
- * host loads. The click swaps the FacadeBox for an iframe at the same size
- * and moves focus into it; Tab leaves it normally.
+/* Click to load a live thing in place: the resource demo video. Until the
+ * click it's a plain link and nothing from the live host loads. The click
+ * swaps the FacadeBox for an iframe at the same size and moves focus into
+ * it; Tab leaves it normally.
  *
  * <Facade> holds the state; <FacadeBox> is what gets replaced; <FacadeLink>
- * (anywhere inside) opens it. No sandbox: these are his own pages, and
- * jeopardy's hidden youtube player needs same-origin. */
+ * (anywhere inside) opens it. */
 
 type Ctx = {
   href: string;
@@ -105,16 +104,7 @@ export function FacadeBox({
   );
 }
 
-export function FacadeLink({
-  className,
-  phoneOut,
-  children,
-}: {
-  className?: string;
-  /** On a phone, just follow the link instead. */
-  phoneOut?: boolean;
-  children: ReactNode;
-}) {
+export function FacadeLink({ className, children }: { className?: string; children: ReactNode }) {
   const ctx = useContext(FacadeCtx)!;
   return (
     <a
@@ -124,7 +114,6 @@ export function FacadeLink({
       onFocus={() => preconnect(ctx.preconnect)}
       onClick={(e) => {
         if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-        if (phoneOut && !window.matchMedia("(min-width: 960px)").matches) return;
         e.preventDefault();
         ctx.openIt();
       }}

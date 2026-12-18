@@ -1,5 +1,7 @@
-/* Everything, newest first. One row per thing, dated to the month of its
- * first commit (or the resume's date where there is no repo).
+/* Every project /exp shows, newest first: one row per stage or "everything
+ * else" line, dated to the month of its first commit (or the resume's date
+ * where there is no repo). Not rendered; a row nothing on the page reads is
+ * deleted, not kept.
  *
  * `src` is not rendered. It says where each number in `line` comes from, so a
  * reviewer can re-check it: a repo path, a git log, or the 2026-12-17 resume.
@@ -33,14 +35,6 @@ export const ROWS: Row[] = [
   {
     when: "dec 2026",
     year: 2026,
-    name: "python for cs 142",
-    line: "a free one-page catch-up course for cmsc 14100, with python that runs in the page and exercises that check themselves.",
-    links: [{ label: "repo", href: "https://github.com/patriotsbreeze/python-for-cs142" }],
-    src: "patriotsbreeze/python-for-cs142 README; 12 commits 2026-12-15..16",
-  },
-  {
-    when: "dec 2026",
-    year: 2026,
     name: "trader",
     line: "practice for trading-firm online tests. guides for 24 firms and 30 timed simulators set to each test’s reported format.",
     links: [{ label: "brendanlo.dev/trader", href: "/trader" }],
@@ -55,22 +49,6 @@ export const ROWS: Row[] = [
     src: "patriotsbreeze/DisplayPilot README, LICENSE; 31 commits 2026-12-12..13",
   },
   {
-    when: "dec 2026",
-    year: 2026,
-    name: "cba3 judge",
-    line: "a practice judge for cmsc 14100’s cba3. 51 problems and 267 tests, with python running in the browser. a recursion problem solved with a loop gets rejected, like on the real thing.",
-    links: [{ label: "patriotsbreeze.github.io/cmsc", href: "https://patriotsbreeze.github.io/cmsc/" }],
-    src: "patriotsbreeze/cmsc problem files (10 classes + 21 recursion + 20 mock); README",
-  },
-  {
-    when: "nov 2026",
-    year: 2026,
-    name: "kids jeopardy",
-    line: "a one-file jeopardy game for kids. the song round plays 15 seconds of a kpop demon hunters track from a youtube player hidden off the screen.",
-    links: [{ label: "play it", href: "https://patriotsbreeze.github.io/kids-jeopardy/" }],
-    src: "patriotsbreeze/kids-jeopardy index.html (clip length 15 s)",
-  },
-  {
     when: "nov 2026",
     year: 2026,
     name: "zetamath",
@@ -81,18 +59,10 @@ export const ROWS: Row[] = [
   {
     when: "nov 2026",
     year: 2026,
-    name: "healthai",
-    line: "a phone app that talks a bystander through cardiac arrest with voice, camera and gemini live. four of us. it’s a simulation demo; it can’t call 911 and nothing in it is clinically validated.",
+    name: "healthar",
+    line: "a phone app that talks a bystander through cardiac arrest, listening and watching through gemini live. four of us. it’s a simulation demo. it can’t call 911 and isn’t clinically validated. the two arrest screens shown are rebuilt in html from its swiftui code, since it only runs on an iphone.",
     links: [{ label: "repo", href: "https://github.com/patriotsbreeze/HealthAR" }],
-    src: "patriotsbreeze/HealthAR README, SAFETY.md; 197 commits by 4 people 2026-11-05..15",
-  },
-  {
-    when: "nov 2026",
-    year: 2026,
-    name: "plumb",
-    line: "a cpr trainer prototype. a propped iphone’s lidar is supposed to measure push depth on a cushion torso. nothing has run on a real phone yet.",
-    links: [{ label: "repo", href: "https://github.com/patriotsbreeze/HealthAR/tree/main/Plumb" }],
-    src: "HealthAR Plumb/README.md ('Nothing has been measured yet')",
+    src: "patriotsbreeze/HealthAR README, SAFETY.md; 197 commits by 4 people 2026-11-05..15; screens rebuilt from App/Views (MainScreen, CommandDeck, StepRows, Buttons, DesignSystem), App/Core/Debug/StagedVision.swift, clinical/phrases.v1.json and adult_arrest.v1.json at 9ec85ee",
   },
   {
     when: "nov 2026",
@@ -103,44 +73,12 @@ export const ROWS: Row[] = [
     src: "src/app/(lab) on this repo",
   },
   {
-    when: "sep 2026",
-    year: 2026,
-    name: "pronounceai",
-    line: "an accent-learning app. one day of work, unfinished. azure only grades american english, so the accent score works backwards.",
-    src: "patriotsbreeze/PronounceAI (private); 8 commits, all 2026-09-21",
-  },
-  {
-    when: "sep 2026",
-    year: 2026,
-    name: "rlvr pass@k audit",
-    line: "two eval scripts for a neurips 2025 rlvr result. one checks how much of it comes from the answer grader, and the other splits it across seven possible explanations. no gpu run yet.",
-    links: [
-      { label: "audit", href: "https://github.com/patriotsbreeze/RVLReasoning" },
-      { label: "shapley split", href: "https://github.com/patriotsbreeze/SharpeningOrExpansion" },
-    ],
-    src: "both READMEs, 'Status' sections",
-  },
-  {
-    when: "sep 2026",
-    year: 2026,
-    name: "etrans-wm",
-    line: "a test of whether small transformers that see actions learn the belief geometry computational mechanics predicts. on the first experiment a linear probe gets it back, r² 0.987 on one seed.",
-    src: "patriotsbreeze/Etrans-WM (private) RESULTS.md, figures/mve/F3_cz1r_p05_simplex.png",
-  },
-  {
     when: "aug 2026",
     year: 2026,
     name: "exitplan",
     line: "dell × nvidia gb10 hackathon. a local agent that checks bank vendor contracts against eu dora article 30. i made the pitch site, 6 of the team’s 57 commits.",
     links: [{ label: "repo", href: "https://github.com/ZHANGV25/gb10hack" }],
     src: "ZHANGV25/gb10hack git log (6 of 57 by patriotsbreeze), presentation/",
-  },
-  {
-    when: "aug 2026",
-    year: 2026,
-    name: "sidewalk caseworker",
-    line: "a rules engine and five eval suites for a multilingual street-vendor caseworker, committed between 12:37 am and 9:46 am on the day of the nyc hackathon, before the team’s first commit. the team went with a different app, so none of it shipped.",
-    src: "patriotsbreeze/nychackathonv2 (private); 6 commits 2026-08-15 00:37..09:46; none of its code is on either branch of yogendrarau/Sidewalk",
   },
   {
     when: "aug 2026",
@@ -168,45 +106,11 @@ export const ROWS: Row[] = [
   {
     when: "jul 2026",
     year: 2026,
-    name: "benchmark half-life",
-    line: "a pipeline for predicting when nlp benchmarks stop telling models apart. only the data phase is done. 123,145 rows across 7,521 benchmarks so far.",
-    src: "patriotsbreeze/bHalfLife (private) sample-mode build output",
-  },
-  {
-    when: "jul 2026",
-    year: 2026,
     name: "01 internship",
     // "01" is the firm's name, not a section number (the rulebook's 1.9 grep)
     line: "research intern at 01. i mined prop-firm payout pages and blockchains for a sourced list of 2,602 traders who passed a funded challenge. nobody was contacted.",
+    links: [{ label: "o1.credit", href: "https://www.o1.credit/" }],
     src: "patriotsbreeze/o1 (private) outreach_master.csv (2,602 passed = yes)",
-  },
-  {
-    when: "jul 2026",
-    year: 2026,
-    name: "cini",
-    line: "beli for movies and tv. you rank what you watched by picking between two titles. runs on a dev build, not on the app store.",
-    src: "patriotsbreeze/Cini (private) README stages",
-  },
-  {
-    when: "jul 2026",
-    year: 2026,
-    name: "epi",
-    line: "a daily inflation-expectations index from news n-grams and google trends. the first day of data came back about three times too big because ‘rent’ matched inside ‘current’.",
-    src: "patriotsbreeze/EPI (private) commit log",
-  },
-  {
-    when: "jul 2026",
-    year: 2026,
-    name: "llm-survey",
-    line: "tests when llm survey respondents can stand in for real survey data, with the model’s knowledge cutoff as the natural experiment.",
-    src: "patriotsbreeze/llm-survey (private) README",
-  },
-  {
-    when: "jun 2026",
-    year: 2026,
-    name: "viznutrition4",
-    line: "a four-day side prototype of the vizweight idea, with a fastapi server.",
-    src: "patriotsbreeze/viznutrition4 (private); 10 commits 2026-06-29..07-03",
   },
   {
     when: "jun 2026",
@@ -220,13 +124,6 @@ export const ROWS: Row[] = [
       { label: "more above", href: "#vizweight" },
     ],
     src: "VizWeight docs/index.html; first commit 2026-06-09; resume publications",
-  },
-  {
-    when: "may 2026",
-    year: 2026,
-    name: "clarification tax",
-    line: "measures whether prompt injections hidden in your reply to a coding agent’s question land more often. on llama 3.1 8b, tagging the reply and adding a ‘system note’ after it raised the hit rate from 0.440 to 0.613. manuscript for dl4c @ icml 2026.",
-    src: "patriotsbreeze/clarificationtax (private) paper_dl4c/main.pdf, results (33/75 -> 46/75)",
   },
   {
     when: "may 2026",
@@ -260,82 +157,31 @@ export const ROWS: Row[] = [
     links: [{ label: "repo", href: "https://github.com/patriotsbreeze/JanusDiscover5" }],
     src: "JanusDiscover5 paper/results/figures/ABL1_hybrid; manuscript section 3.4",
   },
-  {
-    when: "may 2026",
-    year: 2026,
-    name: "tcda",
-    line: "causal hypergraphs from chaotic time series, with topology, information theory and an llm proposer. more data made the statistics-only proposer worse.",
-    src: "patriotsbreeze/Topological-Agents (private) paper; F1 0.29 -> 0.00 at N=600 -> 3000",
-  },
-  {
-    when: "may 2026",
-    year: 2026,
-    name: "topoformer",
-    line: "attention where every edge carries a learned orthogonal map, from sheaf theory. the repo has the model code and no training results.",
-    links: [{ label: "repo", href: "https://github.com/patriotsbreeze/Sheaf-Attention-Context" }],
-    src: "patriotsbreeze/Sheaf-Attention-Context (no results committed)",
-  },
-  {
-    when: "may 2026",
-    year: 2026,
-    name: "deep hedging gan",
-    line: "rough-volatility noise, a signature gan for market paths, and a td3 hedging agent on top. one training run’s rewards hit about -10^13 before i capped the risk penalty.",
-    links: [{ label: "repo", href: "https://github.com/patriotsbreeze/Deep-Hedging-GAN" }],
-    src: "patriotsbreeze/Deep-Hedging-GAN commit 'Fix GAN training divergence and reward explosion'",
-  },
-  {
-    when: "may 2026",
-    year: 2026,
-    name: "physics2finance",
-    line: "a vit pre-trained on turbulence, pointed at an order book. each order-book window gets drawn as a fake flow field so the model can read it.",
-    src: "patriotsbreeze/physics2finance (private) README",
-  },
-  {
-    when: "may 2026",
-    year: 2026,
-    name: "janus discover, first try",
-    line: "the version from the day before. the heavy compute was time.sleep.",
-    src: "patriotsbreeze/JanusDiscover (private) loop.py",
-  },
-  {
-    when: "may 2026",
-    year: 2026,
-    name: "quality-data-load",
-    line: "a clinical spreadsheet parser that moves its own region boundaries when a rule fails. so far it’s a scaffold and a 3-page paper, with the core still mocked.",
-    src: "patriotsbreeze/Quality-Data-Load (private)",
-  },
 
   // 2025 ---------------------------------------------------------------
   {
     when: "mar 2026",
     year: 2026,
     name: "resource",
-    line: "hoohacks 2026. a map for leftover scrap and e-waste around uva. 41 commits between 2:41 pm and 11:20 am the next day.",
+    line: "hoohacks 2026. photograph leftover scrap and gemini drafts the listing for a map anyone at uva can claim from.",
     links: [
       { label: "repo", href: "https://github.com/patriotsbreeze/hoohacksv2" },
       { label: "more above", href: "#resource" },
     ],
-    src: "patriotsbreeze/hoohacksv2 git log: 41 commits 2026-03-21 14:41 .. 03-22 11:20",
-  },
-  {
-    when: "dec 2025",
-    year: 2025,
-    name: "sqylla",
-    line: "a desktop app where a chat agent runs the microscopy analysis you’d otherwise click through fiji for. 22 commits over about 54 hours over winter break. never packaged.",
-    src: "patriotsbreeze/sqylla (private); 2025-12-21..23",
+    src: "patriotsbreeze/hoohacksv2 components/CameraCapture.tsx, AIConfirmation.tsx, MapBox.tsx, lib/ai.ts; the stage's screens are the app at 913e44b run locally with gemini and supabase stubbed",
   },
   {
     when: "sep 2025",
     year: 2025,
     name: "satsaurus",
-    line: "an sat prep web app with friends, five of us. i co-founded it and wrote the accounts and database.",
-    src: "resume (co-founder & software lead, team of five); fishnos/thesatauras-rex commit ad52076 'database and login'",
+    line: "a gamified sat-prep web app in next.js and supabase. co-founder and software lead, five of us, reaching 1,000+ students. i wrote the accounts and database.",
+    src: "resume (co-founder & software lead, team of five, 1,000+ students); fishnos/thesatauras-rex commit ad52076 'database and login'",
   },
   {
     when: "summer 2025",
     year: 2025,
     name: "kuhn & liu lab",
-    line: "image and signal analysis of calcium in dividing heart cells, at weill cornell. 9th of 16 authors on the paper in the journal of cell biology.",
+    line: "image and signal analysis of calcium in dividing heart cells, at weill cornell. co-author on the journal of cell biology paper.",
     links: [{ label: "doi", href: "https://doi.org/10.1083/jcb.202505134" }],
     src: "resume; JCB author list",
   },
@@ -343,9 +189,12 @@ export const ROWS: Row[] = [
     when: "jun 2025",
     year: 2025,
     name: "famous rotisserie & grill",
-    line: "a site for a rotisserie chicken place with four locations in ny and md. 13 commits in one evening, named v1 through v1.20.",
-    links: [{ label: "repo", href: "https://github.com/patriotsbreeze/famous-rotisserie" }],
-    src: "patriotsbreeze/famous-rotisserie git log, 2025-06-22 17:08..20:57",
+    line: "an eight-page react site for a rotisserie chicken place in ny and md, with doordash links for each of its four locations. they paid me about $300 for it.",
+    links: [
+      { label: "the site", href: "https://www.famousrotisserie.com" },
+      { label: "repo", href: "https://github.com/patriotsbreeze/famous-rotisserie" },
+    ],
+    src: "patriotsbreeze/famous-rotisserie package.json (react) and src/pages/*.js (8 pages); src/pages/Locations.js (3 in ny, 1 in md, a doordashUrl on each); the $300 is brendan, in chat, 2026-12-18",
   },
   {
     when: "mar 2025",
@@ -375,8 +224,8 @@ export const ROWS: Row[] = [
     when: "sep 2024",
     year: 2024,
     name: "frc 2638",
-    line: "head webmaster and lead programmer. trajectory generation and robot code.",
-    src: "resume",
+    line: "head webmaster and lead programmer. trajectory generation and robot code. the team made the frc world championship in 2025, and won the engineering inspiration award at worlds.",
+    src: "resume (World Championship 2025; awards: Engineering Inspiration Award, FIRST Robotics World Championship, no year given)",
   },
   {
     when: "summer 2024",
@@ -396,7 +245,7 @@ export const ROWS: Row[] = [
     when: "jan 2024",
     year: 2024,
     name: "programming club",
-    line: "taught python, java and some ml. led 10 students on a swift app for our school’s 1,300+ students.",
+    line: "software & app lead. taught 20+ students python, java and applied ml, and led 10 students on a swift app for our school’s 1,300+ students.",
     src: "resume",
   },
 
@@ -405,8 +254,9 @@ export const ROWS: Row[] = [
     when: "2022",
     year: 2022,
     name: "force network",
-    line: "game server hosting i’ve co-run since i was 14. 100+ servers and 800+ users on linux and docker.",
-    src: "resume (2022 – present)",
+    line: "co-founder and software lead since i was 14. a linux hosting hub for 100+ game servers, with docker tooling and bandwidth for 800+ users.",
+    links: [{ label: "forcenetwork.cloud", href: "https://forcenetwork.cloud" }],
+    src: "resume (co-founder & software lead, 2022 – present)",
   },
 
   // 2020 ---------------------------------------------------------------

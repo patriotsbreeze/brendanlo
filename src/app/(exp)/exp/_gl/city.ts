@@ -3,7 +3,6 @@ import {
   BufferAttribute,
   Color,
   DirectionalLight,
-  ExtrudeGeometry,
   Fog,
   HemisphereLight,
   InstancedMesh,
@@ -14,15 +13,16 @@ import {
   Object3D,
   PerspectiveCamera,
   PlaneGeometry,
-  Raycaster,
+  Ray,
   Scene,
-  Shape,
   Vector2,
   Vector3,
   Group,
 } from "three";
+import type { Intersection } from "three";
 import type { Bleed, FrameInfo, GlScene, SceneCfg, SceneCtx } from "./types";
 import { clearOf } from "./fit";
+import { extrude } from "./poly";
 
 /* sidewalk: the map's frame cut out of the city as a tile, and every row of
  * the city's restricted-streets list drawn on it as a low box in its status
@@ -208,17 +208,15 @@ export function createCity(ctx: SceneCtx, cfg: Cfg): GlScene {
 
     // land: every borough subpath inside the frame, extruded a little; one
     // draw call, the caps and the sides colored per vertex
-    const shapes: Shape[] = [];
+    const shapes: Vector2[][] = [];
     for (const path of d.boroughs)
       for (const sp of parse(path)) {
         if (sp.length < 3) continue;
         const cp = clip(sp, f.x, f.y, f.x + f.w, f.y + f.h);
         if (cp.length < 3) continue;
-        const s = new Shape();
-        cp.forEach(([x, y], k) => (k ? s.lineTo(x - cx, -(y - cy)) : s.moveTo(x - cx, -(y - cy))));
-        shapes.push(s);
+        shapes.push(cp.map(([x, y]) => new Vector2(x - cx, -(y - cy))));
       }
-    const landGeo = own(new ExtrudeGeometry(shapes, { depth: LAND_D, bevelEnabled: false, curveSegments: 1 }));
+    const landGeo = own(extrude(shapes, LAND_D));
     landGeo.rotateX(-Math.PI / 2);
     landGeo.clearGroups();
     {
@@ -451,8 +449,11 @@ export function createCity(ctx: SceneCtx, cfg: Cfg): GlScene {
   }
 
   // ---- hover: which row is under the pointer (box px), at most once a frame
-  const ray = new Raycaster();
-  const ndc = new Vector2();
+  // what InstancedMesh.raycast reads of a Raycaster (ray, near, far): three's
+  // Raycaster class itself costs the engine chunk more than these lines
+  const ray = { ray: new Ray(), near: 0, far: Infinity } as unknown as Parameters<InstancedMesh["raycast"]>[0];
+  const ndc = new Vector3();
+  const hits: Intersection[] = [];
   function hover(x: number, y: number): number {
     const i = rowAt(x, y);
     highlight(i);
@@ -462,9 +463,14 @@ export function createCity(ctx: SceneCtx, cfg: Cfg): GlScene {
     if (!inst || w < 2 || x < 0 || y < 0) return -1;
     const W = w + bleed.l + bleed.r;
     const H = h + bleed.t + bleed.b;
-    ndc.set(((x + bleed.l) / W) * 2 - 1, -(((y + bleed.t) / H) * 2 - 1));
-    ray.setFromCamera(ndc, camera);
-    const hit = ray.intersectObject(inst, false)[0];
+    ndc.set(((x + bleed.l) / W) * 2 - 1, -(((y + bleed.t) / H) * 2 - 1), 0.5);
+    // as Raycaster.setFromCamera does for a perspective camera
+    const r = ray.ray;
+    r.origin.setFromMatrixPosition(camera.matrixWorld);
+    r.direction.copy(ndc.unproject(camera)).sub(r.origin).normalize();
+    hits.length = 0;
+    inst.raycast(ray, hits);
+    const hit = hits.sort((a, b) => a.distance - b.distance)[0];
     return hit?.instanceId !== undefined ? segs[hit.instanceId].i : -1;
   }
 

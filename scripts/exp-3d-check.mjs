@@ -52,6 +52,8 @@ fs.mkdirSync(OUT, { recursive: true });
 // ---- results
 
 const results = [];
+// three + engine + scenes (check 6), for the budget with the tap chunk
+let ENGINE_KB = 0;
 function check(id, ok, detail = "") {
   results.push({ id, ok: Boolean(ok), detail: typeof detail === "string" ? detail : JSON.stringify(detail) });
   console.log(`${ok ? "ok  " : "FAIL"} ${id}${detail ? `  ${typeof detail === "string" ? detail : JSON.stringify(detail)}` : ""}`);
@@ -104,6 +106,10 @@ const NEW_FILES = [
   "exp/_gl/viz.ts",
   "exp/_gl/court.ts",
   "exp/_gl/city.ts",
+  "exp/_gl/player.ts",
+  "exp/_gl/tap.ts",
+  "exp/_gl/kit.ts",
+  "exp/_components/StepAct.tsx",
   "exp/_lib/plate.ts",
 ].map((f) => path.join(EXP, f));
 
@@ -112,12 +118,40 @@ const IMG_SECTION_3 = [
   "vizweight-confirm-1024.webp", "vizweight-confirm-2048.webp",
   "vizweight-answer-1024.webp", "vizweight-answer-2048.webp",
   "vizweight-plate-before-700.webp",
+  "pickle-tap-1024.webp", "pickle-tap-2048.webp",
   "pickle-processing-1024.webp", "pickle-processing-2048.webp",
   "pickle-shot-section-1024.webp", "pickle-shot-section-2048.webp",
   "pickle-drill-card-1024.webp", "pickle-drill-card-2048.webp",
   "pickle-home-rating-1024.webp", "pickle-home-rating-2048.webp",
+  // round 4 (D): the app's "Is this you?" screen, after the tap
+  "pickle-confirm-1024.webp", "pickle-confirm-2048.webp",
 ];
 const IMG_DELETED = ["viz-answer.webp", "viz-answer-full.webp", "viz-confirm.webp", "viz-confirm-full.webp", "pk-processing.webp", "pk-shot-section.webp"];
+// Round 4: python for cs 142, cba3 judge and kids jeopardy are gone with
+// their media, and healthar's stage replaced plumb's. Round 4 (D): with
+// healthar's own two arrest screens, rebuilt from its swiftui; plumb's
+// trainer renders are gone under either name.
+const IMG_HEALTHAR = ["healthar-01-ask.webp", "healthar-02-hands.webp"];
+// Round 4 (B): resource's stage is the app's own screens (a wide Stepper)
+// in place of the commit scrubber and its webcam tiles.
+const IMG_RESOURCE = [
+  "resource-01-start.webp", "resource-02-snap.webp", "resource-03-draft.webp",
+  "resource-04-claim.webp", "resource-05-credits.webp",
+  // round 4 (D): the part of each a phone shows, under 600px wide
+  "resource-01-start-crop.webp", "resource-02-snap-crop.webp", "resource-03-draft-crop.webp",
+  "resource-04-claim-crop.webp", "resource-05-credits-crop.webp",
+];
+const GONE_SRC = [
+  "src/app/(exp)/exp/_components/Night.tsx", "src/app/(exp)/exp/_components/night.module.css",
+  "src/app/(exp)/exp/_data/resource.ts",
+];
+const GONE = [
+  "src/app/(exp)/exp/_img/rs-",
+  "src/app/(exp)/exp/_img/cba3.webp", "src/app/(exp)/exp/_img/py142.webp",
+  ...[1, 2, 3, 4, 5, 6].map((n) => `src/app/(exp)/exp/_img/plumb-0${n}-`),
+  ...["01-start-pushing", "02-push-harder", "03-good", "04-estimating", "05-push-now"].map((n) => `src/app/(exp)/exp/_img/healthar-${n}`),
+  "public/exp/v/jeopardy.mp4", "public/exp/v/jeopardy.webm", "public/exp/v/jeopardy.poster.webp",
+];
 
 function runStatic() {
   const sh = (cmd) => spawnSync(cmd, { cwd: ROOT, shell: true, encoding: "utf8", maxBuffer: 1 << 26 });
@@ -217,6 +251,30 @@ function runStatic() {
   check("5 _img files", !missing.length && !stillThere.length && !extra.length, { missing, stillThere, extra });
   const old = grep(walk(path.join(ROOT, "src")).filter((f) => TEXT.test(f)), /viz-answer|viz-confirm|pk-processing|pk-shot/);
   check("5 no reference to the deleted files", !old.length, old.slice(0, 4).join(" | "));
+  const hMissing = IMG_HEALTHAR.filter((f) => !img.includes(f));
+  const left = [...walk(path.join(EXP, "exp/_img")), ...walk(path.join(ROOT, "public"))]
+    .map(rel)
+    .filter((f) => GONE.some((g) => f.startsWith(g)));
+  check("5 healthar frames in, removed stages' media out", !hMissing.length && !left.length, { hMissing, left });
+  // healthar's copy names no plumb render or push-depth reading (round 4 review R1)
+  const plumbish = grep(walk(path.join(EXP, "exp/_data")).filter((f) => TEXT.test(f)), /plumb|\.previews|push-depth/i);
+  check("5 healthar shows healthar, not plumb", !plumbish.length, plumbish.slice(0, 3).join(" | "));
+  const rMissing = IMG_RESOURCE.filter((f) => !img.includes(f));
+  const srcLeft = GONE_SRC.filter((f) => fs.existsSync(path.join(ROOT, f)));
+  const scrubber = grep([...walk(EXP).filter((f) => TEXT.test(f)), path.join(ROOT, "README.md")], /\bNight\b|night\.module|RESOURCE_UPLOADS|_data\/resource|rs-[0-9a-f]{8}/);
+  check("5 resource shows the app, the commit scrubber is gone", !rMissing.length && !srcLeft.length && !scrubber.length, { rMissing, srcLeft, scrubber: scrubber.slice(0, 4) });
+  // the removed stages and "everything else" lines, by name or asset, in
+  // src/app/(exp) and the readme (/experimental is its own page and keeps its copy)
+  const removed = grep([...walk(EXP).filter((f) => TEXT.test(f)), path.join(ROOT, "README.md")], /\b(cba3|py142|python[- ]for[- ]cs[- ]?142|kids[- ]jeopardy|jeopardy\.|plumb-0\d|sqylla|tcda|topoformer|physics2finance|quality-data-load|viznutrition4|llm-survey|pronounceai|clarification tax|sidewalk caseworker|benchmark half-life|deep hedging gan|rlvr pass@k|janus discover, first try|healthai|9th of)\b/i);
+  check("5 no removed stage or line left", !removed.length, removed.slice(0, 6).join(" | "));
+  // /experimental is linked from /exp: it says co-author too, and the
+  // removed rlvr audit is gone from it
+  const lab = grep([path.join(ROOT, "src/app/(lab)/experimental/page.tsx")], /9th of|rlvr pass@k|id="rlvr"/i);
+  check("5 /experimental: co-author, no rlvr audit", !lab.length, lab.slice(0, 3).join(" | "));
+  // icml is spelled out where /exp names it (brendan: "spell out icml")
+  const head = fs.readFileSync(path.join(EXP, "exp/page.tsx"), "utf8").replace(/\s+/g, " ");
+  const icmlBare = grep([path.join(EXP, "exp/page.tsx"), path.join(EXP, "exp/_data/index.ts")], /\b\dx icml\b|icml posters|icml \(workshop/i);
+  check("5 icml spelled out on /exp", head.includes("international conference on machine learning (icml)") && !icmlBare.length, icmlBare.slice(0, 3).join(" | "));
 }
 
 // ---- browser helpers
@@ -357,6 +415,7 @@ async function viz1440(dsf) {
   const counted = group ? engineChunks.filter((u) => group.includes(path.basename(new URL(u).pathname))) : engineChunks;
   const engineKB = counted.reduce((n, u) => n + gz(js.get(u)), 0) / 1024;
   const allLazyKB = engineChunks.reduce((n, u) => n + gz(js.get(u)), 0) / 1024;
+  ENGINE_KB = engineKB;
   check("6 three + engine + scenes ≤ 160 KB gzip", glChunk.length >= 1 && engineKB <= 160, {
     kb: +engineKB.toFixed(1),
     allLazyKB: +allLazyKB.toFixed(1),
@@ -425,20 +484,56 @@ async function viz1440(dsf) {
     await p.keyboard.press("Tab");
     onRow = await p.evaluate(() => document.activeElement?.id === "r-vizweight");
   }
+  // the tap step's states, as the box shows them (data-gl-state)
+  await p.evaluate(() => {
+    window.__tap = [];
+    const b = document.querySelector('[data-gl-box="pickle-ai"]');
+    new MutationObserver(() => {
+      const st = b.getAttribute("data-gl-state");
+      if (window.__tap.at(-1) !== st) window.__tap.push(st);
+    }).observe(b, { attributes: true, attributeFilter: ["data-gl-state"] });
+  });
+  const beforeTap = new Set(js.keys());
   await p.keyboard.press("ArrowDown");
   await p.keyboard.press("Enter");
   await live(p, "pickle-ai", "data-gl-flat");
   await p.mouse.move(2, 2);
+  const tapState = (st) => p.waitForFunction((st) => document.querySelector('[data-gl-box="pickle-ai"]').getAttribute("data-gl-state") === st, st, { timeout: 30000, polling: 20 });
+  // mid-sweep, for a person to look at (software GL: the sweep runs a second or more)
+  try {
+    await tapState("scan");
+    await p.screenshot({ path: path.join(OUT, "pickle-sweep.png") });
+  } catch {}
+  await tapState("ready").catch(() => {});
   await p.waitForTimeout(1500);
   const ps = await stats(p);
   const ppx = await pixels(p, '[data-gl-box="pickle-ai"]', "pickle-1440.png");
   await p.screenshot({ path: path.join(OUT, "pickle-1440-page.png") });
-  check("12 keyboard reaches pickle-ai, ground #2d6a4f", onRow && ps.scene === "pickle-ai" && ps.calls <= 25 && near(ppx, 3, 3, "#2d6a4f", 2), {
+  // the box's top right (its top left has the step labels, the first checked)
+  const gx = ppx.w - 4;
+  check("12 keyboard reaches pickle-ai, ground #2d6a4f", onRow && ps.scene === "pickle-ai" && ps.calls <= 25 && near(ppx, gx, 3, "#2d6a4f", 2), {
     onRow,
     scene: ps.scene,
     calls: ps.calls,
-    corner: at(ppx, 3, 3),
+    corner: at(ppx, gx, 3),
   });
+  // 6. the tap step's code (tap.ts, player.ts) is its own chunk, loaded with
+  // pickle-ai and not with the engine (as sidewalk.json is with the city)
+  const tapChunks = [...js.keys()].filter((u) => js.get(u).includes("uniform vec3 back,joint"));
+  const tapKB = tapChunks.reduce((n, u) => n + gz(js.get(u)), 0) / 1024;
+  check("6 tap chunk ≤ 8 KB gzip, only with pickle-ai", tapChunks.length === 1 && !beforeTap.has(tapChunks[0]) && tapKB <= 8, {
+    kb: +tapKB.toFixed(1),
+    n: tapChunks.length,
+    early: tapChunks.filter((u) => beforeTap.has(u)).length,
+  });
+  // the tap chunk is scene code: with it, what a pickle-ai visitor loads of
+  // three, the engine and the scenes is still in the 160 KB budget
+  check("6 three + engine + scenes + tap chunk ≤ 160 KB gzip", ENGINE_KB > 0 && ENGINE_KB + tapKB <= 160, {
+    kb: +(ENGINE_KB + tapKB).toFixed(1),
+    engine: +ENGINE_KB.toFixed(1),
+    tap: +tapKB.toFixed(1),
+  });
+  await tapStep(p);
   await p.focus("#r-pickle-ai");
   await p.keyboard.press("Tab");
   const first = await p.evaluate(() => document.activeElement?.matches('input[type="radio"][name="pickle-ai"]') && document.activeElement.id);
@@ -465,13 +560,19 @@ async function viz1440(dsf) {
   const closed = await p.evaluate(() => !document.querySelector("dialog[open]"));
   check("13 the hit rect opens the 2048 capture, Esc closes it", liftH === 2048 && closed, { hit, liftH, closed });
 
-  // 16. arrival: pickle-ai to vizweight by hovering its row
+  // 16. arrival: pickle-ai to vizweight by hovering its row (from the tap
+  // step, whose phone view is a render target: it goes with the switch)
   await p.evaluate(() => document.activeElement?.blur());
+  await p.click('label[for="pickle-ai-0"]');
+  await p.waitForFunction(() => window.__expGL().targets === 1, null, { timeout: 15000 }).catch(() => {});
+  const tBefore = (await stats(p)).targets;
   await p.mouse.move(2, 2);
   await p.waitForTimeout(300);
   const row = await p.locator("#r-vizweight").boundingBox();
   await p.mouse.move(row.x + 40, row.y + row.height / 2, { steps: 4 });
   await live(p, "vizweight");
+  const tAfter = await stats(p);
+  check("12e the phone view's render target is disposed on a stage switch", tBefore === 1 && tAfter.targets === 0 && tAfter.scene === "vizweight", { before: tBefore, after: tAfter.targets, scene: tAfter.scene });
   await p.waitForTimeout(100);
   const h1 = (await hitRect(p, "vizweight")).h;
   await p.waitForTimeout(1100);
@@ -535,6 +636,134 @@ async function viz1440(dsf) {
     check(`28 axe 1440 GL ${id}`, !v.length, v.join(" | "));
   }
   await close(p);
+}
+
+// 12a to 12d: pickle-ai's tap step (the stage opens on it). The stand-in
+// player is on the court with its pin, the sweep ran (wait, scan, ready),
+// the phone's view is drawn into one render target, counted in the calls
+// while it redraws, and nothing draws at rest; a click on the player selects
+// it (the app's box, a ring) and the stage moves on to measuring; back on
+// the step, a click on the player on the phone's screen does the same.
+async function tapStep(p) {
+  const box = '[data-gl-box="pickle-ai"]';
+  const state = () => p.evaluate((b) => document.querySelector(b).getAttribute("data-gl-state"), box);
+  const states = await p.evaluate(() => window.__tap ?? []);
+  const sweep = ["wait", "scan", "ready"].every((s, i, a) => states.indexOf(s) >= 0 && (!i || states.indexOf(s) > states.indexOf(a[i - 1])));
+  // the player's pin points at its head: the leader's dot is the anchor
+  const anchor = await p.evaluate((b) => {
+    const pin = document.querySelector('[data-pin="player"]');
+    const c = document.querySelector(`${b} [data-leaders] circle`);
+    return { pin: Boolean(pin && pin.offsetWidth > 0), x: c ? +c.getAttribute("cx") : -1, y: c ? +c.getAttribute("cy") : -1 };
+  }, box);
+  const bb = await p.locator(box).boundingBox();
+  // the stand-in under its head: its light body or its orange shirt
+  let light = 0;
+  if (anchor.x >= 0) {
+    const buf = await p.screenshot({ clip: { x: bb.x + anchor.x - 50, y: bb.y + anchor.y, width: 100, height: 160 } });
+    const { data, info } = await sharp(buf).raw().toBuffer({ resolveWithObject: true });
+    let n = 0;
+    for (let i = 0; i < data.length; i += info.channels) {
+      const [r, g, b] = [data[i], data[i + 1], data[i + 2]];
+      if ((r > 165 && g > 175 && b > 165) || (r > 190 && g > 110 && g < 200 && b < 120)) n++;
+    }
+    light = n / (info.width * info.height);
+  }
+  const s0 = await stats(p);
+  const f0 = s0.frames;
+  await p.waitForTimeout(2000);
+  const f1 = await frames(p);
+  check("12a the stand-in is on the court, the sweep ran, at rest no frames", anchor.pin && light > 0.08 && sweep && f0 === f1 && s0.targets === 1, {
+    states,
+    pin: anchor.pin,
+    light: +(light * 100).toFixed(1) + "%",
+    rest: [f0, f1],
+    targets: s0.targets,
+  });
+  // the pointer turns the phone, so its view redraws each frame: every pass
+  // of the frame counts (the court in the target, then the page)
+  const stage = await p.locator('[data-stage="pickle-ai"]').boundingBox();
+  let most = 0;
+  for (let i = 0; i < 8; i++) {
+    await p.mouse.move(stage.x + stage.width * (0.3 + 0.08 * i), stage.y + stage.height * 0.4, { steps: 2 });
+    await p.waitForTimeout(120);
+    most = Math.max(most, (await stats(p)).calls);
+  }
+  await p.mouse.move(2, 2);
+  // the turn's damping takes about 20 frames to settle (dt is capped at
+  // 50 ms); software GL draws this scene at 80 to 100 ms a frame (measured,
+  // with and without the phone's view), so it gets 3 s, not check 10's 1.5
+  const rested = await restsWithin(p, 3000);
+  check("12b ≤ 25 draw calls with the phone's view redrawing, then rest", most > 16 && most <= 25 && rested, { most, rested });
+
+  // a click on the player on the court
+  await p.mouse.click(bb.x + anchor.x, bb.y + anchor.y + 60);
+  let picked = false;
+  try {
+    await p.waitForFunction((b) => document.querySelector(b).getAttribute("data-gl-state") === "picked", box, { timeout: 5000, polling: 20 });
+    picked = true;
+    await p.screenshot({ path: path.join(OUT, "pickle-picked.png") });
+  } catch {}
+  // then the app's "Is this you?" on the phone, before the page moves on
+  const confirmed = await p
+    .waitForFunction((b) => document.querySelector(b).getAttribute("data-gl-state") === "confirm", box, { timeout: 5000, polling: 20 })
+    .then(() => true, () => false);
+  if (confirmed) {
+    await p.waitForTimeout(700);
+    await p.screenshot({ path: path.join(OUT, "pickle-confirm.png") });
+  }
+  let moved = false;
+  try {
+    await p.waitForFunction(() => document.getElementById("pickle-ai-1").checked, null, { timeout: 8000 });
+    moved = true;
+  } catch {}
+  // the live region is emptied, then filled 80 ms later, so it's announced
+  // again each time (round 4 review F3): wait for the words, up to 1.5 s
+  await p
+    .waitForFunction((b) => [...document.querySelectorAll(`${b} [aria-live]`)].some((e) => e.textContent), box, { timeout: 1500, polling: 20 })
+    .catch(() => {});
+  const said = await p.evaluate((b) => [...document.querySelectorAll(`${b} [aria-live]`)].map((e) => e.textContent).join(""), box);
+  await p.waitForTimeout(1200);
+  const t1 = (await stats(p)).targets;
+  check("12c a click on the stand-in selects it, shows is this you?, says so, moves to measuring", picked && confirmed && moved && said === "player selected" && t1 === 0, { picked, confirmed, moved, said, targets: t1 });
+
+  // back on the step: the sweep again, then a click on the phone's screen
+  await p.click('label[for="pickle-ai-0"]');
+  const again = await p
+    .waitForFunction((b) => ["wait", "scan"].includes(document.querySelector(b).getAttribute("data-gl-state")), box, { timeout: 8000, polling: 20 })
+    .then(() => true, () => false);
+  await p.waitForFunction((b) => document.querySelector(b).getAttribute("data-gl-state") === "ready", box, { timeout: 30000 }).catch(() => {});
+  await p.mouse.move(2, 2);
+  await p.waitForTimeout(800);
+  const hit = await hitRect(p, "pickle-ai");
+  const bb2 = await p.locator(box).boundingBox();
+  // the frame's middle, a little above: the player's body on the screen
+  await p.mouse.click(bb2.x + hit.x + hit.w * 0.5, bb2.y + hit.y + hit.h * 0.52);
+  const st2 = await state();
+  let moved2 = false;
+  try {
+    await p.waitForFunction(() => document.getElementById("pickle-ai-1").checked, null, { timeout: 8000 });
+    moved2 = true;
+  } catch {}
+  const lift = await p.evaluate(() => Boolean(document.querySelector("dialog[open]")));
+  check("12d back on tap yourself: it sweeps again; a click on the phone's view selects", again && moved2 && !lift, { again, stateAfterClick: st2, moved: moved2, lift });
+  // 12f: a step picked during the selection's hold is kept: the page does
+  // not jump on to measuring when the hold ends
+  await p.mouse.move(2, 2);
+  await p.click('label[for="pickle-ai-0"]');
+  await p.waitForFunction((b) => document.querySelector(b).getAttribute("data-gl-state") === "ready", box, { timeout: 30000 }).catch(() => {});
+  await p.click('[data-act="0"]');
+  await p.waitForTimeout(250);
+  await p.click('label[for="pickle-ai-3"]');
+  await p.waitForTimeout(3500);
+  const kept = await p.evaluate(() => [...document.querySelectorAll('input[name="pickle-ai"]')].findIndex((r) => r.checked));
+  const saidCancel = await p.evaluate((b) => [...document.querySelectorAll(`${b} [aria-live]`)].map((e) => e.textContent).join(""), box);
+  check("12f a step picked during the hold stays picked", kept === 3, { kept, said: saidCancel });
+  await p.mouse.move(2, 2);
+  await p.waitForTimeout(1500);
+  await p.click('label[for="pickle-ai-0"]');
+  await p.waitForFunction((b) => document.querySelector(b).getAttribute("data-gl-state") === "ready", box, { timeout: 30000 }).catch(() => {});
+  await p.waitForTimeout(800);
+  await p.screenshot({ path: path.join(OUT, "pickle-tap-1440.png") });
 }
 
 function axe(p) {
@@ -692,6 +921,26 @@ async function reduced() {
       dots: +(dots * 100).toFixed(2),
     });
     const anims = await p.evaluate(() => [...document.querySelectorAll('[data-gl-box] [class*="phone"]')].reduce((n, e) => n + e.getAnimations().length, 0));
+    // pickle-ai's tap step: no sweep, the dots and the prompt at once
+    await p.evaluate(() => {
+      window.__tap = [];
+      const b = document.querySelector('[data-gl-box="pickle-ai"]');
+      new MutationObserver(() => {
+        const st = b.getAttribute("data-gl-state");
+        if (window.__tap.at(-1) !== st) window.__tap.push(st);
+      }).observe(b, { attributes: true, attributeFilter: ["data-gl-state"] });
+    });
+    await activate(p, "pickle-ai");
+    await live(p, "pickle-ai", "data-gl-flat");
+    await p.waitForTimeout(1500);
+    const rTap = await p.evaluate(() => ({
+      states: window.__tap,
+      pin: document.querySelector('[data-pin="player"]')?.offsetWidth > 0,
+    }));
+    const rf = await frames(p);
+    await p.waitForTimeout(1000);
+    const rf2 = await frames(p);
+    check("22 reduced 1440: tap yourself has no sweep, dots and prompt at once", !rTap.states.includes("scan") && !rTap.states.includes("wait") && rTap.states.includes("ready") && rTap.pin && rf === rf2, { ...rTap, rest: [rf, rf2] });
     await activate(p, "sidewalk");
     await live(p, "sidewalk");
     const play = await p.evaluate(() => {
@@ -750,6 +999,23 @@ async function fallbacks() {
       const shown = [...document.querySelectorAll('[data-gl-box="vizweight"] a img')].find((i) => i.getClientRects().length);
       return shown?.alt.startsWith("vizweight’s before-eating") ?? false;
     });
+    // pickle-ai: the tap still in the CSS phone, and its button moves on
+    await activate(p, "pickle-ai");
+    await p.waitForTimeout(400);
+    const tapStill = await p.evaluate(() => {
+      const shown = [...document.querySelectorAll('[data-gl-box="pickle-ai"] a img')].filter((i) => i.getClientRects().length);
+      return shown.length === 1 && shown[0].alt.startsWith("the app’s tap yourself") && shown[0].src.includes("pickle-tap");
+    });
+    await p.screenshot({ path: path.join(OUT, "off-pickle-tap.png") });
+    await p.focus('[data-gl-box="pickle-ai"] button[data-act]');
+    await p.keyboard.press("Enter");
+    await p.waitForTimeout(400);
+    const tapOff = await p.evaluate(() => ({
+      k: [...document.querySelectorAll('input[name="pickle-ai"]')].findIndex((r) => r.checked),
+      said: [...document.querySelectorAll('[data-gl-box="pickle-ai"] [aria-live]')].map((e) => e.textContent).join(""),
+      focus: document.activeElement?.id ?? "",
+    }));
+    check("24 ?gl=off pickle-ai: the tap still, its button (keyboard) moves to measuring", tapStill && tapOff.k === 1 && tapOff.said === "player selected" && tapOff.focus === "pickle-ai-1", { tapStill, ...tapOff });
     await activate(p, "sidewalk");
     await p.waitForTimeout(500);
     const map = await p.evaluate(() => {
@@ -790,16 +1056,19 @@ async function fallbacks() {
     await p.goto(`${URL0}#p-pickle-ai`);
     const pk = await p.evaluate(() => {
       const st = document.querySelector('[data-stage="pickle-ai"]');
-      return st.getClientRects().length > 0;
+      const shown = [...st.querySelectorAll("a img")].filter((i) => i.getClientRects().length);
+      const act = st.querySelector("button[data-act]");
+      // opens on the tap still; its button does nothing without JS, so it isn't shown
+      return st.getClientRects().length > 0 && shown.length === 1 && shown[0].alt.startsWith("the app’s tap yourself") && act && !act.getClientRects().length;
     });
-    await p.click('label[for="pickle-ai-2"]');
+    await p.click('label[for="pickle-ai-3"]');
     await p.waitForTimeout(200);
     const drill = await p.evaluate(() => {
       const shown = [...document.querySelectorAll('[data-gl-box="pickle-ai"] a img')].filter((i) => i.getClientRects().length);
       return shown.length === 1 && shown[0].alt.startsWith("a recommended drill");
     });
     await p.screenshot({ path: path.join(OUT, "nojs-pickle-drill.png") });
-    check("25 no JS: vizweight stage, #p-pickle-ai, one drill by :has()", first.stage && first.phone && first.plate && pk && drill, { ...first, pk, drill });
+    check("25 no JS: vizweight stage, #p-pickle-ai on the tap still, one drill by :has()", first.stage && first.phone && first.plate && pk && drill, { ...first, pk, drill });
     check("25 no JS: no text hidden by opacity or visibility", !hidden.length, hidden.slice(0, 6));
     await close(p);
   }

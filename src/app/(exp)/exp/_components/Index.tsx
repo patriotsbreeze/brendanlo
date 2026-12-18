@@ -13,7 +13,7 @@ import s from "./index.module.css";
  *
  * Hover switches only after real mouse movement plus 70 ms on one row, so
  * wheel-scrolling under a still cursor changes nothing. Things inside a stage
- * that are mid-use (a zetamath round, sidewalk playing, the night range held)
+ * that are mid-use (a zetamath round, sidewalk playing)
  * hold the stage with useLock; clicks, focus and keys still switch. */
 
 export type ClipHandle = { el: HTMLVideoElement | null; show(): void; autoplay(): void; pause(): void };

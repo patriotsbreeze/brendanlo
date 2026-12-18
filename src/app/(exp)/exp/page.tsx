@@ -3,13 +3,12 @@ import Link from "next/link";
 import type { CSSProperties, ReactNode } from "react";
 import Clip from "./_components/Clip";
 import Device from "./_components/Device";
-import { Facade, FacadeBox, FacadeLink } from "./_components/Facade";
+import { Facade, FacadeLink } from "./_components/Facade";
 import GlBox from "./_components/GlBox";
 import g from "./_components/gl.module.css";
 import Index from "./_components/Index";
 import x from "./_components/index.module.css";
 import { LiftProvider, Liftable } from "./_components/Lift";
-import Night from "./_components/Night";
 import Pins from "./_components/Pins";
 import Plate from "./_components/Plate";
 import Stepper from "./_components/Stepper";
@@ -95,6 +94,7 @@ function Stage({ p }: { p: Project }) {
                     id: "pickle-ai",
                     start: k.start,
                     screens: k.steps.map((st) => ({ big: st.img.src, small: st.small.src })),
+                    confirm: { big: k.confirm!.img.src, small: k.confirm!.small.src },
                   }
             }
           >
@@ -105,14 +105,23 @@ function Stage({ p }: { p: Project }) {
           <Bar p={p} />
         </>
       );
-    case "stepper":
-      return (
+    case "stepper": {
+      const stepper = (extra?: ReactNode) => (
         <div className={x.media}>
-          <Stepper name={p.id} steps={k.steps} layout={k.layout} start={k.start}>
-            <Bar p={p} />
+          <Stepper name={p.id} steps={k.steps} layout={k.layout} start={k.start} video={Boolean(k.video)}>
+            <Bar p={p} extra={extra} />
           </Stepper>
         </div>
       );
+      // resource: "watch the demo here" swaps the frames for the video
+      return k.video ? (
+        <Facade href={k.video.href} embed={k.video.embed} title={k.video.title} preconnect={k.video.preconnect}>
+          {stepper(<FacadeLink>watch the demo here</FacadeLink>)}
+        </Facade>
+      ) : (
+        stepper()
+      );
+    }
     case "sidewalk":
       return (
         <div className={x.media}>
@@ -132,20 +141,6 @@ function Stage({ p }: { p: Project }) {
           </div>
           <Bar p={p} />
         </>
-      );
-    case "night":
-      return (
-        <Facade
-          href="https://www.youtube.com/watch?v=wTmjsvxG6ok"
-          embed="https://www.youtube-nocookie.com/embed/wTmjsvxG6ok?autoplay=1"
-          title="resource, the hoohacks demo video"
-          preconnect="https://www.youtube-nocookie.com"
-        >
-          <div className={x.media}>
-            <Night />
-          </div>
-          <Bar p={p} extra={<FacadeLink>watch the demo here</FacadeLink>} />
-        </Facade>
       );
     case "lift":
       return (
@@ -174,41 +169,6 @@ function Stage({ p }: { p: Project }) {
           <Bar p={p} />
         </>
       );
-    case "facade":
-      return (
-        <Facade href={k.live} title={`${p.name}, live`} preconnect="https://cdnjs.cloudflare.com">
-          <FacadeBox className={x.media} style={fit(k.img)} frame={{ height: "var(--room)" }}>
-            <FacadeLink className={x.facade} phoneOut>
-              <Image src={k.img} alt={k.alt} className={x.still} sizes={STILL} />
-              <span className={x.chips}>
-                <span className={x.chip}>{k.chip}</span>
-              </span>
-            </FacadeLink>
-          </FacadeBox>
-          <Bar p={p} />
-        </Facade>
-      );
-    case "jeopardy":
-      return (
-        <Facade href={k.live} title={`${p.name}, live`}>
-          <FacadeBox
-            className={x.media}
-            style={fit(k.clip)}
-            frame={{ width: "var(--fit)", height: "auto", aspectRatio: `${k.clip.w} / ${k.clip.h}` }}
-          >
-            <Clip
-              stage={p.id}
-              clip={k.clip}
-              extra={
-                <FacadeLink className={x.chip} phoneOut>
-                  {k.chip}
-                </FacadeLink>
-              }
-            />
-          </FacadeBox>
-          <Bar p={p} />
-        </Facade>
-      );
   }
 }
 
@@ -232,8 +192,8 @@ export default function ExpPage() {
           <header className={s.head}>
             <h1 className={s.name}>brendan lo</h1>
             <p>
-              18, cs + math @ uchicago. 3x icml (workshop posters), yc sus ’26, eagle scout, 2nd @ nyc hackathon, 1x
-              journal of cell biology paper.
+              18, cs + math @ uchicago. 3 workshop posters at the international conference on machine learning (icml), yc
+              sus ’26, eagle scout, 2nd @ nyc hackathon, 1x journal of cell biology paper.
             </p>
             <nav aria-label="me elsewhere" className={s.headLinks}>
               <Link href="/exp/resume">resume</Link>

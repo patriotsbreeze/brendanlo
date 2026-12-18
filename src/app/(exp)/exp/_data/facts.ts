@@ -32,12 +32,16 @@ export const PICKLE = {
   onStore: "aug 25",
 };
 
-export const RESOURCE_UPLOADS = {
-  // hoohacksv2 public/uploads: 22 webcam test photos. 12 show a Red Bull
-  // (looked at one by one); `md5sum | uniq -c` finds 9 byte-identical copies
-  // of one of those shots.
-  redBull: 12,
-  sameFile: 9,
+export const RESOURCE_APP = {
+  // hoohacksv2 components/MainApp.tsx:33 useState(250): every session starts
+  // at 250 credits; the raffles cost purchaseRaffle(100), (1000), (10000).
+  credits: 250,
+  raffles: ["100", "1,000", "10,000"],
+  // the resource captures (round4/B flow.mjs) post 4 test photos, so the
+  // dashboard reads 4 items diverted; the pen's $3.00 is the stand-in
+  // gemini answer typed into that run, not a model's.
+  diverted: 4,
+  penValue: "$3.00",
 };
 
 /* Read off the captures the stages show (under redesign/assets/ when they
@@ -63,9 +67,6 @@ export const TIER2 = {
   // trader: src/app/(trader); README /trader section
   traderFirms: 24,
   traderSims: 30,
-  // cba3 judge: patriotsbreeze/cmsc problem files (10 + 21 + 20); README
-  cbaProblems: 51,
-  cbaTests: 267,
   // exitplan: ZHANGV25/gb10hack git log, 6 of 57 by patriotsbreeze
   exitMine: 6,
   exitTotal: 57,

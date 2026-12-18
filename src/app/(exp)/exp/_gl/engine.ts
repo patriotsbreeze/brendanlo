@@ -6,7 +6,7 @@ import {
   SRGBColorSpace,
   Texture,
   WebGLRenderer,
-  type WebGLRenderTarget,
+  WebGLRenderTarget,
 } from "three";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import type { Bleed, FrameInfo, GlScene, SceneCfg, SceneCtx, SceneId } from "./types";
@@ -38,7 +38,16 @@ export type EngineOpts = {
   onFail(reason: string): void;
 };
 
-export type Stats = { calls: number; triangles: number; textures: number; frames: number; scene: SceneId | null };
+/** calls and triangles are the last frame's, every pass of it (a scene may
+ * draw into a render target first); targets, the render targets live now. */
+export type Stats = {
+  calls: number;
+  triangles: number;
+  textures: number;
+  targets: number;
+  frames: number;
+  scene: SceneId | null;
+};
 
 export interface Engine {
   canvas: HTMLCanvasElement;
@@ -49,6 +58,10 @@ export interface Engine {
   point(nx: number | null, ny: number | null): void;
   scroll(p: number): void;
   step(id: SceneId, k: number): void;
+  /** The shown scene's step action (pickle-ai: select the player); false
+   * if that scene isn't the one shown, has none, or the step was left
+   * before it finished. */
+  act(id: SceneId): Promise<boolean>;
   statuses(s: string[]): void;
   hover(x: number, y: number): string | null;
   resize(): void;
@@ -101,6 +114,9 @@ export function createEngine(opts: EngineOpts): Engine {
   // PCF with the sun's shadow.radius softens the walls' edges the same way.
   renderer.shadowMap.type = PCFShadowMap;
   renderer.shadowMap.autoUpdate = false;
+  // A frame may be more than one render() (pickle-ai draws its phone's view
+  // into a target first): the counts are reset per frame, not per render.
+  renderer.info.autoReset = false;
 
   // the room light the phone scenes reflect, baked once
   const pmrem = new PMREMGenerator(renderer);
@@ -194,6 +210,15 @@ export function createEngine(opts: EngineOpts): Engine {
     return tex;
   }
 
+  // render targets the scenes hold, for stats (a target leaves on dispose)
+  const targets = new Set<WebGLRenderTarget>();
+  function target(tw: number, th: number, o?: ConstructorParameters<typeof WebGLRenderTarget>[2]) {
+    const t = new WebGLRenderTarget(tw, th, o);
+    targets.add(t);
+    t.addEventListener("dispose", () => targets.delete(t));
+    return t;
+  }
+
   const ctx: SceneCtx = {
     renderer,
     env: envRT.texture,
@@ -203,6 +228,7 @@ export function createEngine(opts: EngineOpts): Engine {
     screen,
     peek,
     texture,
+    target,
     invalidate,
   };
 
@@ -250,10 +276,12 @@ export function createEngine(opts: EngineOpts): Engine {
     const dt = last ? Math.min(0.05, (now - last) / 1000) : 1 / 60;
     const continuing = last !== 0;
     last = now;
-    const moving = current.update(dt);
     const info = renderer.info;
+    info.reset();
     const tex0 = info.memory.textures;
     const prog0 = info.programs?.length ?? 0;
+    // update may draw into a scene's render target (pickle-ai's phone view)
+    const moving = current.update(dt);
     renderer.render(current.scene, current.camera);
     frames++;
     opts.onFrame(current.frame(w, h));
@@ -338,6 +366,7 @@ export function createEngine(opts: EngineOpts): Engine {
       if (!FACTORIES[cfg.id]) return false;
       const s = sceneFor(cfg);
       box.prepend(canvas);
+      if (current !== s) current?.leave?.();
       current = s;
       last = 0;
       ring.length = 0;
@@ -364,6 +393,7 @@ export function createEngine(opts: EngineOpts): Engine {
       cancelAnimationFrame(raf);
       raf = 0;
       last = 0;
+      current?.leave?.();
       current = null;
       canvas.remove();
     },
@@ -380,6 +410,11 @@ export function createEngine(opts: EngineOpts): Engine {
         return;
       }
       s.step(k, s === current);
+    },
+    async act(id) {
+      const s = current;
+      if (!s || s.id !== id || !s.act) return false;
+      return s.act();
     },
     statuses(st) {
       lastStatuses = st;
@@ -403,6 +438,7 @@ export function createEngine(opts: EngineOpts): Engine {
     snapshot() {
       if (!current || w < 2 || h < 2 || disposed) return null;
       // the drawing buffer isn't kept after it is shown, so draw and copy in one go
+      renderer.info.reset();
       renderer.render(current.scene, current.camera);
       frames++;
       const c = document.createElement("canvas");
@@ -419,6 +455,7 @@ export function createEngine(opts: EngineOpts): Engine {
         calls: r.calls,
         triangles: r.triangles,
         textures: renderer.info.memory.textures,
+        targets: targets.size,
         frames,
         scene: current?.id ?? null,
       };
