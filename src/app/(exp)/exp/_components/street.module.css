@@ -1,0 +1,622 @@
+/* Street rules colors, all from yogendrarau/Sidewalk:
+ * - status strokes: STATUS_COLOR, src/components/marketplace/StreetRulesMap.jsx:26-31
+ * - land #e2ebe3 with #c3d2c6 outlines: the borough style, same file :103
+ * - #17241e: the selected-street stroke, same file :190. Here it is the water
+ *   and the casing under every street, so the two light statuses (#c98a12 is
+ *   2.42:1 on the land, #7ba895 2.19:1) still read as lines. */
+
+/* Desktop: the map on top, taking the height, and a strip of three columns
+ * under it: the controls (time first), then the sentence and the legend,
+ * then the stage's bar. The map is the poster for the 3d tile (GlBox), so
+ * it gets the whole width to sit in. Phone: the map full width, then the
+ * same pieces in one column. Everything is the stage's colors: #e2ebe3 on
+ * #17241e. */
+
+.clock {
+  display: grid;
+  gap: 24px;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* Side by side once the stage is wide enough (a container query on the
+ * stage); narrower stages, 960 to about 1220 wide windows, stack like a
+ * phone and the stage scrolls. Desktop only: a tablet's stage is as wide,
+ * but it is in the page's flow with no height to share, so the map would
+ * get none. */
+@media (min-width: 960px) {
+  @container (min-width: 600px) {
+    .clock {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: minmax(0, 1fr) auto;
+      height: 100%;
+      min-height: 0;
+    }
+
+    .maps {
+      min-height: 0;
+      display: grid;
+      /* sized by the grid, so the inset can be sized by the map's height */
+      container-type: size;
+    }
+
+    .side {
+      /* the first wide enough for four days a row, so the map keeps the height */
+      grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr);
+      column-gap: 32px;
+      align-items: start;
+    }
+
+    .side > .controls {
+      grid-column: 1;
+      grid-row: 1 / span 3;
+    }
+
+    .side > .sentence,
+    .side > .key {
+      grid-column: 2;
+    }
+
+    /* the stage's bar */
+    .side > :last-child {
+      grid-column: 3;
+      grid-row: 1 / span 3;
+    }
+
+    /* the spot check's prompt and button, under the legend */
+    .side > [data-spotcheck] {
+      grid-column: 2;
+      grid-row: 3;
+    }
+
+    /* the spot check's card sits over the map's right (spot.module.css) */
+    .clock {
+      position: relative;
+    }
+
+    .controls .time {
+      order: -1;
+    }
+
+  }
+}
+
+.side {
+  display: grid;
+  gap: 16px;
+  align-content: start;
+}
+
+.controls {
+  display: grid;
+  gap: 12px;
+  align-content: start;
+}
+
+/* ---- days: text segments over visually hidden radios ---- */
+
+/* 4 + 3 at 390; fewer a row where there's less room. */
+.days {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  max-width: 320px;
+}
+
+.day {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 10px 12px;
+  cursor: pointer;
+  color: #e2ebe3;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.day:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+}
+
+.day:has(:checked) {
+  background: #e2ebe3;
+  color: #17241e;
+}
+
+.day:has(:focus-visible) {
+  outline: 3px solid #e2ebe3;
+  outline-offset: 3px;
+}
+
+/* ---- time: a 2px track, a square thumb, labels at their true spots ---- */
+
+.time {
+  display: grid;
+  gap: 4px;
+}
+
+.now {
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: 23px;
+  line-height: 28px;
+  font-variant-numeric: tabular-nums;
+}
+
+.track {
+  position: relative;
+  padding-bottom: 24px;
+}
+
+.track input {
+  -webkit-appearance: none;
+  appearance: none;
+  display: block;
+  width: 100%;
+  height: 44px;
+  margin: 0;
+  background: transparent;
+  color: #e2ebe3;
+  cursor: pointer;
+}
+
+.track input::-webkit-slider-runnable-track {
+  height: 2px;
+  background: #e2ebe3;
+}
+
+.track input::-moz-range-track {
+  height: 2px;
+  background: #e2ebe3;
+}
+
+.track input::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  margin-top: -8px;
+  border: 0;
+  border-radius: 0;
+  background: #e2ebe3;
+}
+
+.track input::-moz-range-thumb {
+  width: 18px;
+  height: 18px;
+  border: 0;
+  border-radius: 0;
+  background: #e2ebe3;
+}
+
+/* The thumb's center runs from 9px to 100% - 9px. */
+.marks span {
+  position: absolute;
+  bottom: 0;
+  left: calc(9px + (100% - 18px) * var(--at));
+  translate: -50% 0;
+  font-size: 16px;
+  line-height: 22px;
+  white-space: nowrap;
+}
+
+/* ---- buttons: underlined text, no box ---- */
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 20px;
+}
+
+.buttons button {
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  min-height: 44px;
+  cursor: pointer;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.18em;
+}
+
+.buttons button:hover {
+  text-decoration-thickness: 2px;
+}
+
+.buttons button[aria-disabled="true"] {
+  cursor: default;
+  text-decoration: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .play {
+    display: none;
+  }
+}
+
+.sentence {
+  max-width: 46ch;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- legend: his labels, each with a 24x4 swatch in its stroke ---- */
+
+.key {
+  display: grid;
+  gap: 2px;
+  font-size: 16px;
+  line-height: 22px;
+}
+
+.key li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.key li::before {
+  content: "";
+  flex: none;
+  width: 24px;
+  height: 4px;
+  background: var(--c);
+}
+
+/* ---- maps ---- */
+
+.maps {
+  min-width: 0;
+}
+
+.mapWrap {
+  position: relative;
+  width: 100%;
+}
+
+@media (min-width: 960px) {
+  @container (min-width: 600px) {
+    .mapWrap {
+      height: 100%;
+      display: grid;
+      place-items: center;
+    }
+  }
+}
+
+/* Never taller than the stage. --ar is the frame's width / height. */
+.main {
+  display: block;
+  width: 100%;
+  height: auto;
+  background: #17241e;
+}
+
+/* A tablet's map is as wide as the page: keep it shorter than the screen. */
+@media (max-width: 959px) {
+  .main {
+    width: min(100%, calc(82svh * var(--ar, 0.72)));
+    margin-inline: auto;
+  }
+}
+
+/* A narrow desktop stage stacks the controls under the map: keep the map
+ * short enough that the day picker shows without scrolling the stage. */
+@media (min-width: 960px) {
+  .mapWrap {
+    width: fit-content;
+    max-width: 100%;
+  }
+
+  .main {
+    width: min(100cqi, calc((100svh - 400px) * var(--ar, 0.72)));
+  }
+}
+
+@media (min-width: 960px) {
+  @container (min-width: 600px) {
+    .mapWrap {
+      width: 100%;
+    }
+
+    .main {
+      height: 100%;
+      width: auto;
+      max-width: 100%;
+    }
+  }
+}
+
+/* At the top left: over the Hudson in the flat map, and where the 3d tile
+ * leaves room at every width, so the tile can take the rest of the box. */
+.cityFig {
+  position: absolute;
+  z-index: 3; /* over the canvas */
+  top: 0;
+  left: 0;
+  width: clamp(104px, 30%, 180px);
+  background: #17241e;
+  /* An edge, so the inset doesn't read as part of the big map. */
+  outline: 1px solid #e2ebe3;
+}
+
+.city {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.land {
+  fill: #e2ebe3;
+  stroke: #c3d2c6;
+  stroke-width: 1.5px;
+}
+
+.casing {
+  stroke: #17241e;
+  stroke-width: 6px;
+  stroke-linecap: round;
+}
+
+.rows {
+  stroke-width: 3.5px;
+  stroke-linecap: round;
+}
+
+.cityRows {
+  stroke-width: 1.75px;
+}
+
+/* The small map gets a casing too, so the two light statuses read as lines
+ * on the land there as well. */
+.cityCasing {
+  stroke-width: 3.25px;
+}
+
+.frameCase {
+  fill: none;
+  stroke: #17241e;
+  stroke-width: 4px;
+}
+
+.rows circle {
+  stroke: #17241e;
+  stroke-width: 1.5px;
+}
+
+.frameBox {
+  fill: none;
+  stroke: #f29900;
+  stroke-width: 1.5px;
+}
+
+.rows [data-s="restricted_now"],
+.key [data-s="restricted_now"] {
+  --c: #c0271c;
+}
+.rows [data-s="restricted_later_today"],
+.key [data-s="restricted_later_today"] {
+  --c: #c98a12;
+}
+.rows [data-s="not_restricted_today"],
+.key [data-s="not_restricted_today"] {
+  --c: #0d7a5f;
+}
+.rows [data-s="out_of_season"],
+.key [data-s="out_of_season"] {
+  --c: #7ba895;
+}
+.rows [data-s="unknown"],
+.key [data-s="unknown"] {
+  --c: #7b847f;
+}
+
+.rows use {
+  stroke: var(--c);
+}
+
+.rows circle {
+  fill: var(--c);
+}
+
+/* ---- with the 3d tile ---- */
+
+/* The flat map goes once the canvas has faded in over it (data-gl-flat,
+ * Theater), so the land and rows never show twice. */
+[data-gl-flat] .main[data-gl-poster] {
+  visibility: hidden;
+}
+
+/* A narrow desktop stage fits the flat map to its width; the tile takes the
+ * whole box, so the inset goes to the box's corner, clear of the tile. */
+[data-gl-live] .mapWrap {
+  width: 100%;
+}
+
+/* ", standing up" is only true of the tile. */
+.standing {
+  display: none;
+}
+
+.clock:has([data-gl-live], [data-gl-still]) .standing {
+  display: inline;
+}
+
+/* Desktop strip: the days four a row in the controls column. After the
+ * base .days and .day rules, so these win. */
+@media (min-width: 960px) {
+  @container (min-width: 600px) {
+    .days {
+      max-width: none;
+    }
+
+    .day {
+      padding-inline: 8px;
+    }
+
+    /* After the base .now, so this wins. */
+    .now {
+      font-weight: 800;
+      font-stretch: 118%;
+      font-size: 40px;
+      line-height: 44px;
+    }
+
+    /* One row where the three fit (a wide stage), else two. "stop" is
+     * shorter than "play the day": the play button keeps the longer label's
+     * width, so the row never rewraps on play, which would resize the map
+     * (and the 3d tile) mid-play. */
+    .buttons {
+      gap: 0 16px;
+    }
+
+    .play {
+      min-width: 5.5em;
+      text-align: start;
+    }
+
+    /* In a wide, short map the tile is as tall as the box: an inset sized
+     * by the height stays clear of its left corner. */
+    .cityFig {
+      width: clamp(104px, min(30cqi, 36cqh), 180px);
+    }
+
+    /* The sentence keeps the height of its longest version (the commit
+     * minute's, two lines here), so the legend under it never moves when
+     * play the day or back to 5:01 pm changes it. */
+    .sentence {
+      min-height: 3lh;
+    }
+  }
+
+  /* Under 1600 px windows the three columns squeezed the controls into a
+   * 330 px strip at 1440 (days two and three a row, each button its own
+   * row) and the tile shrank to 70% of its height. Here the strip is two
+   * columns and a row: the time figure beside its track, the seven days in
+   * one row, the three buttons in one; the sentence and the legend beside
+   * them; the line, links and sources in one row under both. */
+  @container (min-width: 600px) and (max-width: 1015px) {
+    .side {
+      grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+      column-gap: 32px;
+      row-gap: 8px;
+    }
+
+    .side > .controls {
+      grid-column: 1;
+      grid-row: 1 / span 2;
+      gap: 8px;
+    }
+
+    .side > .sentence {
+      grid-column: 2;
+      grid-row: 1;
+    }
+
+    /* the spot check's prompt and button under the controls, the legend
+     * beside both, so the strip is no taller than its taller column */
+    .side > .key {
+      grid-column: 2;
+      grid-row: 2 / span 2;
+    }
+
+    .side > [data-spotcheck] {
+      grid-column: 1;
+      grid-row: 3;
+    }
+
+    /* the stage's bar: the line, then the links and sources, one row */
+    .side > :last-child {
+      grid-column: 1 / -1;
+      grid-row: 4;
+      grid-template-columns: minmax(0, 1fr) auto auto;
+      column-gap: 24px;
+      align-items: center;
+      padding-top: 8px;
+    }
+
+    .side > :last-child > details[open] {
+      grid-column: 1 / -1;
+    }
+
+    .time {
+      grid-template-columns: auto minmax(0, 1fr);
+      column-gap: 20px;
+      align-items: start;
+    }
+
+    .day {
+      padding-inline: 8px;
+    }
+
+    .days {
+      gap: 0;
+    }
+  }
+
+  /* Narrower (1184 to 1383 px windows): the figure a size down, so its
+   * track keeps room for its three marks. */
+  @container (min-width: 600px) and (max-width: 799px) {
+    .now {
+      font-size: 30px;
+    }
+  }
+
+  /* Wide enough for the seven days in one row (7 px a side: 468 px). */
+  @container (min-width: 800px) and (max-width: 1015px) {
+    .side {
+      grid-template-columns: minmax(0, 480px) minmax(0, 1fr);
+    }
+
+    .day {
+      padding-inline: 7px;
+    }
+  }
+}
+
+/* ---- the spot check on the flat map (SpotCheck mirrors every check here) ---- */
+
+/* #0f563d, street rules' --mp-forest (marketplace.css:2); #fffefa, its
+ * --mp-paper (:9) */
+.spot {
+  display: none;
+  pointer-events: none;
+}
+
+.spot[data-on] {
+  display: inline;
+}
+
+.spot circle {
+  fill: none;
+  stroke: #0f563d;
+  stroke-width: 2px;
+}
+
+.spot circle:nth-child(2) {
+  fill: rgb(15 86 61 / 0.14);
+}
+
+.spot circle:nth-child(3) {
+  fill: #0f563d;
+  stroke: #fffefa;
+  stroke-width: 0.15;
+}
+
+/* the rows the check matched, and the rest faded */
+.rows [data-hit] {
+  stroke-width: 6px;
+}
+
+.rows [data-far] {
+  opacity: 0.35;
+}
+
+/* a click on the flat map checks a spot once SpotCheck is there (JS) */
+.clock:has([data-spotcheck]) .main[data-gl-poster] {
+  cursor: pointer;
+}

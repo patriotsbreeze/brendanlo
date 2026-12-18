@@ -8,8 +8,48 @@ framework. Each page has its own root layout:
 - `/experimental`: the same person as a 3D "shape display". Each project's
   real data shape (a depth map, a street graph, a pass@k field, a meal's depth
   mesh) is pressed into a lit bed of pins. Yellow pin tips are what a model
-  said; green is what something deterministic checked. The only page that uses
-  `next/font` or `three`.
+  said; green is what something deterministic checked. Uses `three`, as `/exp`
+  does.
+- `/exp`: the projects page (`noindex` for now). A switchboard: the project
+  rows sit on the left and the active project's stage on the right, each on
+  colors sampled from its own app. Hover, tap or use the arrow keys to switch.
+  The stages are the real things. The first four are lit 3d objects drawn by
+  one shared WebGL canvas, each one you can grab and turn: vizweight's test plate with its dot field and a phone
+  that lifts off its stand to scan it (its own camera's view under the app's
+  scan screen, two taps), then its confirm, weigh and answer screens, with the
+  cal ai comparison as two flat bars under the stage; pickle-ai's phone at the
+  sideline of a court, filming a 3d stand-in player (no footage) for the app's
+  "tap yourself" screen (a sweep, its pose dots, the tap, then its "Is this
+  you?" screen), then four app screens; and street rules' map as a
+  tile of the city where every street restricted at that minute stands up as a
+  red wall, following the clock; a tap on the tile (or "check the next spot")
+  checks a spot the way the app does: the camera dives to it, a 120 m ring
+  sweeps out and lights the listed blocks in reach, then a card gives the
+  app's report in its words. Its five carts are the app's made-up samples,
+  and its demo video loads only on click. Then healthar's phone held over a 3d
+  stand-in manikin (no real person): its camera's live view under the app's
+  screens rebuilt in HTML from its SwiftUI (it only runs on an iPhone), the
+  app's own chest estimate drawn as a ring, a tap to place your hands, and a
+  push button that keeps time with the app's 110 a minute; its demo video loads
+  only on click. Then ReSource's real screens (the app run locally, its
+  services stubbed; a phone gets a crop of each), opening on its Mapbox map
+  with the run's test posts pinned, then clips, embeds and figures for the
+  smaller projects; zetamath (2026) is a deck of its own 36 trick cards that
+  flip to the trick and deal off with a drag, with its real 30-second round a
+  button away,
+  the proteus poster (icml 2026) is a text row on the page's own paper with
+  its openreview link, and
+  force network (2022) steps through captures of forcenetwork.cloud. Under
+  vizweight and resource sits one real commit of his from that public repo,
+  at its own wall-clock time, linked to the commit. Switching rows draws the new
+  stage's own scan line down it, a phone carried between phone stages lands
+  where the last one was, and the page reopens on the stage you left. Typing
+  `ping` lights the 2020 discord bot's line in everything else. Then
+  everything since 2020, and
+  `/exp/resume` (no GPA, no phone number). Each 3d stage is server-rendered
+  first as a CSS phone or the SVG map, so the page works without WebGL and
+  without JavaScript (`:target`).
+  Uses `next/font` (Archivo, Atkinson Hyperlegible Next and Mono).
 - `/zetamath`: a timed arithmetic drill, accounts, graphs of every run, stats on
   where the time goes, and tricks. System UI stack.
 - `/trader`: practice for trading-firm online tests. Every firm's process, a
@@ -38,11 +78,22 @@ load). See `node_modules/next/dist/docs/01-app/03-api-reference/03-file-conventi
 | `src/app/(lab)/experimental/_components/stage/` | The renderer: plain three, one canvas per bed, lazy-loaded after idle. The only code that imports `three`. |
 | `src/app/(lab)/experimental/_components/` | Store, capability probe, bed slot, controls, posters. |
 | `src/app/(lab)/experimental/_content/resourceCommits.json` | ReSource's real commit log (from the public `hoohacksv2` repo). |
+| `src/app/(exp)/exp/page.tsx` | `/exp`, server-rendered: header, the rows and their stages, tier 3. Client islands in `_components/`: `Index` (which stage shows, hover intent, keys, the clip registry; the page layer: the row band that glides to the active row, the 220 ms top-down scan sweep between stages in the stage's own scan color, 140 ms while browsing, an interrupted sweep cut short, and memory of the last stage and its steps in `localStorage` (`exp:v1`), which an inline script in the layout applies before first paint; a `#p-` hash wins, `?fresh` ignores it; and `ping`: typed outside a text field, it gives tier 3's easyanswer line the band's colors for one beat at 110 a minute and says "Pong" in a live region), `Clip` (video), `Facade` (the demo videos' YouTube embeds load only on click; with `closable`, as sidewalk's, a "back to the map" link puts the stage back), `SpotCheck` (sidewalk's spot check: the button, the card and its live line; it decides the answer from `_lib/spot.ts`, mirrors it onto the SVG map, and hands it to the scene with an `exp-spot-show` event `show.ts` takes; with `?gl=off` or no WebGL a click on the flat map checks a spot), `Lift` (full-size image dialog), `Deck` (zetamath's stage: its 36 trick cards as strings the server computes from `tricks.ts`, four in the DOM, flipped about the long edge in 240 ms and dealt by a drag past 40% of the card or "next card" on `_lib/hand.ts`'s spring; reduced motion swaps at once with no drag; with no JS, the first six as `<details>`; "play a round" mounts `ZetaRound`, and esc comes back), `ZetaRound` (a round of `/zetamath`'s game), `StreetClock`, `Theater` (one per page: the capability gate, loads the 3d engine after idle, keeps which 3d boxes there are and which one `Index` shows) and `GlBox` (wraps a 3d stage's server markup and registers it with `Theater`). The rest comes with the engine, off first paint: `_gl/show.ts` owns the one canvas and moves it into the box that should show it, handles context loss and fallback, and wires each box (the grab: a press that travels 6 px turns the scene, the hand's spring brings it back on release, and hover draws nothing; steps, street statuses, bleed; on a phone, the scan-in from poster to live); `_gl/pins.ts` places pins, leaders and the click target over the drawn phone screen each frame. `Stepper` (ReSource's desktop captures over their labels, with a crop of each in a `<picture>` under 600px wide; ReSource's frames are also the box its demo video's `Facade` swaps in) is radios plus CSS `:has`, no JS. `Device` (a CSS 3d phone with step radios), `Plate` (the flat plate and its SVG dots) and `Pins` are the server-rendered posters the 3d scenes draw over. `StepAct` is a phone step's action button (pickle-ai's "select the player"): the live scene plays it first (an `exp-act` event `show.ts` takes), and without one it just moves to the next step; it says "player selected" in a live region. A step with a second action (vizweight's scan: the top view, then 45°) relabels the button between them. `PushPad` is healthar's push step: a button that presses the 3d chest (an `exp-press` event `show.ts` forwards) and, from the third press, a rate from your own taps against the app's 100 to 120 a minute. `Versus` draws vizweight's two cal ai bars, server-rendered. `page.tsx`'s `Bar` adds the commit line from `_data/commits.json` under each tier-1 stage that has one: the time read off the commit's own iso string (never the visitor's zone) and the subject in mono, verbatim, linked to the commit on GitHub. An open demo video holds its stage against hover and closes (unmounting the iframe) when a desktop switch takes its stage away. |
+| `src/app/(exp)/exp/_gl/` | `/exp`'s WebGL, loaded lazily by `Theater` (its own chunk, with `three`): `show.ts` (which box holds the canvas, each box's wiring), `engine.ts` (renderer, render on demand, pixel-ratio backoff, a 4-texture LRU, context loss), `pins.ts` (pin and leader placement), `later.ts` (puts each scene behind its own lazy chunk: a stand-in scene that loads the real one the first time its box is shown, so a visitor fetches only the scenes they look at), the scenes `viz.ts`, `court.ts` and `city.ts` (each its own lazy chunk, `city.ts` with `sidewalk.json` as one more; three comes to them through `kit.ts`), `scan.ts` (vizweight's scan step, a lazy chunk like `tap.ts` that `viz.ts` loads: the phone held over the plate, its camera's live view under the app's scan screen rebuilt from `ScanView.swift` (an atlas of five states), the site's sweep drawing the dots, the top view and the 45° capture, then confirm), `tap.ts` and `player.ts` (pickle-ai's tap step, a lazy chunk of their own that `court.ts` loads with its first screen: a faceless stand-in player, one vertex-lit mesh with the app's 12 pose joints, filmed from the phone's back into a render target only while the step is shown and something moves, swept, with the app's dots and selection drawn over it, then the app's "Is this you?" screen on the phone with the pick cropped into its tile; a selection's hold is cancelled when the step or the stage changes, and the target goes with it; three comes to them through `kit.ts` too, so the chunk holds only their code), `spot.ts` (sidewalk's spot check, a lazy chunk `city.ts` loads with `sidewalk.json`: the carts' pins, two instanced meshes facing the camera, and the 120 m ring's sweep as one shader quad; `city.ts` dives its camera to the spot and lights the matches), `cpr.ts` and `manikin.ts` (healthar's lazy chunk: a faceless stand-in manikin, one vertex-lit mesh whose chest sinks with each press, and the phone over it filming into a render target, with the app's scan, keypoint dots, TorsoMap ring and beat dot drawn over its rebuilt screens), `poly.ts` (squircles, flat and extruded outlines and `merge`, in place of three's Shape and ExtrudeGeometry, to keep a visitor's 3d code under 160 KB), and `device.ts` (the phone model), `fit.ts` (camera poses and fitting), `shadow.ts` (contact shadows), `types.ts` (the only part the page imports, types only), `hands.ts` (the grab's physics: rubber band, release velocity and the spring back, its own small lazy chunk) and `carry.ts` (a phone scene's arrival: the phone's screen starts where the last stage's was and glides into place, or a small settle; copied into each scene that uses it). |
+| `src/app/(exp)/exp/_lib/hand.ts` | The page's critically damped spring (ω 12, at rest by 600 ms) and the same curve as a CSS `linear()` easing, for page elements that should move like the grab. `Deck` uses it. |
+| `src/app/(exp)/exp/_lib/plate.ts` | The vizweight plate's dot grid and mound heights, shared by `Plate.tsx` and `_gl/viz.ts` so the flat and 3d plates draw the same dots. Reads `_data/mounds.json` (VizWeight's own hand-measured mounds). |
+| `src/app/(exp)/exp/_data/` | Everything `/exp` states, each with the source it came from: `index.ts` (the rows, stages, links and tier 3), `work.ts` (every project the page shows, with where each number came from), `resume.ts` (the resume, no GPA), `facts.ts` (counts read off the apps), `sidewalk.json` (built by `scripts/exp-sidewalk-data.mjs` from the Sidewalk repo: the listed blocks, and the five sample carts in its frame), `commits.json` (built by `scripts/exp-commits.mjs`: one commit per tier-1 stage that has one, repo, sha, iso time with its own offset, subject). |
+| `src/app/(exp)/exp/_lib/street-rules/` | Street rules' status code and `geo.js` (meters from a point to a street), vendored unchanged from `yogendrarau/Sidewalk` (commit a180159). Re-copy, don't edit. |
+| `src/app/(exp)/exp/_lib/spot.ts` | Sidewalk's spot check, a port of the app's `queryPointReport` (25 m on a block, 120 m nearby): which listed blocks are in reach and the card's words, from the app's catalog. Loaded on first use with `sidewalk.json`. |
+| `src/app/(exp)/exp/_img/`, `public/exp/v/` | `/exp`'s stills (through `next/image`) and clips (mp4 with a `.poster.webp`). `pickle-tap-*.webp` is the tap step's poster: the app's anchor screen laid out from `game-scan/anchor.tsx` (its status bar and sheet top from the measuring capture), with the video frame rendered once from the 3d scene itself (the stand-in, scanned); no real person and no game footage. `vizweight-scan-*.webp` is the scan step's poster and `vizweight-scan-hud-*.webp` its chrome atlas (find, top, tilt, 45°, processing): rebuilt from code (`ScanView.swift`), its status bar, sheet top, Cancel and title from the weigh capture, the camera's view rendered once from the 3d scene. `healthar-{ask,hands,push}-*.webp` are healthar's three screens, rebuilt in HTML from the app's SwiftUI, with the camera's view and marks rendered from the 3d scene; no real person. `resource-*.webp` are ReSource run locally from its repo with Gemini and Supabase stubbed; `resource-map*` and `resource-04-claim*` come from the same run with the deploy's public Mapbox token, which lived only in that local copy's env file and is not in this repo. `force-*.webp` are forcenetwork.cloud at 1440 and 390 (the `-crop` files are the 390 captures), cookie banner accepted; Minecraft scenery, no people. |
+| `scripts/exp-3d-check.mjs` | The acceptance run for `/exp`'s 3d stages, against a running server (`node scripts/exp-3d-check.mjs [url] [--only=static,desk,phone,reduced,fallback,city,content,layer,homey,a11y] [--out=dir] [--build-log=file]`): tsc, lint, the privacy and rulebook greps, chunk budgets, then Playwright on software WebGL for frames at rest, steps, keyboard, the lift, arrival, the street tile and its spot check, phones, reduced motion, no WebGL, no JS, a lost context, the backoff, the round-5 content rows, the page layer (grab, sweep, carry, memory), the zetamath deck, the commit lines and ping, axe and words. Saves screenshots (default `.next/exp-3d-check/`). Exits 1 on any miss. |
+| `scripts/exp-commits.mjs` | Writes `/exp`'s `_data/commits.json` from hand-picked shas (`node scripts/exp-commits.mjs [--cache=dir]`). Refuses unless each repo is patriotsbreeze's own and public (the GitHub API without a token, or an anonymous `git ls-remote` with credential helpers off) and each commit's author is patriotsbreeze. Bare, blob-less clones. pickle-ai (private) and sidewalk (a team repo under another owner) get none; healthar none either (its one short subject was "Initial commit"). |
+| `scripts/exp-words.mjs` | Counts `/exp`'s visible words from a running server (`node scripts/exp-words.mjs [url] [--dump]`), every stage forced open. Fails over 900 words, or over 35 in any project's sources. |
+| `scripts/exp-resume-pdf.mjs` | Prints `/exp/resume` to `public/exp/brendan-lo-resume.pdf` from a running server (`node scripts/exp-resume-pdf.mjs http://localhost:3000`). Refuses to write if the page mentions a GPA. The home page's resume link points at its output. |
 | `src/app/(zetamath)/` | `/zetamath`: see below. |
 | `src/app/(trader)/` | `/trader`: see below. |
 | `scripts/verify-tensors.mts` | Checks for the `/experimental` tensors: shapes, BFS, pass@k monotonicity, the engine never letting a model lower urgency, MAP bounds. |
 | `src/app/icon.png`, `apple-icon.png` | Favicon and touch icon (headshot). Apply to every page. |
-| `public/BrendanLo_Resume.pdf` | Resume, linked from the home page's top row. |
 | `public/robots.txt`, `sitemap.xml` | Hand-written; `sitemap.xml` has a `lastmod` to bump. |
 
 The home description string is shared between `metadata` and the JSON-LD in
@@ -221,6 +272,8 @@ npm run lint                      # eslint
 npm run test:zetamath             # the database and the tricks
 npm run test:trader               # /trader's database functions and engines
 node scripts/verify-tensors.mts   # the /experimental tensors
+node scripts/exp-3d-check.mjs     # /exp's 3d stages, against next start -p 3100
+node scripts/exp-commits.mjs      # /exp's commit lines (network: github)
 ```
 
 ## Other files
