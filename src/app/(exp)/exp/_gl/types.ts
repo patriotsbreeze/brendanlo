@@ -1,4 +1,4 @@
-import type { PerspectiveCamera, Scene, Texture, WebGLRenderer } from "three";
+import type { PerspectiveCamera, RenderTargetOptions, Scene, Texture, WebGLRenderer, WebGLRenderTarget } from "three";
 
 /* The shapes shared by the page (Theater, GlBox) and the 3d engine. The
  * page side only ever imports types from here, so three stays in the lazy
@@ -11,7 +11,7 @@ export type Screens = { big: string; small: string }[];
 /** What a box hands the engine: serializable, strings and numbers only. */
 export type SceneCfg =
   | { id: "vizweight"; screens: Screens; plate: string; start: number }
-  | { id: "pickle-ai"; screens: Screens; start: number }
+  | { id: "pickle-ai"; screens: Screens; start: number; confirm: Screens[number] }
   | { id: "sidewalk"; labels: Record<string, string> }; // status -> legend label (the hover readout)
 
 export type Rect = { x: number; y: number; w: number; h: number }; // box px
@@ -34,6 +34,12 @@ export type FrameInfo = {
   hit: Rect | null;
   /** other drawn things a label must not cover (the plate) */
   avoid?: Rect[];
+  /** where a click selects something only the scene draws (pickle-ai's
+   * stand-in player, on the court and on the phone's screen), box px */
+  taps?: Rect[];
+  /** where a step's animation is (pickle-ai's tap step: wait, scan, ready,
+   * picked), written on the box as data-gl-state for tests and styles */
+  state?: string;
 };
 
 export interface GlScene {
@@ -64,6 +70,13 @@ export interface GlScene {
   frame(w: number, h: number): FrameInfo;
   /** Screen urls the scene shows now (kept out of texture eviction). */
   showing(): string[];
+  /** The step's action (pickle-ai: select the player). Settles true once
+   * its animation has played, so the page can move to the next step, or
+   * false if the step was left first. */
+  act?(): Promise<boolean>;
+  /** The canvas moved to another box or left: let go of what only this
+   * box's frames need (pickle-ai's render targets). */
+  leave?(): void;
   dispose(): void;
 }
 
@@ -81,6 +94,8 @@ export type SceneCtx = {
   peek(url: string): Texture | null;
   /** A texture outside the LRU, owned by the scene. */
   texture(url: string): Promise<Texture>;
+  /** A render target, counted in the engine's stats until it is disposed. */
+  target(w: number, h: number, o?: RenderTargetOptions): WebGLRenderTarget;
   /** Ask for a frame. */
   invalidate(): void;
 };

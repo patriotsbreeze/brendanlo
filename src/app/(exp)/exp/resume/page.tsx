@@ -125,12 +125,18 @@ export default function ResumePage() {
         <ol className={s.pubs}>
           {PUBLICATIONS.map((p) => (
             <li key={p.title}>
-              {p.authors.map((a, i) => (
-                <span key={i}>
-                  {i === p.me ? <b>{a}</b> : a}
-                  {i < p.authors.length - 1 ? ", " : " "}
-                </span>
-              ))}
+              {p.etAl ? (
+                <>
+                  {p.authors[0]}, et al., including <b>{p.authors[p.me]}</b>{" "}
+                </>
+              ) : (
+                p.authors.map((a, i) => (
+                  <span key={i}>
+                    {i === p.me ? <b>{a}</b> : a}
+                    {i < p.authors.length - 1 ? ", " : " "}
+                  </span>
+                ))
+              )}
               {p.year ? `(${p.year}). ` : ""}
               {p.title} <i>{p.venue}</i>
               {p.note && !p.note.startsWith("doi:") ? `, ${p.note}` : ""}.

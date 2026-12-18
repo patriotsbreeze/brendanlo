@@ -40,6 +40,8 @@ const PIN_OFFSET: Record<string, { dx: number; dy: number; hold?: number }> = {
   dots: { dx: 70, dy: -120 },
   kcal: { dx: -140, dy: -150 },
   spot: { dx: -60, dy: 70, hold: 2 },
+  // the stand-in player's head: the label above and to the left, clear of the phone
+  player: { dx: -40, dy: -70, hold: 1 },
 };
 const LIFTS = [-80, 80, -160, 160, -240, 240, -320, 320];
 const SIDE_LIFTS = [0, -40, 40, -80, 80, -120, 120, -160, 160, -240, 240];

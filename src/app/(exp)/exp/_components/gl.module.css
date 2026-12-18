@@ -165,7 +165,8 @@
 .box:has(input[type="radio"]:nth-of-type(1):checked) .pin[data-s0],
 .box:has(input[type="radio"]:nth-of-type(2):checked) .pin[data-s1],
 .box:has(input[type="radio"]:nth-of-type(3):checked) .pin[data-s2],
-.box:has(input[type="radio"]:nth-of-type(4):checked) .pin[data-s3] {
+.box:has(input[type="radio"]:nth-of-type(4):checked) .pin[data-s3],
+.box:has(input[type="radio"]:nth-of-type(5):checked) .pin[data-s4] {
   display: block;
 }
 
@@ -177,7 +178,8 @@
 .box:is([data-gl-live], [data-gl-still]):has(input[type="radio"]:nth-of-type(1):checked) .pin[data-gl-only][data-s0],
 .box:is([data-gl-live], [data-gl-still]):has(input[type="radio"]:nth-of-type(2):checked) .pin[data-gl-only][data-s1],
 .box:is([data-gl-live], [data-gl-still]):has(input[type="radio"]:nth-of-type(3):checked) .pin[data-gl-only][data-s2],
-.box:is([data-gl-live], [data-gl-still]):has(input[type="radio"]:nth-of-type(4):checked) .pin[data-gl-only][data-s3] {
+.box:is([data-gl-live], [data-gl-still]):has(input[type="radio"]:nth-of-type(4):checked) .pin[data-gl-only][data-s3],
+.box:is([data-gl-live], [data-gl-still]):has(input[type="radio"]:nth-of-type(5):checked) .pin[data-gl-only][data-s4] {
   display: block !important;
 }
 

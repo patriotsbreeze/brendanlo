@@ -4,7 +4,7 @@
  * all of the box on desktop, a 3:4 block on a phone with the labels and pins
  * in flow under it.
  *
- * The screen, label and note swap with :has(), one rule per index, 1 to 4,
+ * The screen, label and note swap with :has(), one rule per index, 1 to 5,
  * as stepper.module.css does. Colors are the stage's --f / --i.
  *
  * When the 3d scene is live the box gets data-gl-live (the canvas fades in
@@ -65,7 +65,8 @@
 .device:has(> input:nth-of-type(1):checked) .step:nth-of-type(1),
 .device:has(> input:nth-of-type(2):checked) .step:nth-of-type(2),
 .device:has(> input:nth-of-type(3):checked) .step:nth-of-type(3),
-.device:has(> input:nth-of-type(4):checked) .step:nth-of-type(4) {
+.device:has(> input:nth-of-type(4):checked) .step:nth-of-type(4),
+.device:has(> input:nth-of-type(5):checked) .step:nth-of-type(5) {
   background: var(--i);
   color: var(--f);
 }
@@ -73,7 +74,8 @@
 .device:has(> input:nth-of-type(1):focus-visible) .step:nth-of-type(1),
 .device:has(> input:nth-of-type(2):focus-visible) .step:nth-of-type(2),
 .device:has(> input:nth-of-type(3):focus-visible) .step:nth-of-type(3),
-.device:has(> input:nth-of-type(4):focus-visible) .step:nth-of-type(4) {
+.device:has(> input:nth-of-type(4):focus-visible) .step:nth-of-type(4),
+.device:has(> input:nth-of-type(5):focus-visible) .step:nth-of-type(5) {
   /* the checked label is field on ink, so currentColor would vanish: the ink */
   outline: 3px solid var(--i);
   outline-offset: 3px;
@@ -90,8 +92,43 @@
 .device:has(> input:nth-of-type(1):checked) .note[data-k="0"],
 .device:has(> input:nth-of-type(2):checked) .note[data-k="1"],
 .device:has(> input:nth-of-type(3):checked) .note[data-k="2"],
-.device:has(> input:nth-of-type(4):checked) .note[data-k="3"] {
+.device:has(> input:nth-of-type(4):checked) .note[data-k="3"],
+.device:has(> input:nth-of-type(5):checked) .note[data-k="4"] {
   display: block;
+}
+
+/* A step's action (StepAct): a button under the labels, on its step, and
+ * only with JS (without it there is nothing for it to do). Outlined in the
+ * ink, so it reads as something to press and not as another step. */
+.act {
+  display: none;
+  align-items: center;
+  min-height: 44px;
+  margin-left: 12px;
+  padding: 0 14px;
+  border: 2px solid var(--i);
+  border-radius: 0;
+  background: var(--f);
+  color: var(--i);
+  font: inherit;
+  font-size: 16px;
+  line-height: 22px;
+  cursor: pointer;
+}
+
+.act:hover {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.18em;
+}
+
+.act:focus-visible {
+  outline: 3px solid var(--i);
+  outline-offset: 3px;
+}
+
+:global([data-js]) .device:has(> input:nth-of-type(1):checked) .act[data-act="0"] {
+  display: inline-flex;
 }
 
 /* ---------- the phone ---------- */
@@ -160,7 +197,8 @@
 .device:has(> input:nth-of-type(1):checked) .screen:nth-of-type(1),
 .device:has(> input:nth-of-type(2):checked) .screen:nth-of-type(2),
 .device:has(> input:nth-of-type(3):checked) .screen:nth-of-type(3),
-.device:has(> input:nth-of-type(4):checked) .screen:nth-of-type(4) {
+.device:has(> input:nth-of-type(4):checked) .screen:nth-of-type(4),
+.device:has(> input:nth-of-type(5):checked) .screen:nth-of-type(5) {
   display: block;
 }
 

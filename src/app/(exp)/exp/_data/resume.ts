@@ -126,8 +126,19 @@ export const RESUME_PROJECTS: Entry[] = [
   },
 ];
 
-/* Authors as printed; `me` marks the position to set in bold. */
-export type Pub = { authors: string[]; me: number; year: string; title: string; venue: string; note?: string; href?: string };
+/* Authors as printed; `me` marks the one to set in bold. `etAl` prints the
+ * first author, et al., then him, so a long list doesn't read as a ranking
+ * (brendan asked that the jcb paper say co-author, never a position). */
+export type Pub = {
+  authors: string[];
+  me: number;
+  etAl?: true;
+  year: string;
+  title: string;
+  venue: string;
+  note?: string;
+  href?: string;
+};
 
 export const PUBLICATIONS: Pub[] = [
   {
@@ -144,6 +155,7 @@ export const PUBLICATIONS: Pub[] = [
       "Lo, B.", "Wu, Y.", "Gotthardt, M.", "Kotlikoff, M.", "Baehr, W.", "Rasmusson, R.", "Salama, G.", "Kuhn, B.",
     ],
     me: 8,
+    etAl: true,
     year: "2026",
     title: "Sequential changes in calcium transients during M phase regulate cardiomyocyte proliferation.",
     venue: "Journal of Cell Biology",

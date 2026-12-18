@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { Clip as ClipData } from "../_data/index";
 import { useClip, type ClipHandle } from "./Index";
 import s from "./index.module.css";
@@ -18,7 +18,7 @@ const REDUCE = "(prefers-reduced-motion: reduce)";
 
 type State = "idle" | "playing" | "paused" | "ended";
 
-export default function Clip({ stage, clip, extra }: { stage: string; clip: ClipData; extra?: ReactNode }) {
+export default function Clip({ stage, clip }: { stage: string; clip: ClipData }) {
   const video = useRef<HTMLVideoElement>(null);
   const userPaused = useRef(false);
   const [state, setState] = useState<State>("idle");
@@ -62,12 +62,7 @@ export default function Clip({ stage, clip, extra }: { stage: string; clip: Clip
     }
   };
 
-  const sources = (
-    <>
-      {clip.webm ? <source src={`${clip.src}.webm`} type="video/webm" /> : null}
-      <source src={`${clip.src}.mp4`} type="video/mp4" />
-    </>
-  );
+  const sources = <source src={`${clip.src}.mp4`} type="video/mp4" />;
 
   return (
     <div className={s.clip}>
@@ -100,7 +95,6 @@ export default function Clip({ stage, clip, extra }: { stage: string; clip: Clip
             {state === "playing" ? "pause" : state === "ended" ? "again" : "play"}
           </button>
         ) : null}
-        {extra}
       </div>
     </div>
   );

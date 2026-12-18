@@ -1,40 +1,7 @@
-import {
-  BoxGeometry,
-  Color,
-  ExtrudeGeometry,
-  Group,
-  Mesh,
-  MeshBasicMaterial,
-  MeshPhysicalMaterial,
-  Shape,
-  ShapeGeometry,
-  Vector3,
-  BufferAttribute,
-  BufferGeometry,
-  type Texture,
-} from "three";
+import { BoxGeometry, Color, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, Vector3, BufferGeometry, type Texture } from "three";
+import { extrude, flat, merge, squircle } from "./poly";
 
-/** One geometry from several with the same attributes (boxes, cylinders),
- * indexed, no groups. Stands in for three's mergeGeometries, whose checks
- * and messages cost more of the engine chunk than the merge itself. */
-export function merge(parts: BufferGeometry[]): BufferGeometry {
-  const out = new BufferGeometry();
-  for (const n of Object.keys(parts[0].attributes)) {
-    const all = parts.map((g) => g.getAttribute(n).array as Float32Array);
-    const arr = new Float32Array(all.reduce((s, a) => s + a.length, 0));
-    all.reduce((o, a) => (arr.set(a, o), o + a.length), 0);
-    out.setAttribute(n, new BufferAttribute(arr, parts[0].getAttribute(n).itemSize));
-  }
-  const index: number[] = [];
-  let base = 0;
-  for (const g of parts) {
-    const count = g.getAttribute("position").count;
-    for (let i = 0; i < (g.index?.count ?? count); i++) index.push((g.index ? g.index.getX(i) : i) + base);
-    base += count;
-  }
-  out.setIndex(index);
-  return out;
-}
+export { merge, squircle };
 
 /* The phone, in units of its own width (W = 1). Proportions as the CSS phone
  * (Device.tsx): bezel 2.24% of the width and outer corner 13.7% (pickle-ai
@@ -54,34 +21,6 @@ export const BEZEL = 0.0224;
 export const R_OUT = 0.137;
 export const DEPTH = 0.115;
 const BEVEL = 0.018;
-
-export function squircle(w: number, h: number, r: number, n = 5, seg = 14): Shape {
-  const s = new Shape();
-  const hw = w / 2;
-  const hh = h / 2;
-  const e = Math.min(r * 1.25, hw, hh);
-  const corner = (cx: number, cy: number, a0: number) => {
-    for (let k = 0; k <= seg; k++) {
-      const t = a0 + (k / seg) * (Math.PI / 2);
-      const c = Math.cos(t);
-      const si = Math.sin(t);
-      s.lineTo(
-        cx + Math.sign(c) * Math.pow(Math.abs(c), 2 / n) * e,
-        cy + Math.sign(si) * Math.pow(Math.abs(si), 2 / n) * e,
-      );
-    }
-  };
-  s.moveTo(-hw + e, -hh);
-  s.lineTo(hw - e, -hh);
-  corner(hw - e, -hh + e, -Math.PI / 2);
-  s.lineTo(hw, hh - e);
-  corner(hw - e, hh - e, 0);
-  s.lineTo(-hw + e, hh);
-  corner(-hw + e, hh - e, Math.PI / 2);
-  s.lineTo(-hw, -hh + e);
-  corner(-hw + e, -hh + e, Math.PI);
-  return s;
-}
 
 export type Phone = {
   group: Group;
@@ -105,41 +44,36 @@ export function makePhone({ aspect, frame = "#2e2e30" }: { aspect: number; frame
   const W = 1;
   const H = sh + 2 * BEZEL;
 
-  const bodyGeo = new ExtrudeGeometry(squircle(W - 2 * BEVEL, H - 2 * BEVEL, R_OUT - BEVEL), {
-    depth: DEPTH - 2 * BEVEL,
-    bevelEnabled: true,
-    bevelThickness: BEVEL,
-    bevelSize: BEVEL,
-    bevelSegments: 5,
-    curveSegments: 4,
+  const bodyGeo = extrude([squircle(W - 2 * BEVEL, H - 2 * BEVEL, R_OUT - BEVEL)], DEPTH - 2 * BEVEL, {
+    size: BEVEL,
+    thick: BEVEL,
+    segs: 5,
   });
   bodyGeo.translate(0, 0, -(DEPTH - 2 * BEVEL) / 2);
-  bodyGeo.computeVertexNormals();
-  // black titanium, lit only by the room environment
-  const metal = new MeshPhysicalMaterial({
+  // black titanium, lit only by the room environment. Standard, not
+  // physical: the clearcoat that was here cost the engine chunk about 1 KB
+  // gzip, and a lower roughness gives back most of its sheen.
+  const metal = new MeshStandardMaterial({
     color: new Color(frame),
     metalness: 1,
-    roughness: 0.24,
-    clearcoat: 0.5,
-    clearcoatRoughness: 0.15,
-    envMapIntensity: 1.15,
+    roughness: 0.2,
+    envMapIntensity: 1.25,
   });
 
   // the glass, inset to leave a hairline of metal round it; #050506 is the
   // screen black of proto/device.js (and the CSS phone's front,
   // device.module.css)
   const RIM = 0.006;
-  const glassGeo = new ShapeGeometry(squircle(W - 2 * RIM, H - 2 * RIM, R_OUT - RIM));
-  const glassMat = new MeshPhysicalMaterial({
+  const glassGeo = flat(squircle(W - 2 * RIM, H - 2 * RIM, R_OUT - RIM));
+  const glassMat = new MeshStandardMaterial({
     color: 0x050506,
-    roughness: 0.06,
-    clearcoat: 1,
-    clearcoatRoughness: 0.03,
+    roughness: 0.04,
+    envMapIntensity: 1.2,
   });
   const glass = new Mesh(glassGeo, glassMat);
   glass.position.z = DEPTH / 2 + 0.0004;
 
-  const screenGeo = new ShapeGeometry(squircle(sw, sh, R_OUT - BEZEL, 5, 18));
+  const screenGeo = flat(squircle(sw, sh, R_OUT - BEZEL, 5, 18));
   {
     const p = screenGeo.attributes.position;
     const uv = screenGeo.attributes.uv;

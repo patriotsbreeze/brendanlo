@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Bed } from "./_components/Bed.tsx";
-import { HealthControls, IndexNav, KDial, MealControls, RuleWalk, Shortcuts, VideoFacade, type IndexRow } from "./_components/controls.tsx";
+import { HealthControls, IndexNav, MealControls, RuleWalk, Shortcuts, VideoFacade, type IndexRow } from "./_components/controls.tsx";
 import { NIGHT_COMMITS } from "./_components/night.ts";
 import { estimate } from "./_tensors/meal.ts";
 import styles from "./page.module.css";
@@ -13,14 +13,12 @@ import styles from "./page.module.css";
 const INDEX: IndexRow[] = [
   { id: "healthar", href: "#healthar", name: "healthar", shape: "256×192 depth + a protocol" },
   { id: "sidewalk", href: "#sidewalk", name: "sidewalk", shape: "190 rules → block faces" },
-  { id: "rlvr", href: "#rlvr", name: "rlvr audit", shape: "500 problems × k" },
   { id: "meal", href: "#meal", name: "lidar meal", shape: "49,152 depths" },
   { id: "resource", href: "#resource", name: "resource", shape: "41 commits, 2:41 pm → 11:20 am" },
 ];
 
 const HERO_PREVIEW: Record<string, string> = {
   sidewalk: "previewing sidewalk: one rule resolved to block faces. leave the list to come back.",
-  rlvr: "previewing the pass@k audit: 500 toy problems at k = 256. yellow ones only pass by luck.",
   meal: "previewing the lidar meal: a demo plate as a depth map.",
   resource: "previewing resource: the whole night. height is commits so far, 2:41 pm to 11:20 am.",
   swag: "1 t-shirt. free. this is why i go to hackathons. (esc puts it away)",
@@ -145,46 +143,7 @@ export default function ExperimentalPage() {
           </div>
         </section>
 
-        <section id="rlvr" className={styles.project} data-side="left" aria-labelledby="rlvr-title">
-          <div className={styles.stage}>
-            <Bed
-              bed="rlvr"
-              label="500 toy problems as pins, height is pass at k."
-              idle="each pin is one toy problem. press one to read its pass@k under both graders."
-            />
-          </div>
-          <div className={styles.copy}>
-            <h2 id="rlvr-title" className={styles.title}>
-              one lucky number flips a problem from 0 to 1.
-            </h2>
-            <p className={styles.meta}>
-              <strong>rlvr pass@k audit</strong> · in progress · 2026
-            </p>
-            <p className={styles.thesis}>i read the grader before i believe the benchmark.</p>
-            <p data-gv="">
-              a neurips 2025 runner-up paper argues that rl fine-tuning only sharpens what a base model can already do, and the
-              evidence leans on pass@k at large k. i&apos;m auditing it, preregistered. the released grader scores the last number
-              anywhere in a completion, so a sample that rambles long enough can land on the answer by accident. at k = 1024,
-              accidents add up.
-            </p>
-            <p data-gv="">
-              the bed is a toy: 500 made-up problems, easy ones in front, hard ones at the back, height is pass@k. turn k up with
-              the released grader and watch the back rows go yellow.
-            </p>
-            <KDial />
-            <p data-gv="">
-              the audit has 54 tests and a frozen analysis plan, and re-grading the same samples costs zero gpu-hours. a second
-              harness splits seven competing explanations for the same result: 78 tests, sized to fit under $600 of compute. no
-              results yet. when there are, they go here, good or bad.
-            </p>
-            <p className={styles.small}>
-              <a href="https://github.com/patriotsbreeze/RVLReasoning">the audit</a> ·{" "}
-              <a href="https://github.com/patriotsbreeze/SharpeningOrExpansion">the seven explanations</a>
-            </p>
-          </div>
-        </section>
-
-        <section id="meal" className={styles.project} data-side="right" aria-labelledby="meal-title">
+        <section id="meal" className={styles.project} data-side="left" aria-labelledby="meal-title">
           <div className={styles.stage}>
             <Bed
               bed="meal"
@@ -276,7 +235,7 @@ export default function ExperimentalPage() {
               <a href="https://www.famousrotisserie.com">famous rotisserie &amp; grill</a>).
             </li>
             <li data-gv="">
-              research: 3 icml 2026 workshop posters (<a href="https://openreview.net/forum?id=1ZFyQRalEc">hild</a>,{" "}
+              research: 3 workshop posters at the international conference on machine learning (icml) 2026 (<a href="https://openreview.net/forum?id=1ZFyQRalEc">hild</a>,{" "}
               <a href="https://openreview.net/forum?id=kbn0sqjGFv">fm4ls</a>,{" "}
               <a href="https://openreview.net/forum?id=wZVHPYvc65">fm4ls</a>).
             </li>
@@ -287,7 +246,7 @@ export default function ExperimentalPage() {
 
       <footer className={styles.footer}>
         <p data-gv="">
-          also: great neck, long island → chicago. eagle scout. frc in high school. 9th of 16 authors on a{" "}
+          also: great neck, long island → chicago. eagle scout. frc in high school. co-author on a{" "}
           <a href="https://doi.org/10.1083/jcb.202505134">journal of cell biology paper</a>.
         </p>
         {/* Same decoy-string + mailto pattern as the home page. */}

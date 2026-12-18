@@ -1,5 +1,6 @@
 import type { Front, Reg } from "../_components/Theater";
 import { createEngine, type Engine } from "./engine";
+import type { ActDetail } from "../_components/StepAct";
 import { placePins, type PinDom } from "./pins";
 import type { FrameInfo, SceneId } from "./types";
 
@@ -25,7 +26,11 @@ import type { FrameInfo, SceneId } from "./types";
  * stage's edges (--bl --bt --br --bb), so a court isn't cut at the box. On
  * sidewalk it reads the statuses StreetClock writes on the map (data-s,
  * with a MutationObserver, so StreetClock doesn't change), keeps the tile
- * clear of the five-borough inset, and shows the street under the pointer. */
+ * clear of the five-borough inset, and shows the street under the pointer.
+ * On pickle-ai's tap step a click on the stand-in player, on the court or
+ * on the phone's screen, presses the step's action button (StepAct), and
+ * the button's "exp-act" plays the selection in the scene before the page
+ * moves on. */
 
 export type ShowOpts = {
   reduced: boolean;
@@ -310,6 +315,10 @@ export function runShow(front: Front, o: ShowOpts): () => void {
     let lastF: FrameInfo | null = null;
     const onFrame = (f: FrameInfo) => {
       lastF = f;
+      if ((f.state ?? null) !== box.getAttribute("data-gl-state")) {
+        if (f.state) box.setAttribute("data-gl-state", f.state);
+        else box.removeAttribute("data-gl-state");
+      }
       if (f.hit) {
         const v = [f.hit.x, f.hit.y, f.hit.w, f.hit.h].map((n) => n.toFixed(1));
         if (v.join() !== lastHit) {
@@ -423,6 +432,12 @@ export function runShow(front: Front, o: ShowOpts): () => void {
       ny = Math.min(1, Math.max(-1, (e.clientY - (r.top + r.height / 2)) / (r.height / 2)));
       hx = e.clientX - r.left;
       hy = e.clientY - r.top;
+      // the stand-in player takes a click
+      const over = onTap(hx, hy);
+      if (over !== overTap && stage) {
+        overTap = over;
+        stage.style.cursor = over ? "pointer" : "";
+      }
       if (!raf)
         raf = requestAnimationFrame(() => {
           raf = 0;
@@ -435,6 +450,8 @@ export function runShow(front: Front, o: ShowOpts): () => void {
         });
     };
     const onLeave = () => {
+      if (overTap && stage) stage.style.cursor = "";
+      overTap = false;
       cancelAnimationFrame(raf);
       raf = 0;
       point(id, null, null);
@@ -453,6 +470,35 @@ export function runShow(front: Front, o: ShowOpts): () => void {
     };
     box.addEventListener("change", onChange);
 
+    // A step's action (StepAct): the scene plays it (pickle-ai's selection),
+    // then the button moves the page on. Not taken without a live scene.
+    const actBtn = box.querySelector<HTMLButtonElement>("button[data-act]");
+    let overTap = false;
+    const onTap = (x: number, y: number) =>
+      Boolean(
+        actBtn?.offsetWidth &&
+          box.hasAttribute("data-gl-live") &&
+          lastF?.taps?.some((t) => x >= t.x && x <= t.x + t.w && y >= t.y && y <= t.y + t.h),
+      );
+    const onAct = (e: Event) => {
+      const { detail } = e as CustomEvent<ActDetail>;
+      if (attached !== id || !engine || !box.hasAttribute("data-gl-live")) return;
+      e.preventDefault();
+      // false: the visitor left the step during the hold, so stay put
+      engine.act(id).then((ok) => ok && detail.done(), detail.done);
+    };
+    // a click on the player, on the court or the phone's screen, before the
+    // screen's link (the lift) can take it
+    const onClick = (e: MouseEvent) => {
+      const r = box.getBoundingClientRect();
+      if (!onTap(e.clientX - r.left, e.clientY - r.top)) return;
+      e.preventDefault();
+      e.stopPropagation();
+      actBtn!.click();
+    };
+    box.addEventListener("exp-act", onAct);
+    stage?.addEventListener("click", onClick, true);
+
     return () => {
       if (frames.get(id) === onFrame) frames.delete(id);
       liveObs.disconnect();
@@ -465,6 +511,9 @@ export function runShow(front: Front, o: ShowOpts): () => void {
       stage?.removeEventListener("pointermove", onMove);
       stage?.removeEventListener("pointerleave", onLeave);
       box.removeEventListener("change", onChange);
+      box.removeEventListener("exp-act", onAct);
+      stage?.removeEventListener("click", onClick, true);
+      if (stage) stage.style.cursor = "";
     };
   }
 

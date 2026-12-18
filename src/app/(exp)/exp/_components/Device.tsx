@@ -2,6 +2,7 @@ import Image from "next/image";
 import type { CSSProperties } from "react";
 import type { DeviceStep } from "../_data/index";
 import { Liftable } from "./Lift";
+import StepAct from "./StepAct";
 import d from "./device.module.css";
 
 /* A phone in CSS 3d, with the real captures on its screen: the server's
@@ -9,7 +10,8 @@ import d from "./device.module.css";
  * the 3d scene has drawn (GlBox puts the canvas over it). One radio per
  * screen; CSS :has() shows the checked one's screen, label and note
  * (device.module.css), so it all works with JS off. Arrow keys move between
- * the radios natively.
+ * the radios natively. A step with an action (pickle-ai's "select the
+ * player") gets its button under the labels (StepAct), shown with JS only.
  *
  * Proportions are the 3d phone's (_gl/device.ts): bezel 2.24% of the width,
  * corner 13.7%, depth 11.5% (pickle-ai scripts/build-store-screenshots.mjs
@@ -65,6 +67,9 @@ export default function Device({
               {st.note}
             </p>
           ) : null,
+        )}
+        {steps.map((st, k) =>
+          st.act ? <StepAct key={k} name={name} k={k} label={st.act.label} done={st.act.done} className={d.act} /> : null,
         )}
       </div>
       <div className={d.pose}>
