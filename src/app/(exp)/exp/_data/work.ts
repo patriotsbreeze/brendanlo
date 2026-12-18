@@ -176,6 +176,7 @@ export const ROWS: Row[] = [
     when: "jul 2026",
     year: 2026,
     name: "01 internship",
+    // "01" is the firm's name, not a section number (the rulebook's 1.9 grep)
     line: "research intern at 01. i mined prop-firm payout pages and blockchains for a sourced list of 2,602 traders who passed a funded challenge. nobody was contacted.",
     src: "patriotsbreeze/o1 (private) outreach_master.csv (2,602 passed = yes)",
   },

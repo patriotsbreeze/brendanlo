@@ -45,7 +45,13 @@ export const RESOURCE_UPLOADS = {
 export const CAPTURED = {
   // vizweight/shot-answer-full.webp: "116 calories consumed" in the ring.
   vizKcal: 116,
-  // pickle-ai/game-hero.png: "15 detected · 8 measured · 5 graded".
+  // vizweight-weigh capture ("Plate weight 359 g, the whole plate, food and
+  // all") and VizWeight docs/index.html:97, the photo pin "Plate before 359 g"
+  // on plate-before-700.webp, the same plate the stage shows.
+  vizPlate: 359,
+  // pickle-ai's game report capture (the app store "game hero" shot; it shows
+  // sample-game footage, so only its counts are used): "15 detected · 8
+  // measured · 5 graded".
   pickleDetected: 15,
   pickleMeasured: 8,
   pickleGraded: 5,
@@ -72,3 +78,12 @@ export const TIER2 = {
   // monops-eq: Monops-Eq paper/main.pdf
   monopsPages: 51,
 };
+
+/* pickle-ai court, from pickle-ai.app's apps/web/src/components/CourtDiagram.astro
+ * (header comment and :59): 44 x 20 ft, kitchen 7 ft each side of the net,
+ * 2 in lines; the phone "just off the near sideline (a fence post, a tripod or
+ * the floor), level with the middle of your half, facing across". The diagram
+ * has no net height: 34 in at the centre and 36 in at the posts are from the
+ * USA Pickleball official rulebook, section 2 (court and equipment). These are
+ * geometry only; none of them is shown as text. */
+export const COURT = { lengthFt: 44, widthFt: 20, kitchenFt: 7, lineIn: 2, netIn: 34, postIn: 36 };

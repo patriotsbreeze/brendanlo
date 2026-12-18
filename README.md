@@ -8,18 +8,22 @@ framework. Each page has its own root layout:
 - `/experimental`: the same person as a 3D "shape display". Each project's
   real data shape (a depth map, a street graph, a pass@k field, a meal's depth
   mesh) is pressed into a lit bed of pins. Yellow pin tips are what a model
-  said; green is what something deterministic checked. The only page that uses
-  `three`.
+  said; green is what something deterministic checked. Uses `three`, as `/exp`
+  does.
 - `/exp`: the projects page (`noindex` for now). A switchboard: the project
   rows sit on the left and the active project's stage on the right, each on
   colors sampled from its own app. Hover, tap or use the arrow keys to switch.
-  The stages are the real things: vizweight's two screens, pickle-ai's five
-  steps, street rules recoloring the city's 190 restricted streets by its own
-  status code, a 30-second zetamath round, ReSource's commits and webcam
-  uploads, then clips, embeds and figures for the smaller projects. Then
-  everything since 2020, and `/exp/resume` (no GPA, no phone number). Works
-  without JavaScript (`:target`). Uses `next/font` (Archivo, Atkinson
-  Hyperlegible Next and Mono).
+  The stages are the real things. The first three are lit 3d objects drawn by
+  one shared WebGL canvas: vizweight's test plate with its dot field and a phone
+  showing its weigh, confirm and answer screens; pickle-ai's phone at the
+  sideline of a court, showing four app screens; and street rules' map as a
+  tile of the city where every street restricted at that minute stands up as a
+  red wall, following the clock. Then a 30-second zetamath round, ReSource's
+  commits and webcam uploads, then clips, embeds and figures for the smaller
+  projects. Then everything since 2020, and `/exp/resume` (no GPA, no phone
+  number). Each 3d stage is server-rendered first as a CSS phone or the SVG
+  map, so the page works without WebGL and without JavaScript (`:target`).
+  Uses `next/font` (Archivo, Atkinson Hyperlegible Next and Mono).
 - `/zetamath`: a timed arithmetic drill, accounts, graphs of every run, stats on
   where the time goes, and tricks. System UI stack.
 - `/trader`: practice for trading-firm online tests. Every firm's process, a
@@ -48,10 +52,13 @@ load). See `node_modules/next/dist/docs/01-app/03-api-reference/03-file-conventi
 | `src/app/(lab)/experimental/_components/stage/` | The renderer: plain three, one canvas per bed, lazy-loaded after idle. The only code that imports `three`. |
 | `src/app/(lab)/experimental/_components/` | Store, capability probe, bed slot, controls, posters. |
 | `src/app/(lab)/experimental/_content/resourceCommits.json` | ReSource's real commit log (from the public `hoohacksv2` repo). |
-| `src/app/(exp)/exp/page.tsx` | `/exp`, server-rendered: header, the rows and their stages, tier 3. Client islands in `_components/`: `Index` (which stage shows, hover intent, keys, the clip registry), `Clip` (video), `Facade` (YouTube and github.io embeds load only on click), `Lift` (full-size image dialog), `ZetaRound` (a round of `/zetamath`'s game), `Night` (ReSource's commit scrubber), `StreetClock`. `Stepper` is radios plus CSS `:has`, no JS. |
+| `src/app/(exp)/exp/page.tsx` | `/exp`, server-rendered: header, the rows and their stages, tier 3. Client islands in `_components/`: `Index` (which stage shows, hover intent, keys, the clip registry), `Clip` (video), `Facade` (YouTube and github.io embeds load only on click), `Lift` (full-size image dialog), `ZetaRound` (a round of `/zetamath`'s game), `Night` (ReSource's commit scrubber), `StreetClock`, `Theater` (one per page: the capability gate, loads the 3d engine after idle, keeps which 3d boxes there are and which one `Index` shows) and `GlBox` (wraps a 3d stage's server markup and registers it with `Theater`). The rest comes with the engine, off first paint: `_gl/show.ts` owns the one canvas and moves it into the box that should show it, handles context loss and fallback, and wires each box (pointer, steps, street statuses, bleed); `_gl/pins.ts` places pins, leaders and the click target over the drawn phone screen each frame. `Stepper` is radios plus CSS `:has`, no JS. `Device` (a CSS 3d phone with step radios), `Plate` (the flat plate and its SVG dots) and `Pins` are the server-rendered posters the 3d scenes draw over. |
+| `src/app/(exp)/exp/_gl/` | `/exp`'s WebGL, loaded lazily by `Theater` (its own chunk, with `three`): `show.ts` (which box holds the canvas, each box's wiring), `engine.ts` (renderer, render on demand, pixel-ratio backoff, a 4-texture LRU, context loss), `pins.ts` (pin and leader placement), the scenes `viz.ts`, `court.ts` and `city.ts` (with `sidewalk.json` as its own lazy chunk), and `device.ts` (the phone model), `fit.ts` (camera poses and fitting), `shadow.ts` (contact shadows), `types.ts` (the only part the page imports, types only). |
+| `src/app/(exp)/exp/_lib/plate.ts` | The vizweight plate's dot grid and mound heights, shared by `Plate.tsx` and `_gl/viz.ts` so the flat and 3d plates draw the same dots. Reads `_data/mounds.json` (VizWeight's own hand-measured mounds). |
 | `src/app/(exp)/exp/_data/` | Everything `/exp` states, each with the source it came from: `index.ts` (the rows, stages, links and tier 3), `work.ts` (every project), `resume.ts` (the resume, no GPA), `resource.ts`, `facts.ts` (counts read off the apps), `sidewalk.json` (built by `scripts/exp-sidewalk-data.mjs` from the Sidewalk repo). |
 | `src/app/(exp)/exp/_lib/street-rules/` | Street rules' status code, vendored unchanged from `yogendrarau/Sidewalk` (commit a180159). Re-copy, don't edit. |
 | `src/app/(exp)/exp/_img/`, `public/exp/v/` | `/exp`'s stills (through `next/image`) and clips (mp4/webm with a `.poster.webp`). |
+| `scripts/exp-3d-check.mjs` | The acceptance run for `/exp`'s 3d stages, against a running server (`node scripts/exp-3d-check.mjs [url] [--only=static,desk,phone,reduced,fallback,a11y] [--out=dir]`): tsc, lint, the privacy and rulebook greps, chunk budgets, then Playwright on software WebGL for frames at rest, steps, keyboard, the lift, arrival, the street tile, phones, reduced motion, no WebGL, no JS, a lost context, the backoff, axe and words. Saves screenshots (default `.next/exp-3d-check/`). Exits 1 on any miss. |
 | `scripts/exp-words.mjs` | Counts `/exp`'s visible words from a running server (`node scripts/exp-words.mjs [url] [--dump]`), every stage forced open. Fails over 900 words, or over 35 in any project's sources. |
 | `scripts/exp-resume-pdf.mjs` | Prints `/exp/resume` to `public/exp/brendan-lo-resume.pdf` from a running server (`node scripts/exp-resume-pdf.mjs http://localhost:3000`). Refuses to write if the page mentions a GPA. The home page's resume link points at its output. |
 | `src/app/(zetamath)/` | `/zetamath`: see below. |
@@ -236,6 +243,7 @@ npm run lint                      # eslint
 npm run test:zetamath             # the database and the tricks
 npm run test:trader               # /trader's database functions and engines
 node scripts/verify-tensors.mts   # the /experimental tensors
+node scripts/exp-3d-check.mjs     # /exp's 3d stages, against next start -p 3100
 ```
 
 ## Other files

@@ -1,0 +1,71 @@
+{
+ "source": "VizWeight docs/index.html:88 (svg data-mounds), format js/site.js:9-11",
+ "image": "vizweight-plate-before-700.webp",
+ "viewBox": [
+  1000,
+  1250
+ ],
+ "image_px": [
+  700,
+  875
+ ],
+ "format": "one ellipse per food or per piece of a curved food: x,y centre and rx,ry half-axes in viewBox units, rot degrees, h relative height (apple 1, banana pieces 0.5). hand-measured on this exact crop. illustrative, not a real lidar scan (the site says so: \"the blue dots on the fruit are drawn to show the idea\")",
+ "mounds": [
+  {
+   "x": 348,
+   "y": 541,
+   "rx": 148,
+   "ry": 118,
+   "rot": 32,
+   "h": 1
+  },
+  {
+   "x": 618,
+   "y": 423,
+   "rx": 74,
+   "ry": 39,
+   "rot": 42,
+   "h": 0.5
+  },
+  {
+   "x": 695,
+   "y": 509,
+   "rx": 84,
+   "ry": 74,
+   "rot": -58,
+   "h": 0.5
+  },
+  {
+   "x": 706,
+   "y": 626,
+   "rx": 83,
+   "ry": 67,
+   "rot": -20,
+   "h": 0.5
+  },
+  {
+   "x": 661,
+   "y": 732,
+   "rx": 76,
+   "ry": 66,
+   "rot": 32,
+   "h": 0.5
+  },
+  {
+   "x": 578,
+   "y": 806,
+   "rx": 72,
+   "ry": 65,
+   "rot": -89,
+   "h": 0.5
+  },
+  {
+   "x": 476,
+   "y": 833,
+   "rx": 63,
+   "ry": 54,
+   "rot": -5,
+   "h": 0.5
+  }
+ ]
+}

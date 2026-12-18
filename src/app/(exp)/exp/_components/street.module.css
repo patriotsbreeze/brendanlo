@@ -5,10 +5,12 @@
  *   and the casing under every street, so the two light statuses (#c98a12 is
  *   2.42:1 on the land, #7ba895 2.19:1) still read as lines. */
 
-/* Desktop: the map at 60cqi on the left, the controls column (36cqi) on the
- * right: days, time, buttons, readout, legend, then the stage's bar. Phone:
- * the map full width, then the same column. Everything is the stage's
- * colors: #e2ebe3 on #17241e. */
+/* Desktop: the map on top, taking the height, and a strip of three columns
+ * under it: the controls (time first), then the sentence and the legend,
+ * then the stage's bar. The map is the poster for the 3d tile (GlBox), so
+ * it gets the whole width to sit in. Phone: the map full width, then the
+ * same pieces in one column. Everything is the stage's colors: #e2ebe3 on
+ * #17241e. */
 
 .clock {
   display: grid;
@@ -18,15 +20,52 @@
 
 /* Side by side once the stage is wide enough (a container query on the
  * stage); narrower stages, 960 to about 1220 wide windows, stack like a
- * phone and the stage scrolls. */
-@container (min-width: 600px) {
-  .clock {
-    /* 60/36, not 63/33: a 33cqi column is too narrow for the day labels. */
-    grid-template-columns: 60cqi 36cqi;
-    justify-content: space-between;
-    align-items: start;
-    height: 100%;
-    min-height: 0;
+ * phone and the stage scrolls. Desktop only: a tablet's stage is as wide,
+ * but it is in the page's flow with no height to share, so the map would
+ * get none. */
+@media (min-width: 960px) {
+  @container (min-width: 600px) {
+    .clock {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: minmax(0, 1fr) auto;
+      height: 100%;
+      min-height: 0;
+    }
+
+    .maps {
+      min-height: 0;
+      display: grid;
+      /* sized by the grid, so the inset can be sized by the map's height */
+      container-type: size;
+    }
+
+    .side {
+      /* the first wide enough for four days a row, so the map keeps the height */
+      grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr);
+      column-gap: 32px;
+      align-items: start;
+    }
+
+    .side > .controls {
+      grid-column: 1;
+      grid-row: 1 / span 3;
+    }
+
+    .side > .sentence,
+    .side > .key {
+      grid-column: 2;
+    }
+
+    /* the stage's bar */
+    .side > :last-child {
+      grid-column: 3;
+      grid-row: 1 / span 3;
+    }
+
+    .controls .time {
+      order: -1;
+    }
+
   }
 }
 
@@ -228,9 +267,13 @@
   width: 100%;
 }
 
-@container (min-width: 600px) {
-  .mapWrap {
-    width: fit-content;
+@media (min-width: 960px) {
+  @container (min-width: 600px) {
+    .mapWrap {
+      height: 100%;
+      display: grid;
+      place-items: center;
+    }
   }
 }
 
@@ -240,6 +283,14 @@
   width: 100%;
   height: auto;
   background: #17241e;
+}
+
+/* A tablet's map is as wide as the page: keep it shorter than the screen. */
+@media (max-width: 959px) {
+  .main {
+    width: min(100%, calc(82svh * var(--ar, 0.72)));
+    margin-inline: auto;
+  }
 }
 
 /* A narrow desktop stage stacks the controls under the map: keep the map
@@ -255,16 +306,27 @@
   }
 }
 
-@container (min-width: 600px) {
-  .main {
-    width: min(60cqi, calc((100svh - 64px) * var(--ar, 0.72)));
+@media (min-width: 960px) {
+  @container (min-width: 600px) {
+    .mapWrap {
+      width: 100%;
+    }
+
+    .main {
+      height: 100%;
+      width: auto;
+      max-width: 100%;
+    }
   }
 }
 
+/* At the top left: over the Hudson in the flat map, and where the 3d tile
+ * leaves room at every width, so the tile can take the rest of the box. */
 .cityFig {
   position: absolute;
+  z-index: 3; /* over the canvas */
   top: 0;
-  right: 0;
+  left: 0;
   width: clamp(104px, 30%, 180px);
   background: #17241e;
   /* An edge, so the inset doesn't read as part of the big map. */
@@ -348,4 +410,152 @@
 
 .rows circle {
   fill: var(--c);
+}
+
+/* ---- with the 3d tile ---- */
+
+/* The flat map goes once the canvas has faded in over it (data-gl-flat,
+ * Theater), so the land and rows never show twice. */
+[data-gl-flat] .main[data-gl-poster] {
+  visibility: hidden;
+}
+
+/* A narrow desktop stage fits the flat map to its width; the tile takes the
+ * whole box, so the inset goes to the box's corner, clear of the tile. */
+[data-gl-live] .mapWrap {
+  width: 100%;
+}
+
+/* ", standing up" is only true of the tile. */
+.standing {
+  display: none;
+}
+
+.clock:has([data-gl-live], [data-gl-still]) .standing {
+  display: inline;
+}
+
+/* Desktop strip: the days four a row in the controls column. After the
+ * base .days and .day rules, so these win. */
+@media (min-width: 960px) {
+  @container (min-width: 600px) {
+    .days {
+      max-width: none;
+    }
+
+    .day {
+      padding-inline: 8px;
+    }
+
+    /* After the base .now, so this wins. */
+    .now {
+      font-weight: 800;
+      font-stretch: 118%;
+      font-size: 40px;
+      line-height: 44px;
+    }
+
+    /* One row where the three fit (a wide stage), else two. "stop" is
+     * shorter than "play the day": the play button keeps the longer label's
+     * width, so the row never rewraps on play, which would resize the map
+     * (and the 3d tile) mid-play. */
+    .buttons {
+      gap: 0 16px;
+    }
+
+    .play {
+      min-width: 5.5em;
+      text-align: start;
+    }
+
+    /* In a wide, short map the tile is as tall as the box: an inset sized
+     * by the height stays clear of its left corner. */
+    .cityFig {
+      width: clamp(104px, min(30cqi, 36cqh), 180px);
+    }
+
+    /* The sentence keeps the height of its longest version (the commit
+     * minute's, two lines here), so the legend under it never moves when
+     * play the day or back to 5:01 pm changes it. */
+    .sentence {
+      min-height: 3lh;
+    }
+  }
+
+  /* Under 1600 px windows the three columns squeezed the controls into a
+   * 330 px strip at 1440 (days two and three a row, each button its own
+   * row) and the tile shrank to 70% of its height. Here the strip is two
+   * columns and a row: the time figure beside its track, the seven days in
+   * one row, the three buttons in one; the sentence and the legend beside
+   * them; the line, links and sources in one row under both. */
+  @container (min-width: 600px) and (max-width: 1015px) {
+    .side {
+      grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+      column-gap: 32px;
+      row-gap: 8px;
+    }
+
+    .side > .controls {
+      grid-column: 1;
+      grid-row: 1 / span 2;
+      gap: 8px;
+    }
+
+    .side > .sentence {
+      grid-column: 2;
+      grid-row: 1;
+    }
+
+    .side > .key {
+      grid-column: 2;
+      grid-row: 2;
+    }
+
+    /* the stage's bar: the line, then the links and sources, one row */
+    .side > :last-child {
+      grid-column: 1 / -1;
+      grid-row: 3;
+      grid-template-columns: minmax(0, 1fr) auto auto;
+      column-gap: 24px;
+      align-items: center;
+      padding-top: 8px;
+    }
+
+    .side > :last-child > details[open] {
+      grid-column: 1 / -1;
+    }
+
+    .time {
+      grid-template-columns: auto minmax(0, 1fr);
+      column-gap: 20px;
+      align-items: start;
+    }
+
+    .day {
+      padding-inline: 8px;
+    }
+
+    .days {
+      gap: 0;
+    }
+  }
+
+  /* Narrower (1184 to 1383 px windows): the figure a size down, so its
+   * track keeps room for its three marks. */
+  @container (min-width: 600px) and (max-width: 799px) {
+    .now {
+      font-size: 30px;
+    }
+  }
+
+  /* Wide enough for the seven days in one row (7 px a side: 468 px). */
+  @container (min-width: 800px) and (max-width: 1015px) {
+    .side {
+      grid-template-columns: minmax(0, 480px) minmax(0, 1fr);
+    }
+
+    .day {
+      padding-inline: 7px;
+    }
+  }
 }

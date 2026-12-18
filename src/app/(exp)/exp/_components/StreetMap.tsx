@@ -35,6 +35,7 @@ export default function StreetMap() {
     <div className={styles.mapWrap}>
       <svg
         className={styles.main}
+        data-gl-poster
         viewBox={`${f.x} ${f.y} ${f.w} ${f.h}`}
         style={{ "--ar": (f.w / f.h).toFixed(4) } as CSSProperties}
         role="img"
@@ -54,7 +55,7 @@ export default function StreetMap() {
         <g className={styles.casing}>
           {ROWS.map((r, i) => (r.d ? <use key={r.id} href={`#sr-${i}`} /> : null))}
         </g>
-        <g className={styles.rows}>
+        <g className={styles.rows} data-rows>
           {ROWS.map((r, i) =>
             r.d ? (
               <use key={r.id} href={`#sr-${i}`} data-i={i} data-s={initial[i]} />

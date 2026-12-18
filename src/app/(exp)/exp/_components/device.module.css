@@ -1,0 +1,384 @@
+/* A phone stage (Device.tsx, Plate.tsx): the CSS 3d phone, its step labels
+ * and notes, and vizweight's flat plate. Everything is placed in the stage's
+ * box (GlBox, gl.module.css), whose top part is the picture: --vis tall,
+ * all of the box on desktop, a 3:4 block on a phone with the labels and pins
+ * in flow under it.
+ *
+ * The screen, label and note swap with :has(), one rule per index, 1 to 4,
+ * as stepper.module.css does. Colors are the stage's --f / --i.
+ *
+ * When the 3d scene is live the box gets data-gl-live (the canvas fades in
+ * over all this) and, once the fade is done, data-gl-flat: the drawn parts
+ * go invisible one by one, the 3d tree is flattened, and the checked
+ * screen's link moves over the projected 3d screen (--hx --hy --hw --hh,
+ * written by _gl/show.ts) so it is still what you click and focus. The
+ * structure stays laid out, so the radios, labels and links keep working. */
+
+.device {
+  /* titanium depth, 11.5% of the width (iPhone 16 Pro: 8.25 / 71.5 mm) */
+  --d: calc(var(--pw) * 0.115);
+  --ph: calc(var(--pw) / var(--ar));
+}
+
+/* ---------- step labels and notes ---------- */
+
+.side {
+  position: relative;
+  z-index: 3;
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+}
+
+.steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+}
+
+.step {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 12px;
+  cursor: pointer;
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: 22px;
+  line-height: 26px;
+}
+
+.step:hover {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.18em;
+}
+
+/* Over the 3d scene the labels keep the stage's field behind them, so a
+ * court line drawn under a label never runs through its letters. */
+:is([data-gl-live], [data-gl-still]) .step,
+:is([data-gl-live], [data-gl-still]) .note {
+  background: var(--f);
+}
+
+/* The checked screen's label: the stage's colors swapped. */
+.device:has(> input:nth-of-type(1):checked) .step:nth-of-type(1),
+.device:has(> input:nth-of-type(2):checked) .step:nth-of-type(2),
+.device:has(> input:nth-of-type(3):checked) .step:nth-of-type(3),
+.device:has(> input:nth-of-type(4):checked) .step:nth-of-type(4) {
+  background: var(--i);
+  color: var(--f);
+}
+
+.device:has(> input:nth-of-type(1):focus-visible) .step:nth-of-type(1),
+.device:has(> input:nth-of-type(2):focus-visible) .step:nth-of-type(2),
+.device:has(> input:nth-of-type(3):focus-visible) .step:nth-of-type(3),
+.device:has(> input:nth-of-type(4):focus-visible) .step:nth-of-type(4) {
+  /* the checked label is field on ink, so currentColor would vanish: the ink */
+  outline: 3px solid var(--i);
+  outline-offset: 3px;
+}
+
+.note {
+  display: none;
+  max-width: 24ch;
+  padding-inline: 12px;
+  font-size: 16px;
+  line-height: 22px;
+}
+
+.device:has(> input:nth-of-type(1):checked) .note[data-k="0"],
+.device:has(> input:nth-of-type(2):checked) .note[data-k="1"],
+.device:has(> input:nth-of-type(3):checked) .note[data-k="2"],
+.device:has(> input:nth-of-type(4):checked) .note[data-k="3"] {
+  display: block;
+}
+
+/* ---------- the phone ---------- */
+
+.pose {
+  position: absolute;
+  /* about the 3d camera's 21 to 26 degree field of view at this size */
+  perspective: 2400px;
+}
+
+.phone {
+  position: relative;
+  width: var(--pw);
+  aspect-ratio: var(--ar);
+  /* corner 13.7% of the width; 6.46% of the height is the same length */
+  border-radius: 13.7% / 6.46%;
+  transform-style: preserve-3d;
+  /* CSS signs: rotateX here is the negative of three's */
+  transform: rotateX(var(--rx, 4deg)) rotateY(var(--ry, -14deg));
+}
+
+.edge {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  transform: translateZ(calc((var(--k) / 11 - 0.5) * var(--d)));
+  background: color-mix(in srgb, var(--frame), #ffffff calc(var(--lit) * 1%));
+}
+
+/* the outer two round the profile */
+.edge:nth-child(1),
+.edge:nth-child(12) {
+  inset: 2px;
+}
+
+/* Fewer compositor layers on touch screens; the depth is unchanged. */
+@media (pointer: coarse) {
+  .edge:nth-child(n + 5):nth-child(-n + 8) {
+    display: none;
+  }
+}
+
+.front {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 2.24%;
+  transform: translateZ(calc(var(--d) / 2));
+  /* the glass, as the 3d phone's (_gl/device.ts) */
+  background: #050506;
+}
+
+.screen {
+  display: none;
+  cursor: zoom-in;
+}
+
+.screen img {
+  display: block;
+  width: 100%;
+  height: auto;
+  /* the screen's corner: 13.7% - 2.24% of the phone's width */
+  border-radius: 12% / 5.5%;
+}
+
+.device:has(> input:nth-of-type(1):checked) .screen:nth-of-type(1),
+.device:has(> input:nth-of-type(2):checked) .screen:nth-of-type(2),
+.device:has(> input:nth-of-type(3):checked) .screen:nth-of-type(3),
+.device:has(> input:nth-of-type(4):checked) .screen:nth-of-type(4) {
+  display: block;
+}
+
+/* Flat, under the phone, outside its 3d tree (a filter inside would flatten
+ * it): the pickle store cards' bezel shadow (pickle-ai
+ * scripts/build-store-screenshots.mjs:69, 0 60px 140px black), cast down and
+ * to the right from a box smaller than the phone, behind it. */
+.shadow {
+  position: absolute;
+  inset: 8% 14%;
+}
+
+/* Three stacked shadows with smaller blurs in place of the one 140 px
+ * blur: chromium drew that one in tiles at DSF 2, and their edges showed as
+ * a rectangle under the phone. Together they reach about as far. */
+.shadow::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 12% / 5.5%;
+  box-shadow:
+    10px 24px 30px rgb(0 0 0 / 0.22),
+    18px 44px 60px rgb(0 0 0 / 0.18),
+    24px 60px 90px rgb(0 0 0 / 0.14);
+}
+
+/* ---------- vizweight's plate ---------- */
+
+.plate {
+  position: absolute;
+  width: var(--plw);
+  /* a soft contact shadow under the cut-out plate */
+  filter: drop-shadow(6px 10px 18px rgb(0 0 0 / 0.28));
+}
+
+/* The photo cut to the plate's rim (centre 349, 438, radius 258 of 700 x
+ * 875, _lib/plate.ts), so it lies on the field like the 3d plate. */
+.plateImg {
+  display: block;
+  width: 100%;
+  height: auto;
+  clip-path: circle(32.56% at 49.86% 50.06%);
+}
+
+.plateDots {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: none;
+  /* vizweight's scan blue, VizWeight docs/css/site.css:34 (--scan) */
+  fill: #0a6cff;
+}
+
+/* no dots before the scan: confirm and answer only */
+[data-gl-box]:has(> .device > input:nth-of-type(2):checked) .plateDots,
+[data-gl-box]:has(> .device > input:nth-of-type(3):checked) .plateDots {
+  display: block;
+}
+
+/* ---------- where things sit ---------- */
+
+/* Phone: the picture is a 3:4 block at the top of the box (gl.module.css
+ * pads the box by --vis); the labels, notes and pins follow in flow. */
+@media (max-width: 959px) {
+  .side {
+    padding: 16px 20px 0;
+  }
+
+  .device {
+    --pw: min(250px, 60vw, calc(var(--vis) * 0.84 * var(--ar)));
+  }
+
+  .pose {
+    top: calc((var(--vis) - var(--ph)) / 2);
+    left: calc(50% - var(--pw) / 2);
+  }
+
+  /* vizweight: the plate on the left and the phone standing at the right
+   * over its rim, about where the 3d scene draws them, so the canvas fading
+   * in doesn't jump */
+  .plate {
+    --plw: 70cqi;
+    left: -10px;
+    top: calc(var(--vis) * 0.55 - var(--plw) * 0.6257);
+  }
+
+  [data-gl-box="vizweight"] .device {
+    --pw: min(250px, 60vw, calc(var(--vis) * 0.6 * var(--ar)));
+  }
+
+  [data-gl-box="vizweight"] .pose {
+    left: auto;
+    right: 24px;
+    top: calc(var(--vis) * 0.24);
+  }
+}
+
+/* Desktop: the box is the whole picture. Labels top left; vizweight's plate
+ * on the left and the phone overlapping its right rim by 40px, the vizweight
+ * site's hero arrangement (photo, and the result over its edge); pickle-ai's
+ * phone centred right. */
+@media (min-width: 960px) {
+  .side {
+    position: absolute;
+    left: 0;
+    top: 0;
+  }
+
+  .steps {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+  }
+
+  .device {
+    --pw: min(300px, 34cqi, calc((100cqh - 48px) * var(--ar)));
+  }
+
+  .pose {
+    top: calc((100cqh - var(--ph)) / 2);
+    left: calc(60cqi - var(--pw) / 2);
+  }
+
+  /* Both the plate and the phone need these, and they are siblings. */
+  .plate,
+  [data-gl-box="vizweight"] .device {
+    /* the plate's width: the disc is 0.737 of it, and its bottom rim is at
+     * 0.994 of it from the top, which leaves the pins room under it */
+    --plw: min(52cqi, 440px, calc(100cqh - 190px));
+    /* the phone's width; the bezel makes the phone 0.4718 as wide as tall */
+    --pw: min(300px, 34cqi, calc((100cqh - 48px) * 0.4718));
+    /* the plate and phone, centred as a group */
+    --gx: max(0px, calc((100cqi - (var(--plw) * 0.737 - 40px + var(--pw))) / 2 - var(--plw) * 0.13));
+  }
+
+  .plate {
+    left: var(--gx);
+    top: 40px;
+  }
+
+  [data-gl-box="vizweight"] .pose {
+    left: calc(var(--gx) + var(--plw) * 0.867 - 40px);
+  }
+}
+
+/* Phones: scrolling turns the phone across the screen, CSS only, so it works
+ * with no JS and matches the 3d phone's turn (Theater's scroll progress is
+ * the same cover 0% to 100% range). */
+@supports (animation-timeline: view()) {
+  @media (max-width: 959px) and (prefers-reduced-motion: no-preference) {
+    .phone {
+      animation: turn linear both;
+      animation-timeline: --dev;
+      animation-range: cover 0% cover 100%;
+    }
+
+    @keyframes turn {
+      from {
+        transform: rotateX(4deg) rotateY(-12deg);
+      }
+
+      to {
+        transform: rotateX(4deg) rotateY(12deg);
+      }
+    }
+  }
+}
+
+/* ---------- the 3d scene is live ---------- */
+
+[data-gl-flat] :is(.edge, .shadow, .plateImg, .plateDots),
+[data-gl-flat] .screen img {
+  visibility: hidden;
+}
+
+[data-gl-flat] .plate {
+  filter: none;
+}
+
+[data-gl-flat] .front {
+  background: transparent;
+}
+
+/* The flattened tree: the pose covers the picture, so the checked screen's
+ * link can sit over the projected 3d screen. */
+[data-gl-flat] .pose {
+  left: 0;
+  top: 0;
+  right: auto;
+  width: 100%;
+  height: var(--vis);
+  perspective: none;
+  pointer-events: none;
+  z-index: 2;
+}
+
+[data-gl-flat] .phone,
+[data-gl-flat] .front {
+  position: static;
+  width: auto;
+  aspect-ratio: auto;
+  padding: 0;
+  transform: none;
+  animation: none;
+}
+
+[data-gl-flat] .screen {
+  position: absolute;
+  left: var(--hx);
+  top: var(--hy);
+  width: var(--hw);
+  height: var(--hh);
+  border-radius: 12% / 5.5%;
+  pointer-events: auto;
+}
+
+[data-gl-flat] .screen:focus-visible {
+  outline: 3px solid var(--i);
+  outline-offset: 4px;
+}

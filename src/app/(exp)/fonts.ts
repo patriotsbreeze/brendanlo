@@ -13,8 +13,11 @@ import { Archivo, Atkinson_Hyperlegible_Mono, Atkinson_Hyperlegible_Next } from 
  * Atkinson Hyperlegible Mono only sets literal machine text: commit messages
  * and code. */
 
+// The width axis too (font.md `axes`): the name and the pinned figures set
+// it wide (font-stretch 112% to 118%).
 export const display = Archivo({
   subsets: ["latin"],
+  axes: ["wdth"],
   variable: "--exp-display",
   display: "swap",
 });

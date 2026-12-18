@@ -94,11 +94,14 @@ export function LiftProvider({ children }: { children: ReactNode }) {
 export function Liftable({
   full,
   alt,
+  label,
   className,
   children,
 }: {
   full: StaticImageData;
   alt: string;
+  /** The link's aria-label, for a still that can go visibility: hidden (the 3d stages). */
+  label?: string;
   className?: string;
   children: ReactNode;
 }) {
@@ -107,6 +110,7 @@ export function Liftable({
     <a
       href={full.src}
       className={className}
+      aria-label={label}
       onClick={(e) => {
         if (!open || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
         e.preventDefault();
