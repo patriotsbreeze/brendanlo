@@ -13,16 +13,21 @@ import z from "./zeta.module.css";
 /* A real 30-second zetamath round, in place: the app's own <Game>, on its
  * standard settings cut to 30 s. Nothing is saved and nothing from accounts
  * or runs is imported but the Solved type. Without JS the panel is a still
- * of a round mid-run and the start link goes to /zetamath. */
+ * of a round mid-run and the start link goes to /zetamath. The deck
+ * (Deck.tsx) mounts it with `auto`, so "play a round" starts one at once,
+ * and `onQuit`, so esc goes back to the deck. */
 
 const SETTINGS: Settings = { ...STANDARD, seconds: 30 };
 const noop = () => () => {};
 
 type Run = { first: Problem; startedAt: number };
 
-export default function ZetaRound() {
+const fresh = (): Run => ({ first: makeProblem(SETTINGS), startedAt: performance.now() });
+
+export default function ZetaRound({ auto = false, onQuit: quit }: { auto?: boolean; onQuit?: () => void }) {
   const hydrated = useSyncExternalStore(noop, () => true, () => false);
-  const [run, setRun] = useState<Run | null>(null);
+  // only ever mounted by a click when `auto`, so never on the server
+  const [run, setRun] = useState<Run | null>(() => (auto ? fresh() : null));
   const [done, setDone] = useState<Solved[] | null>(null);
   const panel = useRef<HTMLDivElement>(null);
   const again = useRef<HTMLButtonElement>(null);
@@ -32,17 +37,18 @@ export default function ZetaRound() {
 
   const begin = () => {
     setDone(null);
-    setRun({ first: makeProblem(SETTINGS), startedAt: performance.now() });
+    setRun(fresh());
   };
   const onFinish = useCallback((solved: Solved[]) => {
     setRun(null);
     setDone(solved);
   }, []);
   const onQuit = useCallback(() => {
+    if (quit) return quit();
     focusStart.current = true;
     setRun(null);
     setDone(null);
-  }, []);
+  }, [quit]);
 
   useEffect(() => {
     if (done) again.current?.focus();

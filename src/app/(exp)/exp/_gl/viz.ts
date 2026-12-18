@@ -1,29 +1,18 @@
-import {
-  CircleGeometry,
-  Color,
-  CylinderGeometry,
-  Group,
-  IcosahedronGeometry,
-  InstancedMesh,
-  MathUtils,
-  Mesh,
-  MeshBasicMaterial,
-  MeshStandardMaterial,
-  Object3D,
-  PerspectiveCamera,
-  PlaneGeometry,
-  Scene,
-  Vector3,
-} from "three";
+import type { Vector3 } from "three";
 import { APPLE, PHOTO, PLATE_VB, plateDots } from "../_lib/plate";
-import { makePhone } from "./device";
-import { boxProjector, clearOf, fitDist, frameView, offsets, place, shift, type Bounds } from "./fit";
-import { makeBlobs, shadowPlane } from "./shadow";
+import { arrival } from "./carry";
+import type { Bounds, Orbit } from "./fit";
+import type * as Kit from "./kit";
+import type { SceneBase } from "./later";
+import type { Scan } from "./scan";
 import type { Bleed, FrameInfo, GlScene, Rect, SceneCfg, SceneCtx } from "./types";
 
 /* vizweight: his test plate lying on the stage's orange, the blue dots over
  * the apple and banana, and the phone standing behind it on the right,
- * leaning back, showing the real weigh, confirm and answer captures.
+ * leaning back, showing the real confirm, weigh and answer captures. The
+ * first step, scan, is the app's scan screen (scan.ts, its own chunk): the
+ * phone lifts off the stand and is held over the plate, its own camera's
+ * view on its screen, and the site's scan line draws the dots.
  *
  * Units: the phone is 1 wide. Poses from the concept prototype (its hero at
  * 920 x 900, and the judge's portrait pose a at 390 x 520). Lit only by the
@@ -31,19 +20,14 @@ import type { Bleed, FrameInfo, GlScene, Rect, SceneCfg, SceneCtx } from "./type
  * unlit and not tone mapped, so the orange is the stage's exact field and
  * the screen is the capture's pixels.
  *
- * The one authored motion: weigh to confirm runs a 900 ms scan line from the
- * far rim to the near one, and the dots appear behind it. No dots before
- * the scan. Everything else is a spring on an input, and nothing moves at
- * rest. */
+ * The authored motion is the scan's (scan.ts). The dots stay on after it;
+ * on every other step they are simply on. Everything else is a spring on an
+ * input, and nothing moves at rest. */
 
 type Cfg = Extract<SceneCfg, { id: "vizweight" }>;
 
 const R = 1.2; // plate radius
 const DOT_H = 0.58; // the apple's peak above the plate
-const SWEEP_S = 0.9;
-const DOT_S = 0.12;
-const D = MathUtils.degToRad;
-const damp = MathUtils.damp;
 
 // the stage's field (_data/index.ts), so the ground meets the html with no seam
 const FIELD = "#f29900";
@@ -72,36 +56,40 @@ type Pose = {
 const TARGET_LANDSCAPE = 0.74;
 const TARGET_PORTRAIT = 0.64;
 
-const LANDSCAPE: Pose = {
-  plateAt: new Vector3(-0.55, 0, -0.75),
-  phonePos: new Vector3(1.05, 0, 0.55),
-  phoneYaw: -9,
-  at: new Vector3(0.15, 0.8, -0.1),
-  yaw: 0,
-  pitch: 29,
-  target: TARGET_LANDSCAPE,
-  centre: false,
-  bounds: { x: 0.97, y: 0.95 },
-  plateBounds: { x: 0.97, y: 0.95 },
-};
+// three comes from kit (later.ts) at run time, so the poses are made per scene
+function posesOf(Vector3: typeof Kit.Vector3) {
+  const LANDSCAPE: Pose = {
+    plateAt: new Vector3(-0.55, 0, -0.75),
+    phonePos: new Vector3(1.05, 0, 0.55),
+    phoneYaw: -9,
+    at: new Vector3(0.15, 0.8, -0.1),
+    yaw: 0,
+    pitch: 29,
+    target: TARGET_LANDSCAPE,
+    centre: false,
+    bounds: { x: 0.97, y: 0.95 },
+    plateBounds: { x: 0.97, y: 0.95 },
+  };
 
-const PORTRAIT: Pose = {
-  plateAt: new Vector3(-0.5, 0, -1.3),
-  phonePos: new Vector3(0.45, 0, 0.35),
-  phoneYaw: -6,
-  at: new Vector3(0, 0.9, -0.4),
-  yaw: -6,
-  pitch: 34,
-  // The judge's pose a, centred: as composed it left the top of a phone's
-  // first screen empty, and the plate is meant to fill the upper left. 0.64,
-  // not the judge's 0.5: at 0.5 a 390 phone had 130 px of bare orange above
-  // the scene and 120 below.
-  target: TARGET_PORTRAIT,
-  centre: true,
-  bounds: { x: 0.97, y: 0.95 },
-  // the plate's left rim may leave the frame a little; the phone wins
-  plateBounds: { x: 0.97, y: 0.95, left: 0.97 + 0.15 },
-};
+  const PORTRAIT: Pose = {
+    plateAt: new Vector3(-0.5, 0, -1.3),
+    phonePos: new Vector3(0.45, 0, 0.35),
+    phoneYaw: -6,
+    at: new Vector3(0, 0.9, -0.4),
+    yaw: -6,
+    pitch: 34,
+    // The judge's pose a, centred: as composed it left the top of a phone's
+    // first screen empty, and the plate is meant to fill the upper left. 0.64,
+    // not the judge's 0.5: at 0.5 a 390 phone had 130 px of bare orange above
+    // the scene and 120 below.
+    target: TARGET_PORTRAIT,
+    centre: true,
+    bounds: { x: 0.97, y: 0.95 },
+    // the plate's left rim may leave the frame a little; the phone wins
+    plateBounds: { x: 0.97, y: 0.95, left: 0.97 + 0.15 },
+  };
+  return { LANDSCAPE, PORTRAIT };
+}
 
 // Pin points on the screen, measured on the 943 x 2048 captures (u, v from
 // the top left). Each sits on a mark, never on the words it names, and is
@@ -113,12 +101,38 @@ const PORTRAIT: Pose = {
 const RING = { u: 0.336, v: 0.407 };
 const APPLE_ROW = { u: 0.103, v: 0.583 };
 
-const easeOutQuart = (t: number) => 1 - (1 - t) ** 4;
-
-export function createViz(ctx: SceneCtx, cfg: Cfg): GlScene {
-  const scene = new Scene();
+export function createViz(kit: typeof Kit, ctx: SceneCtx, cfg: Cfg, { scene, camera }: SceneBase): GlScene {
+  const {
+    CircleGeometry,
+    Color,
+    CylinderGeometry,
+    Group,
+    IcosahedronGeometry,
+    InstancedMesh,
+    MathUtils,
+    Mesh,
+    MeshBasicMaterial,
+    MeshStandardMaterial,
+    Object3D,
+    PlaneGeometry,
+    Vector3,
+    makePhone,
+    boxProjector,
+    clearOf,
+    fitDist,
+    frameView,
+    offsets,
+    place,
+    rectOf,
+    shift,
+    makeBlobs,
+    shadowPlane,
+  } = kit;
+  const D = MathUtils.degToRad;
+  const damp = MathUtils.damp;
+  const { LANDSCAPE, PORTRAIT } = posesOf(Vector3);
   scene.environment = ctx.env;
-  const camera = new PerspectiveCamera(26, 1, 0.1, 200);
+  Object.assign(camera, { fov: 26, near: 0.1, far: 200 }).updateProjectionMatrix();
   const blobs = makeBlobs();
   const disposables: { dispose(): void }[] = [blobs];
   const own = <T extends { dispose(): void }>(x: T) => {
@@ -174,29 +188,8 @@ export function createViz(ctx: SceneCtx, cfg: Cfg): GlScene {
     (d) =>
       new Vector3(((d.x - PLATE_VB.cx) / PLATE_VB.r) * R, 0.075 + d.h * DOT_H, ((d.y - PLATE_VB.cy) / PLATE_VB.r) * R),
   );
-  // when the scan line passes each dot, from the far rim (0) to the near (1)
-  const dotAt = dotPos.map((p) => ((p.z / R + 1) / 2) * SWEEP_S);
   const dotScale = new Float32Array(field.length);
   plate.add(dotMesh);
-  // The scan line, thick enough to read as a scanner at 1x, and a faint flat
-  // band trailing it over what it has already passed (flat color, no glow).
-  const SWEEP_W = 0.032;
-  const TRAIL = 0.25;
-  const sweep = new Group();
-  const line = new Mesh(own(new PlaneGeometry(R * 2.1, SWEEP_W)), scanMat);
-  const trailGeo = own(new PlaneGeometry(R * 2.1, TRAIL));
-  // behind the line: the line moves toward +z, so the band sits at -z
-  trailGeo.translate(0, TRAIL / 2 + SWEEP_W / 2, 0);
-  const trail = new Mesh(
-    trailGeo,
-    own(new MeshBasicMaterial({ color: new Color(SCAN), toneMapped: false, transparent: true, opacity: 0.12, depthWrite: false })),
-  );
-  trail.renderOrder = 2;
-  sweep.add(line, trail);
-  sweep.rotation.x = -Math.PI / 2;
-  sweep.position.y = 0.08;
-  sweep.visible = false;
-  plate.add(sweep);
 
   const o3 = new Object3D();
   function writeDots() {
@@ -219,7 +212,10 @@ export function createViz(ctx: SceneCtx, cfg: Cfg): GlScene {
   phone.group.position.y = phone.H / 2;
   lean.add(phone.group);
   rig.add(lean);
-  scene.add(rig);
+  // the carry (carry.ts) moves this, round the rig; identity at rest
+  const carry = new Group();
+  carry.add(rig);
+  scene.add(carry);
 
   // ---- contact shadows
   const plateShadow = shadowPlane(blobs.round, 3.6, 3.6, 0, 0, 0.42);
@@ -247,10 +243,46 @@ export function createViz(ctx: SceneCtx, cfg: Cfg): GlScene {
     fy: 0, fyT: 0, fT: 0,
     // arrival
     am: 1, ay: 0, ap: 0,
-    // dots: a common scale (damped), or a sweep clock
-    ds: 0, dsT: 0, sweepT: -1,
+    // dots: a common scale (damped)
+    ds: 0, dsT: 0,
   };
   let flicking = false;
+  // the rig's rest position (layout's fit); fitting: layout is placing it
+  const rest = new Vector3();
+  let fitting = false;
+
+  // ---- the scan step (scan.ts), its own chunk as only this scene draws it;
+  // the scene is ready once it is here (or failed: the step's still shows
+  // on the phone at rest, with the dots on, and the step has no action)
+  let scan: Scan | null = null;
+  let gone = false;
+  const scanP = import("./scan")
+    .then(({ createScan }) => {
+      if (gone) return;
+      const s = createScan(kit, {
+        ctx,
+        scene,
+        camera,
+        phone,
+        rig,
+        lean,
+        plate,
+        R,
+        dots: { mesh: dotMesh, pos: dotPos, scale: dotScale, write: writeDots },
+        ink: scanMat,
+        field: FIELD,
+        hide: [rig, footShadow, baseShadow],
+        foot: footShadow,
+        base: baseShadow,
+        hud: ctx.narrow || ctx.tier !== "high" ? cfg.hud.small : cfg.hud.big,
+      });
+      scan = s;
+      if (w > 1) layout(w, h, lastBleed);
+      if (k === 0) s.show(true, true);
+      ctx.invalidate();
+      return s.ready;
+    })
+    .catch(() => {});
 
   let k = cfg.start;
   let shownK = -1; // the step whose capture is on the screen
@@ -288,30 +320,19 @@ export function createViz(ctx: SceneCtx, cfg: Cfg): GlScene {
     });
   }
 
-  function setDots(on: boolean, animate: boolean) {
-    if (!on) {
-      S.sweepT = -1;
-      sweep.visible = false;
-      S.dsT = 0;
-      if (!animate) {
-        S.ds = 0;
-        dotScale.fill(0);
-      } else S.ds = Math.max(...dotScale);
-    } else if (animate) {
-      S.sweepT = 0;
-      dotScale.fill(0);
-      sweep.visible = true;
-    } else {
-      S.sweepT = -1;
-      sweep.visible = false;
-      S.ds = S.dsT = 1;
-      dotScale.fill(1);
-    }
+  /** All dots on, from wherever they are (damped), or at once. */
+  function dotsOn(animate: boolean) {
+    S.dsT = 1;
+    S.ds = animate ? Math.max(...dotScale) : 1;
+    dotScale.fill(S.ds);
     writeDots();
   }
 
+  let lastBleed: Bleed = { l: 0, t: 0, r: 0, b: 0 };
   function layout(nw: number, nh: number, bleed: Bleed) {
     if (nw < 2 || nh < 2) return;
+    lastBleed = bleed;
+    fitting = true;
     w = nw;
     h = nh;
     camera.aspect = w / h;
@@ -401,18 +422,33 @@ export function createViz(ctx: SceneCtx, cfg: Cfg): GlScene {
       // move the view so the middle of what's drawn is the middle of the box
       dy = ((hi + lo) / 2) * (h / 2);
     }
+    // the scan's orbit, fitted in the same framing (without the bleed)
+    rest.copy(rig.position);
+    fitting = false;
+    if (scan) {
+      shift(camera, w, h, b.dx, dy);
+      scan.layout(w, h, pose === LANDSCAPE, pose.bounds, keepR, rimW);
+    }
+    apply();
     frameView(camera, w, h, bleed, dy, b.dx);
   }
 
   function apply() {
     rig.rotation.y = D(pose.phoneYaw + S.ry + S.sy + S.fy);
     lean.rotation.x = -D(24) + D(S.rp);
-    place(camera, {
+    const o: Orbit = {
       at: pose.at,
       yaw: pose.yaw + S.cy + S.ay,
       pitch: pose.pitch + S.cp + S.ap,
       dist: dist * S.am,
-    });
+    };
+    if (scan && !fitting) {
+      // held over the plate by the scan's lift: a hand's turn (the pointer's
+      // and the scroll's yaw), never its pitch, so the baked degrees hold
+      rig.position.copy(rest);
+      scan.pose(S.ry + S.sy);
+      place(camera, scan.orbit(o, { at: pose.at, yaw: pose.yaw, pitch: pose.pitch, dist }));
+    } else place(camera, o);
     scene.updateMatrixWorld();
   }
 
@@ -420,9 +456,14 @@ export function createViz(ctx: SceneCtx, cfg: Cfg): GlScene {
     animate &&= !ctx.reduced;
     const prev = k;
     k = Math.max(0, Math.min(cfg.screens.length - 1, next));
-    const dotsOn = k !== 0;
-    const dotsWere = S.sweepT >= 0 || S.dsT > 0;
-    if (dotsOn !== dotsWere || !animate) setDots(dotsOn, animate && dotsOn !== dotsWere);
+    // the scan step draws its own dots (off, then swept); every other step
+    // has them on, from wherever they were
+    if (k === 0 && scan) {
+      if (prev !== 0 || !animate) scan.show(true, !animate);
+    } else {
+      scan?.show(false, !animate);
+      if (S.dsT < 1 || !animate || dotScale.some((x) => x < 1)) dotsOn(animate);
+    }
     if (k !== shownK) {
       if (animate && shownK >= 0 && prev !== k) {
         flicking = true;
@@ -442,7 +483,7 @@ export function createViz(ctx: SceneCtx, cfg: Cfg): GlScene {
   // the screen and the plate for the start step, then its neighbours when idle
   let readyP: Promise<void> | null = null;
   function ready() {
-    readyP ??= Promise.all([loadPlate(), has(k) ? Promise.resolve() : loadScreen(k)]).then(() => {
+    readyP ??= Promise.all([loadPlate(), has(k) ? Promise.resolve() : loadScreen(k), scanP]).then(() => {
       if (shownK !== k && has(k)) showScreen(k);
       const idle = (fn: () => void) =>
         typeof window.requestIdleCallback === "function" ? window.requestIdleCallback(fn, { timeout: 3000 }) : window.setTimeout(fn, 400);
@@ -484,29 +525,14 @@ export function createViz(ctx: SceneCtx, cfg: Cfg): GlScene {
       moving = true;
     } else go("fy", 0, 10, 0.006);
     // arrival
-    go("am", 1, 8, 1e-4);
-    go("ay", 0, 8, 0.006);
-    go("ap", 0, 8, 0.006);
+    // arrival: the carry, or the plain settle scaled by q
+    if (arr.update(dt)) moving = true;
+    const q = arr.q();
+    S.am = 1 + 0.1 * q;
+    S.ay = 5 * q;
+    S.ap = 3 * q;
     // dots
-    if (S.sweepT >= 0) {
-      S.sweepT += dt;
-      const t = S.sweepT;
-      for (let i = 0; i < dotScale.length; i++) dotScale[i] = easeOutQuart(Math.min(1, Math.max(0, (t - dotAt[i]) / DOT_S)));
-      // the line spans the plate's chord where it is, a little past the rim
-      const z = -R + Math.min(1, t / SWEEP_S) * 2 * R;
-      sweep.position.z = z;
-      sweep.scale.x = Math.max(0.02, (Math.sqrt(Math.max(0, R * R - z * z)) * 2 + 0.08) / (R * 2.1));
-      // the band never runs back past the far rim
-      trail.scale.y = Math.max(0.001, Math.min(1, (z + R) / TRAIL));
-      if (t >= SWEEP_S) sweep.visible = false;
-      if (t >= SWEEP_S + DOT_S) {
-        S.sweepT = -1;
-        S.ds = S.dsT = 1;
-        dotScale.fill(1);
-      }
-      writeDots();
-      moving = true;
-    } else if (Math.abs(S.ds - S.dsT) > 0.002) {
+    if (Math.abs(S.ds - S.dsT) > 0.002 && !(k === 0 && scan)) {
       S.ds = damp(S.ds, S.dsT, 14, dt);
       if (Math.abs(S.ds - S.dsT) <= 0.002) S.ds = S.dsT;
       dotScale.fill(S.ds);
@@ -514,6 +540,7 @@ export function createViz(ctx: SceneCtx, cfg: Cfg): GlScene {
       moving = true;
     }
     apply();
+    if (scan?.update(dt)) moving = true;
     return moving;
   }
 
@@ -525,6 +552,9 @@ export function createViz(ctx: SceneCtx, cfg: Cfg): GlScene {
     return new Vector3(Math.cos(a) * R, i % 2 ? 0.075 + DOT_H : 0.07, Math.sin(a) * R);
   });
   const toBox = (p: Vector3) => proj.at(p);
+  /** The box's rect round a part of the phone's screen (u, v from its top left). */
+  const onScreen = (u0: number, v0: number, u1: number, v1: number) =>
+    rectOf([u0, u1].flatMap((u) => [v0, v1].map((v) => toBox(phone.group.localToWorld(phone.screenPoint(u, v, tmp2))))));
 
   function frame(): FrameInfo {
     const pins = {
@@ -566,24 +596,48 @@ export function createViz(ctx: SceneCtx, cfg: Cfg): GlScene {
       px1 = Math.max(px1, p.x);
       py1 = Math.max(py1, p.y);
     }
-    return { id: "vizweight", pins, hit, avoid: [{ x: px0, y: py0, w: px1 - px0, h: py1 - py0 }] };
+    const plateR: Rect = { x: px0, y: py0, w: px1 - px0, h: py1 - py0 };
+    return { id: "vizweight", pins, hit, avoid: [plateR], ...scan?.frame(pins, onScreen, plateR) };
   }
 
-  // start at rest, on the start step, with its dots
-  setDots(k !== 0, false);
+  // the carry's two ends: the phone's screen rect and its middle, now
+  const arr = arrival(carry);
+  const screenRect = () => {
+    apply();
+    return onScreen(0, 0, 1, 1);
+  };
+  const screenMid = () => phone.group.localToWorld(phone.screenPoint(0.5, 0.5, new Vector3()));
+
+  // start at rest, on the start step, with its dots (the scan step's are
+  // the scan's, once it is here)
+  if (k !== 0) dotsOn(false);
 
   return {
     id: "vizweight",
     scene,
     camera,
+    act: () => scan?.act() ?? Promise.resolve(false),
+    leave() {
+      scan?.leave();
+      // the scan step is shown again from the start when the canvas comes back
+      shownK = -1;
+    },
     ready,
     layout,
+    // the grab (hands.ts): n = 1 is 30 degrees of yaw and 10 of pitch for
+    // the phone, and a little of the camera with it; on the scan step the
+    // held phone only turns (yaw), so the HUD's baked 75 and 45 degrees
+    // stay true. Set, not sprung: the hand is the spring.
     point(nx, ny) {
       if (ctx.reduced) return;
-      S.ryT = (nx ?? 0) * 10;
-      S.rpT = (ny ?? 0) * 6;
-      S.cyT = (nx ?? 0) * 3.5;
-      S.cpT = -(ny ?? 0) * 2;
+      const held = k === 0 && Boolean(scan);
+      const x = nx ?? 0;
+      const y = held ? 0 : (ny ?? 0);
+      if (S.ryT === x * 30 && S.rpT === y * 10) return;
+      S.ry = S.ryT = x * 30;
+      S.rp = S.rpT = y * 10;
+      S.cy = S.cyT = x * 6;
+      S.cp = S.cpT = -y * 2;
       ctx.invalidate();
     },
     scroll(p) {
@@ -592,17 +646,17 @@ export function createViz(ctx: SceneCtx, cfg: Cfg): GlScene {
       ctx.invalidate();
     },
     step,
-    arrive() {
+    arrive(from) {
       if (ctx.reduced) return;
-      S.am = 1.1;
-      S.ay = 5;
-      S.ap = 3;
+      arr.start(from && w > 1 ? { from, to: screenRect(), at: screenMid(), camera, toBox, tmp: [tmp, tmp2] } : undefined);
       ctx.invalidate();
     },
     update,
     frame,
     showing: () => [shownUrl, pendingUrl].filter(Boolean),
     dispose() {
+      gone = true;
+      scan?.dispose();
       for (const d of disposables) d.dispose();
     },
   };

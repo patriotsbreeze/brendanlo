@@ -1,0 +1,245 @@
+/* zetamath's trick cards as a deck (Deck.tsx). The cards take that app's
+ * paper, ink, rule and red from src/app/(zetamath)/zetamath.css :root, and
+ * set a trick the way /zetamath/tricks does, but in this page's own faces:
+ * the system font stack stays the one exception, the live round's
+ * (zeta.module.css). The deck sits on the stage's field, zetamath's red.
+ *
+ * 3d: perspective on the pile, preserve-3d on each card only, both faces
+ * backface-visibility: hidden, and no filter anywhere inside. The face
+ * that is turned away is also visibility: hidden, switched at the flip's
+ * halfway point (edge on), so it is never read out or counted. */
+
+.deck,
+.list {
+  --paper: #ffffff; /* zetamath.css --bg */
+  --card-ink: #000000; /* zetamath.css --ink */
+  --muted: #333333; /* zetamath.css --ink-muted */
+  --rule: #e5e5e5; /* zetamath.css --rule */
+  --red: #b3202c; /* zetamath.css --red, the stage field */
+  --flip: 240ms;
+}
+
+.deck {
+  display: grid;
+  gap: 16px;
+  justify-items: start;
+  /* A dealt card leaves sideways and is cut off at the stage's own edges,
+   * never making the page scroll: the deck reaches out over the stage's
+   * side padding (index.module.css .stage: 20px, 32px on desktop) and clips
+   * there. */
+  margin-inline: -20px;
+  padding-inline: 20px;
+  overflow-x: clip;
+}
+
+@media (min-width: 960px) {
+  .deck {
+    margin-inline: -32px;
+    padding-inline: 32px;
+  }
+}
+
+.pile {
+  display: grid;
+  width: min(100%, 600px);
+  perspective: 1400px;
+}
+
+.card {
+  grid-area: 1 / 1;
+  display: grid;
+  min-height: 0;
+  aspect-ratio: 5 / 3;
+  color: var(--card-ink);
+  transform-style: preserve-3d;
+  /* the edges under the top card close up when it is dealt */
+  transition: translate 120ms ease-out;
+}
+
+.card:not([data-under]) {
+  cursor: grab;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.card[data-held] {
+  cursor: grabbing;
+}
+
+.inner {
+  display: grid;
+  transform-style: preserve-3d;
+  transition: transform var(--flip) ease-in-out;
+}
+
+.card[data-flipped] > .inner {
+  transform: rotateX(180deg);
+}
+
+/* each face is a whole side of the card, paper and edge, so a flip shows
+ * the card itself turning */
+.front,
+.back {
+  grid-area: 1 / 1;
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+  background: var(--paper);
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  padding: 14px 18px 16px;
+  min-width: 0;
+  transition: visibility 0s linear calc(var(--flip) / 2);
+}
+
+.front {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+}
+
+.back {
+  transform: rotateX(180deg);
+  visibility: hidden;
+  align-content: center;
+  display: grid;
+  gap: 6px;
+  padding-inline: 24px;
+}
+
+.card[data-flipped] .back {
+  visibility: visible;
+}
+
+.card[data-flipped] .front {
+  visibility: hidden;
+}
+
+/* the operation in two corners, in zetamath's red, as a card's index */
+.sign {
+  color: var(--red);
+  font-size: 24px;
+  line-height: 24px;
+}
+
+.sign:last-child {
+  justify-self: end;
+  rotate: 180deg;
+}
+
+.problem {
+  align-self: center;
+  justify-self: center;
+  color: var(--card-ink);
+  font-size: clamp(2.1rem, 7cqi, 3.5rem);
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+
+/* the back, as /zetamath/tricks sets a trick: title, then .workProblem and
+ * .steps (zetamath.css), scaled with the card as the face's problem is
+ * (round-5 review Z1: 14 px steps sat small in a 600 px card) */
+.title {
+  color: var(--card-ink);
+  font-weight: 600;
+  font-size: clamp(17px, 3.6cqi, 24px);
+  line-height: 1.3;
+  text-wrap: balance;
+}
+
+.work {
+  color: var(--card-ink);
+  font-size: clamp(18px, 5cqi, 32px);
+  line-height: 1.3;
+  font-variant-numeric: tabular-nums;
+}
+
+.work b {
+  font-weight: 600;
+}
+
+.steps {
+  display: block;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: clamp(14px, 3.3cqi, 20px);
+  line-height: 1.4;
+  list-style: none;
+}
+
+.steps li {
+  padding-left: 1em;
+  text-indent: -1em;
+}
+
+/* the buttons, on the field in the stage's ink, set like the bar's links */
+.acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 20px;
+}
+
+.acts button {
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+  cursor: pointer;
+}
+
+.acts button[aria-pressed="true"] {
+  text-decoration-thickness: 3px;
+}
+
+/* no JS: the first six cards, each one a <details> */
+.list {
+  display: grid;
+  gap: 8px;
+  width: min(100%, 600px);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  padding: 0 16px;
+  border-radius: 4px;
+  background: var(--paper);
+  color: var(--card-ink);
+}
+
+.row summary {
+  min-height: 44px;
+  padding-block: 10px;
+  cursor: pointer;
+  font-size: 20px;
+  line-height: 24px;
+  font-variant-numeric: tabular-nums;
+}
+
+.row[open] {
+  padding-bottom: 12px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card,
+  .inner,
+  .front,
+  .back {
+    transition: none;
+  }
+
+  .card:not([data-under]) {
+    cursor: auto;
+    touch-action: auto;
+  }
+}

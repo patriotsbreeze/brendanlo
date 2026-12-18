@@ -132,6 +132,22 @@
   font-size: 16px;
 }
 
+/* ping (Index.tsx): the bot's line takes the band's colors for one beat.
+ * Its side padding sits in a negative margin, so nothing moves. */
+.t3[data-ping] {
+  margin-inline: -8px;
+  padding-inline: 8px;
+}
+
+.t3[data-pong] {
+  background: var(--pf);
+  color: var(--pi);
+}
+
+.t3[data-pong] a {
+  color: inherit;
+}
+
 /* ---------- footer ---------- */
 
 .footer {

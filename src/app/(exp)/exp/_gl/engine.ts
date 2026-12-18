@@ -9,16 +9,19 @@ import {
   WebGLRenderTarget,
 } from "three";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
-import type { Bleed, FrameInfo, GlScene, SceneCfg, SceneCtx, SceneId } from "./types";
-import { createCity } from "./city";
-import { createCourt } from "./court";
-import { createViz } from "./viz";
+import type { Bleed, FrameInfo, GlScene, Rect, SceneCfg, SceneCtx, SceneId, SpotShow } from "./types";
+import { later } from "./later";
 
 /* The page's one WebGL renderer. Theater loads it, with show.ts, after idle
- * (a bare import() in an effect; it and the scenes are the only code that
+ * (a bare import() in an effect; it and kit.ts are the only code that
  * imports three, so three is its own lazy chunk); show.ts creates the
  * engine once and attaches its canvas to whichever 3d box is shown.
  * Switching boxes moves the canvas; there is never a second context.
+ *
+ * Each scene is a chunk of its own one level further down, loaded by
+ * later.ts the first time its box is shown, so a visitor fetches only the
+ * scenes they look at (spec-final 5: this group <= 146 KB gzip, each scene's
+ * chunks capped on their own; scripts/exp-3d-check.mjs check 6).
  *
  * Renders on demand: a frame only when an input, a texture or a spring asks
  * for one, and none at rest. Frame pacing backs off the pixel ratio when
@@ -53,15 +56,32 @@ export interface Engine {
   canvas: HTMLCanvasElement;
   /** Can this engine draw that scene? */
   supports(id: SceneId): boolean;
-  attach(box: HTMLElement, cfg: SceneCfg, o: { arrive: boolean }): Promise<boolean>;
+  /** arrive: the settle of a switch between two 3d stages; from: the last
+   * phone's screen rect in this box's px, for the carry (spec-final 3.4) */
+  attach(box: HTMLElement, cfg: SceneCfg, o: { arrive: boolean; from?: Rect }): Promise<boolean>;
   detach(): void;
+  /** The grab's offset (hands.ts), -1..1 of the scene's range; null is none. */
   point(nx: number | null, ny: number | null): void;
+  /** Let go: drive gives the offset each frame until it says null (the
+   * grab's settle). null is a grab starting: it stops the settle where it
+   * is, and until the next hand() each frame a move draws is followed by a
+   * probe, a frame callback that draws nothing, so the backoff samples how
+   * soon the device could draw again (a held grab's frames come one a
+   * move, never in a run, and a slow move's gaps say nothing). */
+  hand(drive: ((dt: number) => [number, number] | null) | null): void;
   scroll(p: number): void;
   step(id: SceneId, k: number): void;
   /** The shown scene's step action (pickle-ai: select the player); false
    * if that scene isn't the one shown, has none, or the step was left
    * before it finished. */
-  act(id: SceneId): Promise<boolean>;
+  act(id: SceneId): Promise<boolean | "more">;
+  /** A press on the shown scene's target (healthar's chest), if it is id. */
+  press(id: SceneId, down: boolean): void;
+  /** Box px to map units on the shown scene (sidewalk's tile), or null. */
+  pick(x: number, y: number): { x: number; y: number } | null;
+  /** Show or clear a spot check on that scene, shown or not (sidewalk);
+   * true once its scan has shown. */
+  spot(id: SceneId, s: SpotShow | null): Promise<boolean>;
   statuses(s: string[]): void;
   hover(x: number, y: number): string | null;
   resize(): void;
@@ -75,9 +95,10 @@ export interface Engine {
 
 type Factory = (ctx: SceneCtx, cfg: SceneCfg) => GlScene;
 const FACTORIES: Partial<Record<SceneId, Factory>> = {
-  vizweight: (ctx, cfg) => createViz(ctx, cfg as Extract<SceneCfg, { id: "vizweight" }>),
-  "pickle-ai": (ctx, cfg) => createCourt(ctx, cfg as Extract<SceneCfg, { id: "pickle-ai" }>),
-  sidewalk: (ctx, cfg) => createCity(ctx, cfg as Extract<SceneCfg, { id: "sidewalk" }>),
+  vizweight: later(() => import("./viz").then((m) => m.createViz)),
+  "pickle-ai": later(() => import("./court").then((m) => m.createCourt)),
+  sidewalk: later(() => import("./city").then((m) => m.createCity)),
+  healthar: later(() => import("./cpr").then((m) => m.createCpr)),
 };
 
 const LRU_MAX = 4;
@@ -238,6 +259,12 @@ export function createEngine(opts: EngineOpts): Engine {
   let current: GlScene | null = null;
   let attachGen = 0;
   let lastStatuses: string[] | null = null;
+  let drive: ((dt: number) => [number, number] | null) | null = null;
+  // a grab is held (hand(null) until hand(drive)); the next frame callback
+  // is its probe; a move asked for a frame since the last one
+  let held = false;
+  let probing = false;
+  let moved = false;
 
   function sceneFor(cfg: SceneCfg): GlScene {
     let s = scenes.get(cfg.id);
@@ -273,6 +300,15 @@ export function createEngine(opts: EngineOpts): Engine {
   function tick(now: number) {
     raf = 0;
     if (!current || w < 2 || h < 2) return;
+    if (probing) {
+      probing = false;
+      if (!moved) {
+        if (!hitch) sample(now - prevNow);
+        last = 0;
+        return;
+      }
+    }
+    moved = false;
     const dt = last ? Math.min(0.05, (now - last) / 1000) : 1 / 60;
     const continuing = last !== 0;
     last = now;
@@ -280,8 +316,16 @@ export function createEngine(opts: EngineOpts): Engine {
     info.reset();
     const tex0 = info.memory.textures;
     const prog0 = info.programs?.length ?? 0;
+    // the grab's settle, before the scene's own springs
+    let driven = false;
+    if (drive) {
+      const r = drive(dt);
+      current.point(r?.[0] ?? null, r?.[1] ?? null);
+      if (r) driven = true;
+      else drive = null;
+    }
     // update may draw into a scene's render target (pickle-ai's phone view)
-    const moving = current.update(dt);
+    const moving = current.update(dt) || driven;
     renderer.render(current.scene, current.camera);
     frames++;
     opts.onFrame(current.frame(w, h));
@@ -289,7 +333,13 @@ export function createEngine(opts: EngineOpts): Engine {
     hitch = info.memory.textures !== tex0 || (info.programs?.length ?? 0) !== prog0;
     prevNow = now;
     if (moving) invalidate();
-    else last = 0;
+    else {
+      last = 0;
+      if (held) {
+        probing = true;
+        invalidate();
+      }
+    }
   }
 
   // Backoff (as /experimental's pin bed): of the last 45 frame intervals
@@ -364,6 +414,11 @@ export function createEngine(opts: EngineOpts): Engine {
     async attach(box, cfg, o) {
       const gen = ++attachGen;
       if (!FACTORIES[cfg.id]) return false;
+      const t0 = performance.now();
+      // a settle cut short leaves its scene in its own pose
+      if (drive) current?.point(null, null);
+      drive = null;
+      held = probing = false;
       const s = sceneFor(cfg);
       box.prepend(canvas);
       if (current !== s) current?.leave?.();
@@ -380,7 +435,9 @@ export function createEngine(opts: EngineOpts): Engine {
       // The settle starts once the textures are in, so a first visit (which
       // waits on the network) still gets it: its first frame is the one the
       // canvas fades in on.
-      if (o.arrive && !opts.reduced) s.arrive();
+      // The carry only if the scene was here at once: one that had to load
+      // arrives after the sweep, so it settles in place instead.
+      if (o.arrive && !opts.reduced) s.arrive(o.from && performance.now() - t0 < 100 ? o.from : undefined);
       // one frame now, with its textures, before the box goes live
       cancelAnimationFrame(raf);
       raf = 0;
@@ -393,12 +450,22 @@ export function createEngine(opts: EngineOpts): Engine {
       cancelAnimationFrame(raf);
       raf = 0;
       last = 0;
+      if (drive) current?.point(null, null);
+      drive = null;
+      held = probing = false;
       current?.leave?.();
       current = null;
       canvas.remove();
     },
     point(nx, ny) {
+      drive = null;
+      moved = true;
       current?.point(nx, ny);
+    },
+    hand(d) {
+      drive = d;
+      held = !d;
+      if (d) invalidate();
     },
     scroll(p) {
       current?.scroll(p);
@@ -416,14 +483,20 @@ export function createEngine(opts: EngineOpts): Engine {
       if (!s || s.id !== id || !s.act) return false;
       return s.act();
     },
+    press(id, down) {
+      if (current?.id === id) current.press?.(down);
+    },
+    pick: (x, y) => current?.pick?.(x, y) ?? null,
+    spot: (id, s) => scenes.get(id)?.spot?.(s) ?? Promise.resolve(false),
     statuses(st) {
       lastStatuses = st;
       // a scene not on screen takes the new heights at once
       scenes.forEach((s) => s.statuses?.(st, s !== current));
     },
     hover(x, y) {
+      // -1 is nothing; a scene may number other things below it (sidewalk's carts)
       const i = current?.hover?.(x, y) ?? -1;
-      return i >= 0 ? (current?.readout?.(i) ?? null) : null;
+      return i !== -1 ? (current?.readout?.(i) ?? null) : null;
     },
     resize,
     setPaused(p) {

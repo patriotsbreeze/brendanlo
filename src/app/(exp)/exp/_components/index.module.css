@@ -38,6 +38,8 @@
 /* ---------- rows ---------- */
 
 .row {
+  /* positioned, so it paints over the band (below) */
+  position: relative;
   display: block;
   min-height: 76px;
   padding: 14px 20px;
@@ -101,6 +103,71 @@
 .index:not([data-js]) .item:has(> .stage:target) > .row {
   background: var(--bf, var(--f));
   color: var(--bi, var(--i));
+}
+
+/* With JS on desktop the band is one div behind the rows that glides to
+ * the active one and takes its field (Index.tsx sets --by --bh --bc): a
+ * full-bleed rectangle, no radius, no shadow. transform and its color
+ * only, 200 ms. Without JS (or on a phone) each row wears its own. */
+.band {
+  display: none;
+}
+
+@media (min-width: 960px) {
+  .index[data-js] .band {
+    display: block;
+    position: absolute;
+    grid-column: 1;
+    grid-row: 1;
+    left: 0;
+    right: 0;
+    top: 0;
+    height: 1px;
+    transform-origin: 0 0;
+    transform: translateY(var(--by, 0px)) scaleY(var(--bh, 0));
+    background-color: var(--bc, transparent);
+    pointer-events: none;
+    transition:
+      transform 200ms ease-out,
+      background-color 200ms ease-out;
+  }
+
+  .index[data-js] .band[data-snap] {
+    transition: none;
+  }
+
+  .index[data-js] .row[aria-current="true"] {
+    background: transparent;
+  }
+
+  /* The rows' ink never fades (round-5 review R2: a fade left the leaving
+   * row white on white mid-glide). A row the band leaves takes the page's
+   * ink at once; the row it goes to takes the band's ink when it lands. */
+  .index[data-js] .row[aria-current="true"] {
+    transition: color 0s linear 200ms;
+  }
+
+  /* browsing (Index: a switch within 1.5 s of the last): 140 ms, as the
+   * sweep, so nothing is still moving when the next row comes */
+  .index[data-js][data-browse] .band {
+    transition-duration: 140ms;
+  }
+
+  .index[data-js][data-browse] .row[aria-current="true"] {
+    transition-delay: 140ms;
+  }
+
+  /* a snapped band (first paint, memory, a resize) lands with its ink */
+  .index[data-js]:has(> .band[data-snap]) .row {
+    transition: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .index[data-js] .band,
+  .index[data-js] .row {
+    transition: none;
+  }
 }
 
 /* ---------- stages ---------- */
@@ -217,8 +284,15 @@
   .index:not([data-js]) .stage:target,
   .index:not([data-js]):not(:has(.stage:target)) .stage[data-default],
   .index[data-js]:not(:has(.stage[data-active])) .stage[data-default],
-  .stage[data-active] {
+  .stage[data-active],
+  .stage[data-leaving] {
     display: grid;
+  }
+
+  /* The sweep (Index.tsx): the stage being left stays under the one
+   * coming in until the line reaches the bottom. */
+  .stage[data-active] {
+    z-index: 1;
   }
 
   /* Without JS and with nothing targeted, the default row wears the band. */
@@ -247,6 +321,12 @@
     align-content: normal;
   }
 
+  /* A paper row with no figure yet (proteus): the page's own paper, so a
+   * hairline in the muted ink (exp.css --muted) keeps it off the rows. */
+  .stage[data-paper] {
+    box-shadow: inset 1px 0 0 var(--muted);
+  }
+
   /* A figure under its line, set as a title; links (and sources) under. */
   .stage[data-arrange="title"] {
     grid-template-columns: auto minmax(0, 1fr);
@@ -272,6 +352,28 @@
     font-size: 28px;
     line-height: 34px;
     text-wrap: balance;
+  }
+}
+
+/* The sweep's line: 2 px in the stage's own scan color (--sc, the app's;
+ * else its ink), riding the edge of the uncovered part (Index.tsx animates
+ * it with the stage's clip-path). */
+.stage[data-entering]::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 2px;
+  z-index: 3;
+  background: var(--sc, var(--i));
+  transform: translateY(-2px);
+  pointer-events: none;
+}
+
+@media (max-width: 959px) {
+  .stage[data-entering] {
+    position: relative;
   }
 }
 
@@ -318,14 +420,43 @@
   padding-bottom: 4px;
 }
 
+/* One real commit (page.tsx Bar): its time in the body face, its subject
+ * in mono, linked to the commit (a 44 px target). */
+.commit {
+  font-size: 16px;
+  line-height: 22px;
+  padding-block: 4px;
+}
+
+.commit a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4em;
+  min-height: 44px;
+  color: inherit;
+}
+
+.commit code {
+  font-family: var(--mono);
+  font-size: 15px;
+}
+
 @container (min-width: 700px) {
-  /* Line on the left; links, then sources, on the right. */
+  /* Line on the left; links, then sources, then the commit, on the right. */
   .stage:not([data-whole]) > .bar {
     grid-template-columns: minmax(0, 46ch) minmax(0, 1fr);
   }
 
   .stage:not([data-whole]) > .bar > .line {
     grid-row: 1 / span 2;
+  }
+
+  .stage:not([data-whole]) > .bar:has(> .commit) > .line {
+    grid-row: 1 / span 3;
+  }
+
+  .stage:not([data-whole]) > .bar > .commit {
+    grid-column: 2;
   }
 }
 
@@ -429,6 +560,15 @@
 
 .frameBox {
   width: 100%;
+}
+
+/* healthar's 3d box inside its video's facade: the wrapper takes the stage's
+ * first row as the box would on its own, and the iframe the same place. */
+.vbox {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+  min-width: 0;
+  min-height: 0;
 }
 
 .frame {

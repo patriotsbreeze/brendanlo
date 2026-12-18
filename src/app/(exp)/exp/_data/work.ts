@@ -60,9 +60,9 @@ export const ROWS: Row[] = [
     when: "nov 2026",
     year: 2026,
     name: "healthar",
-    line: "a phone app that talks a bystander through cardiac arrest, listening and watching through gemini live. four of us. it’s a simulation demo. it can’t call 911 and isn’t clinically validated. the two arrest screens shown are rebuilt in html from its swiftui code, since it only runs on an iphone.",
+    line: "a phone app that talks a bystander through cardiac arrest, listening and watching through gemini live. four of us. it’s a simulation demo. it can’t call 911 and isn’t clinically validated. the stage is a 3d manikin stand-in with the app’s screens rebuilt from its swiftui.",
     links: [{ label: "repo", href: "https://github.com/patriotsbreeze/HealthAR" }],
-    src: "patriotsbreeze/HealthAR README, SAFETY.md; 197 commits by 4 people 2026-11-05..15; screens rebuilt from App/Views (MainScreen, CommandDeck, StepRows, Buttons, DesignSystem), App/Core/Debug/StagedVision.swift, clinical/phrases.v1.json and adult_arrest.v1.json at 9ec85ee",
+    src: "patriotsbreeze/HealthAR README, SAFETY.md; 197 commits by 4 people 2026-11-05..15; screens rebuilt from App/Views (MainScreen, CommandDeck, StepRows, Buttons, DesignSystem), App/Core/Debug/StagedVision.swift, clinical/phrases.v1.json (push_hard, rate_faster, rate_slower, keep_going, start_compressions) and adult_arrest.v1.json, TorsoMap.swift (alongTorso 0.22, radiusFraction 0.14, unvalidated), ClickGenerator.swift:9 (110 a minute), CompressionRate.swift:96 (100...120) at 9ec85ee; demo video youtube VWvoNlnVP4U, the link brendan gave",
   },
   {
     when: "nov 2026",
@@ -95,13 +95,21 @@ export const ROWS: Row[] = [
     when: "jul 2026",
     year: 2026,
     name: "pickle-ai",
-    line: "grades your pickleball form from a video of a game. 25 days from first commit to the app store.",
+    line: "grades your pickleball form from a video of a game. 25 days from first commit to the app store. 100+ users so far.",
     links: [
       { label: "on the app store", href: "https://apps.apple.com/app/id6799509159" },
       { label: "pickle-ai.app", href: "https://pickle-ai.app" },
       { label: "more above", href: "#pickle-ai" },
     ],
-    src: "patriotsbreeze/Pickleball-AI (private): init 2026-07-31, HANDOFF.md:74 released 2026-08-25",
+    src: "patriotsbreeze/Pickleball-AI (private): init 2026-07-31, HANDOFF.md:74 released 2026-08-25; 100+ users: brendan, in chat, 2026-12-18",
+  },
+  {
+    when: "2026",
+    year: 2026,
+    name: "proteus",
+    line: "an icml 2026 workshop poster: predicts how post-translational modifications change a drug's binding. 88.9% direction accuracy on 17 drugs it hadn't seen.",
+    links: [{ label: "openreview", href: "https://openreview.net/forum?id=wZVHPYvc65" }],
+    src: "openreview abstract for wZVHPYvc65 (fm4ls, icml 2026), held as airas-org/airas-papers-db data/fm4ls/2026.json; the pdf was not read (openreview refused it from where this was built)",
   },
   {
     when: "jul 2026",
@@ -168,7 +176,7 @@ export const ROWS: Row[] = [
       { label: "repo", href: "https://github.com/patriotsbreeze/hoohacksv2" },
       { label: "more above", href: "#resource" },
     ],
-    src: "patriotsbreeze/hoohacksv2 components/CameraCapture.tsx, AIConfirmation.tsx, MapBox.tsx, lib/ai.ts; the stage's screens are the app at 913e44b run locally with gemini and supabase stubbed",
+    src: "patriotsbreeze/hoohacksv2 components/CameraCapture.tsx, AIConfirmation.tsx, MapBox.tsx, lib/ai.ts; the stage's screens are the app at 913e44b run locally with gemini and supabase stubbed; the map and claim screens are the same run with the deploy's public mapbox token in the local env file only (round 5), the 4 test posts placed at uva buildings typed into the draft's location field",
   },
   {
     when: "sep 2025",
@@ -256,7 +264,7 @@ export const ROWS: Row[] = [
     name: "force network",
     line: "co-founder and software lead since i was 14. a linux hosting hub for 100+ game servers, with docker tooling and bandwidth for 800+ users.",
     links: [{ label: "forcenetwork.cloud", href: "https://forcenetwork.cloud" }],
-    src: "resume (co-founder & software lead, 2022 – present)",
+    src: "resume (co-founder & software lead, 2022 – present, 100+ game servers, 800+ users); brendan, in chat, 2026-12-18 (\"800 users\"); the stage is forcenetwork.cloud captured 2026-12-18 at 1440 and 390 with its cookie banner accepted",
   },
 
   // 2020 ---------------------------------------------------------------

@@ -4,17 +4,38 @@ import type { PerspectiveCamera, RenderTargetOptions, Scene, Texture, WebGLRende
  * page side only ever imports types from here, so three stays in the lazy
  * engine chunk. */
 
-export type SceneId = "vizweight" | "pickle-ai" | "sidewalk";
+export type SceneId = "vizweight" | "pickle-ai" | "sidewalk" | "healthar";
 
 export type Screens = { big: string; small: string }[];
 
 /** What a box hands the engine: serializable, strings and numbers only. */
 export type SceneCfg =
-  | { id: "vizweight"; screens: Screens; plate: string; start: number }
+  | {
+      id: "vizweight";
+      screens: Screens;
+      plate: string;
+      start: number;
+      /** the scan step's chrome atlas (scan.ts), by tier */
+      hud: { big: string; small: string };
+    }
   | { id: "pickle-ai"; screens: Screens; start: number; confirm: Screens[number] }
-  | { id: "sidewalk"; labels: Record<string, string> }; // status -> legend label (the hover readout)
+  // status -> legend label (the hover readout), and "cart": what a sample
+  // cart's pin says after its name
+  | { id: "sidewalk"; labels: Record<string, string> }
+  | { id: "healthar"; screens: Screens; start: number };
 
 export type Rect = { x: number; y: number; w: number; h: number }; // box px
+/** A spot check for the sidewalk scene (SpotCheck's exp-spot-show detail
+ * without its done()): the point in map units, the sample cart it came from
+ * if any (its index in sidewalk.json's vendors), every listed row within
+ * 120 m (i, distance in map units) and the nearest. */
+export type SpotShow = {
+  x: number;
+  y: number;
+  vendor: number | null;
+  matches: { i: number; d: number }[];
+  nearest: { i: number; d: number } | null;
+};
 /** How far the canvas runs past the box on each side, in px (desktop phone
  * stages: out to the stage's edges, so a court isn't cut at the box). The
  * scene composes for the box and draws the rest around it. */
@@ -38,7 +59,11 @@ export type FrameInfo = {
    * stand-in player, on the court and on the phone's screen), box px */
   taps?: Rect[];
   /** where a step's animation is (pickle-ai's tap step: wait, scan, ready,
-   * picked), written on the box as data-gl-state for tests and styles */
+   * picked; vizweight's scan step: find, top, tilt, oblique, processing;
+   * healthar: ask; wait, scan, dots, find, ring, ready, placed on hands;
+   * push, beat, pressing on push; sidewalk's spot check: dive, scan,
+   * answer, back),
+   * written on the box as data-gl-state for tests and styles */
   state?: string;
 };
 
@@ -62,8 +87,10 @@ export interface GlScene {
   hover?(x: number, y: number): number;
   /** The readout for a row. */
   readout?(i: number): string | null;
-  /** Start the arrival settle (desktop switch from another 3d stage). */
-  arrive(): void;
+  /** Start the arrival settle (desktop switch from another 3d stage).
+   * `from` (the carry, spec-final 3.4): the old scene's last projected screen
+   * rect, box px; none means the plain settle. */
+  arrive(from?: Rect): void;
   /** Advance springs by dt seconds; true while anything still moves. */
   update(dt: number): boolean;
   /** Pin anchors and the hit rect, in box px, after update(). */
@@ -72,8 +99,16 @@ export interface GlScene {
   showing(): string[];
   /** The step's action (pickle-ai: select the player). Settles true once
    * its animation has played, so the page can move to the next step, or
-   * false if the step was left first. */
-  act?(): Promise<boolean>;
+   * false if the step was left first; "more" when the step has another
+   * action to come (vizweight's scan: top view, then 45 degrees). */
+  act?(): Promise<boolean | "more">;
+  /** A press on the step's target, down then up (healthar's chest). */
+  press?(down: boolean): void;
+  /** Box px to map units, or null off the tile (sidewalk's check a spot). */
+  pick?(x: number, y: number): { x: number; y: number } | null;
+  /** Show a spot check, or clear it with null. Settles true once its scan
+   * has shown, false if it was replaced or cleared first. */
+  spot?(s: SpotShow | null): Promise<boolean>;
   /** The canvas moved to another box or left: let go of what only this
    * box's frames need (pickle-ai's render targets). */
   leave?(): void;

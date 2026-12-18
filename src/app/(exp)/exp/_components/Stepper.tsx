@@ -10,8 +10,7 @@ import s from "./stepper.module.css";
  * label jumps to it; arrow keys move between the radios natively. The frame
  * sits beside its labels and the stage's bar once the stage has room.
  * Frames other than the first shown are lazy, and the index makes them eager
- * once a pointer is over the stage. Two layouts: "panel" (healthar, its
- * rebuilt phone screens, beside their labels) and "wide" (resource, desktop
+ * once a pointer is over the stage. One layout, "wide" (resource, desktop
  * captures over their labels). `start` picks the screen shown first;
  * `video` makes the frames the box a <Facade> swaps its iframe into (the
  * caller wraps the stage in that Facade). A step's `crop`, the part of a
@@ -48,13 +47,13 @@ export default function Stepper({
 }: {
   name: string;
   steps: Step[];
-  layout: "panel" | "wide";
+  layout: "wide";
   start?: number;
   video?: boolean;
   children?: ReactNode;
 }) {
   const first = steps[0].img;
-  const sizes = layout === "wide" ? "(min-width: 960px) 860px, 100vw" : "(min-width: 960px) 780px, 100vw";
+  const sizes = "(min-width: 960px) 860px, 100vw";
   const frames = (
     <div className={s.frames} aria-hidden="true">
       {steps.map((st, k) => (
