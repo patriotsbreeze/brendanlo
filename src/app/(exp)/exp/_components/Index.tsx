@@ -14,7 +14,25 @@ import s from "./index.module.css";
  * Hover switches only after real mouse movement plus 70 ms on one row, so
  * wheel-scrolling under a still cursor changes nothing. Things inside a stage
  * that are mid-use (a zetamath round, sidewalk playing)
- * hold the stage with useLock; clicks, focus and keys still switch. */
+ * hold the stage with useLock; clicks, focus and keys still switch.
+ *
+ * The page layer (spec-final 3.4 and 3.5):
+ * - The band: one div behind the rows (desktop, with JS) that glides to the
+ *   active row and takes its field (--by --bh --bc), 200 ms.
+ * - The sweep, the page's one transition: on a desktop switch the stage
+ *   being left stays shown under the new one (data-leaving) while the new
+ *   one uncovers top-down under a 2 px line in its own scan color (--sc),
+ *   220 ms (140 ms with no carry while browsing, a switch within 1.5 s of
+ *   the last). A third row mid-sweep takes the in-flight stage's place at
+ *   the same point; nothing queues. "exp-swept" says it is done. A tier-2
+ *   stage opening on a phone gets the same sweep.
+ * - Memory: the last stage and each stage's step, in localStorage, read
+ *   back before first paint by the layout's inline script (a hash wins;
+ *   ?fresh ignores it). Nothing is said about it and nothing is sent.
+ * - ping (spec-final 3.6.4): "ping" typed anywhere but a text field gives
+ *   easyanswer's line in everything else (the 2020 discord bot that answers
+ *   ping with Pong) the band's colors for one beat, and a polite live
+ *   region says "Pong". No visible copy. */
 
 export type ClipHandle = { el: HTMLVideoElement | null; show(): void; autoplay(): void; pause(): void };
 
@@ -71,9 +89,19 @@ export function useClip(stage: string, handle: ClipHandle | null) {
 
 const WIDE = "(min-width: 960px)";
 const REDUCE = "(prefers-reduced-motion: reduce)";
+/** localStorage key; layout.tsx's inline script reads the same */
+const MEM = "exp:v1";
+type Mem = { v: 1; stage: string | null; steps: Record<string, number> };
+const SWEEP_MS = 220;
+const FAST_MS = 140;
+/** a switch this soon after the last is browsing */
+const BROWSE_MS = 1500;
+/** one beat at healthar's 110 a minute (facts.ts HEALTHAR.beat) */
+const BEAT_MS = 60_000 / 110;
 
 export default function Index({ rows, children }: { rows: number; children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
+  const pongRef = useRef<HTMLParagraphElement>(null);
   const [api] = useState(makeApi);
 
   useEffect(() => {
@@ -90,7 +118,60 @@ export default function Index({ rows, children }: { rows: number; children: Reac
       return ids.includes(h) ? h : null;
     };
 
-    let active: string | null = parse(window.location.hash) ?? ids[0];
+    const html = document.documentElement;
+    const band = root.querySelector<HTMLElement>("[data-band]");
+    const radiosOf = (id: string) =>
+      [...(stageOf(id)?.querySelectorAll<HTMLInputElement>(`input[type="radio"][name="${CSS.escape(id)}"]`) ?? [])];
+
+    // ---- memory (what the layout's script already applied before paint)
+    const mem: Mem = { v: 1, stage: null, steps: {} };
+    const fresh = /[?&]fresh\b/.test(window.location.search);
+    if (!fresh)
+      try {
+        const m = JSON.parse(localStorage.getItem(MEM) ?? "null");
+        if (m?.v === 1) {
+          if (typeof m.stage === "string" && ids.includes(m.stage)) mem.stage = m.stage;
+          for (const [id, k] of Object.entries(m.steps ?? {}))
+            // a step this stage has (round-5 review F5: 99 or -1 were kept)
+            if (ids.includes(id) && Number.isInteger(k) && (k as number) >= 0 && (k as number) < radiosOf(id).length)
+              mem.steps[id] = k as number;
+        }
+      } catch {}
+    const save = () => {
+      try {
+        localStorage.setItem(MEM, JSON.stringify(mem));
+      } catch {}
+    };
+    // each stage back on its step, before the engine starts (it reads the
+    // checked radio when it attaches)
+    for (const [id, k] of Object.entries(mem.steps)) {
+      const r = radiosOf(id)[k];
+      if (r && !r.checked) {
+        r.checked = true;
+        r.dispatchEvent(new Event("change", { bubbles: true }));
+      }
+    }
+    // a hash beats memory; memory's stage is a desktop thing (a phone shows
+    // every flagship, and a tier-2 one opening far down the page helps no one)
+    const last = !fresh && html.dataset.expLast && ids.includes(html.dataset.expLast) ? html.dataset.expLast : null;
+    let active: string | null = parse(window.location.hash) ?? (wide.matches ? last : null) ?? ids[0];
+
+    // ---- the band
+    const placeBand = (snap: boolean) => {
+      const row = active ? rowOf(active) : null;
+      if (!band) return;
+      if (snap) band.setAttribute("data-snap", "");
+      if (row && wide.matches) {
+        const cs = getComputedStyle(row);
+        band.style.setProperty("--by", `${row.offsetTop}px`);
+        band.style.setProperty("--bh", `${row.offsetHeight}`);
+        band.style.setProperty("--bc", cs.getPropertyValue("--bf").trim() || cs.getPropertyValue("--f").trim());
+      } else band.style.setProperty("--bh", "0");
+      if (snap) {
+        void band.offsetWidth;
+        band.removeAttribute("data-snap");
+      }
+    };
 
     const paint = () => {
       for (const id of ids) {
@@ -101,18 +182,111 @@ export default function Index({ rows, children }: { rows: number; children: Reac
       }
     };
 
+    // ---- the sweep
+    let sw: { a: Animation; l: Animation; old: string | null; to: string; dur: number; fast: boolean } | null = null;
+    let lastSwitch = -Infinity;
+    const finish = () => {
+      if (!sw) return;
+      if (sw.old) stageOf(sw.old)?.removeAttribute("data-leaving");
+      stageOf(sw.to)?.removeAttribute("data-entering");
+      sw = null;
+      root.dispatchEvent(new CustomEvent("exp-swept", { bubbles: true }));
+    };
+    const stop = () => {
+      sw?.a.cancel();
+      sw?.l.cancel();
+      finish();
+    };
+    /** Uncover `to` top-down from time t (ms) of a dur-long sweep. */
+    const run = (to: string, old: string | null, dur: number, t: number, fast: boolean, h: number) => {
+      const el = stageOf(to);
+      if (!el) return;
+      el.setAttribute("data-entering", fast ? "fast" : "");
+      const o: KeyframeAnimationOptions = { duration: dur, easing: "ease-out" };
+      const a = el.animate([{ clipPath: "inset(0 0 100% 0)" }, { clipPath: "inset(0)" }], o);
+      const l = el.animate([{ transform: "translateY(-2px)" }, { transform: `translateY(${h - 2}px)` }], {
+        ...o,
+        pseudoElement: "::after",
+      });
+      a.currentTime = t;
+      l.currentTime = t;
+      sw = { a, l, old, to, dur, fast };
+      a.finished.then(
+        () => {
+          if (sw?.a === a) finish();
+        },
+        () => {},
+      );
+    };
+    // desktop: called before paint, so show.ts sees data-leaving and
+    // data-entering when the stages' clips hear of the switch
+    const sweepTo = (prev: string | null, id: string | null) => {
+      const now = performance.now();
+      const fast = now - lastSwitch < BROWSE_MS;
+      lastSwitch = now;
+      // browsing: the band and the rows' colors keep the sweep's 140 ms
+      root.toggleAttribute("data-browse", fast);
+      const h = window.innerHeight;
+      if (sw) {
+        // mid-sweep: the first stage stays under the line, and this one takes
+        // the in-flight one's place where the line is
+        const { old, dur, fast: f } = sw;
+        const t = Number(sw.a.currentTime ?? 0);
+        sw.a.cancel();
+        sw.l.cancel();
+        stageOf(sw.to)?.removeAttribute("data-entering");
+        if (!id || id === old) {
+          sw.to = id ?? sw.to;
+          finish();
+          return;
+        }
+        run(id, old, dur, t, f, h);
+        return;
+      }
+      if (!prev || !id) return;
+      stageOf(prev)?.setAttribute("data-leaving", "");
+      run(id, prev, fast ? FAST_MS : SWEEP_MS, 0, fast, h);
+    };
+
     const activate = (id: string | null) => {
       if (id === active) return;
+      if (id) warmShown(id);
       const prev = active;
       active = id;
+      const motion = !reduce.matches;
+      if (wide.matches && motion) sweepTo(prev, id);
+      else stop();
       paint();
+      placeBand(!motion);
       if (prev) api.clips.get(prev)?.pause();
       if (id) api.clips.get(id)?.show();
       if (id && wide.matches && !reduce.matches) api.clips.get(id)?.autoplay();
+      if (id) {
+        mem.stage = id;
+        save();
+      }
     };
 
     paint();
     root.dataset.js = "";
+    placeBand(true);
+    // the script's pre-paint stage has been handed to data-active
+    delete html.dataset.expLast;
+    const bandRo = new ResizeObserver(() => placeBand(true));
+    bandRo.observe(root);
+
+    // a step moved (a radio, or StepAct moving on): kept as that stage's
+    const onStep = (e: Event) => {
+      const t = e.target as HTMLInputElement;
+      if (t.type !== "radio") return;
+      const st = t.closest<HTMLElement>("section[data-stage]")?.dataset.stage;
+      if (!st || t.name !== st) return;
+      const k = radiosOf(st).indexOf(t);
+      if (k < 0) return;
+      mem.steps[st] = k;
+      save();
+    };
+    root.addEventListener("change", onStep);
     if (active) api.clips.get(active)?.show();
     if (active && wide.matches && !reduce.matches) api.clips.get(active)?.autoplay();
 
@@ -133,6 +307,27 @@ export default function Index({ rows, children }: { rows: number; children: Reac
       for (const img of all ? [...imgs] : [imgs[0]]) img.loading = "eager";
     };
     let warmed = false;
+    // The screen a phone stage opens on (its checked radio's): until it is
+    // in, the CSS phone the sweep uncovers is a black slab (round-5 review
+    // R3). Other stages: their first image, as warm().
+    const warmShown = (id: string) => {
+      const st = stageOf(id);
+      const screens = st?.querySelectorAll<HTMLImageElement>('[role="group"] img');
+      const k = radiosOf(id).findIndex((r) => r.checked);
+      const img = screens?.length && k >= 0 ? screens[k] : null;
+      if (img) {
+        if (img.loading === "lazy") img.loading = "eager";
+      } else warm(st);
+    };
+    // desktop: each flagship's shown screen once the page is idle, so a
+    // keyboard or click switch (no row hover to warm it) never uncovers an
+    // empty phone
+    const idle = (fn: () => void) =>
+      typeof window.requestIdleCallback === "function"
+        ? window.requestIdleCallback(fn, { timeout: 3000 })
+        : window.setTimeout(fn, 1500);
+    if (wide.matches)
+      idle(() => root.querySelectorAll<HTMLElement>('[data-tier="1"] > section[data-stage]').forEach((st) => warmShown(st.dataset.stage!)));
 
     let timer = 0;
     const onMove = (e: PointerEvent) => {
@@ -190,6 +385,9 @@ export default function Index({ rows, children }: { rows: number; children: Reac
         activate(active === id ? null : id);
         const after = row.getBoundingClientRect().top;
         window.scrollBy(0, after - before);
+        // the stage it opened comes in under its scan line
+        const st = active === id ? stageOf(id) : null;
+        if (st && !reduce.matches) run(id, null, SWEEP_MS, 0, false, st.clientHeight);
       }
       // The row's own href form: it targets the stage, so the URL also works
       // reloaded on a phone and with no JS. A closed accordion drops it.
@@ -225,6 +423,36 @@ export default function Index({ rows, children }: { rows: number; children: Reac
         if (st) rowOf(st.dataset.stage!)?.focus();
       }
     };
+
+    // ---- ping
+    let typed = "";
+    let pong = 0;
+    const onType = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey || e.key.length !== 1) return;
+      const t = e.target as Element;
+      if (t.closest?.("input, textarea, select, [contenteditable]:not([contenteditable=false])")) return;
+      typed = (typed + e.key.toLowerCase()).slice(-4);
+      if (typed !== "ping") return;
+      typed = "";
+      const el = document.querySelector<HTMLElement>("[data-ping]");
+      const said = pongRef.current;
+      if (!el || !said) return;
+      // the band's field and ink: the active row's (the band's own --bc)
+      const row = active ? rowOf(active) : null;
+      const cs = row ? getComputedStyle(row) : null;
+      const f = (cs?.getPropertyValue("--bf") || cs?.getPropertyValue("--f") || "").trim();
+      const i = (cs?.getPropertyValue("--bi") || cs?.getPropertyValue("--i") || "").trim();
+      // with no active row, the page's own ink and paper (exp.css --ink, --paper)
+      el.style.setProperty("--pf", f || "#121821");
+      el.style.setProperty("--pi", i || "#ffffff");
+      el.setAttribute("data-pong", "");
+      window.clearTimeout(pong);
+      pong = window.setTimeout(() => el.removeAttribute("data-pong"), BEAT_MS);
+      // emptied first, so a second ping is said again
+      said.textContent = "";
+      window.setTimeout(() => (said.textContent = "Pong"), 50);
+    };
+    document.addEventListener("keydown", onType);
 
     root.addEventListener("pointermove", onMove);
     root.addEventListener("pointerleave", onLeave);
@@ -264,15 +492,23 @@ export default function Index({ rows, children }: { rows: number; children: Reac
       root.removeEventListener("focusin", onFocus);
       root.removeEventListener("click", onClick);
       root.removeEventListener("keydown", onKey);
+      root.removeEventListener("change", onStep);
+      bandRo.disconnect();
+      sw?.a.cancel();
+      sw?.l.cancel();
       io.disconnect();
       document.removeEventListener("visibilitychange", onHide);
+      document.removeEventListener("keydown", onType);
+      window.clearTimeout(pong);
     };
   }, [api]);
 
   return (
     <Ctx.Provider value={api}>
       <div ref={ref} className={s.index} style={{ "--rows": rows } as CSSProperties}>
+        <div className={s.band} data-band aria-hidden="true" />
         {children}
+        <p ref={pongRef} className="visually-hidden" aria-live="polite" />
       </div>
     </Ctx.Provider>
   );

@@ -1,13 +1,22 @@
 import type { StaticImageData } from "next/image";
-import { TRICKS } from "../../../(zetamath)/zetamath/_lib/tricks";
+import { OP_SIGN, show } from "../../../(zetamath)/zetamath/_lib/problems";
+import { exampleProblem, TRICKS } from "../../../(zetamath)/zetamath/_lib/tricks";
 import blog2020 from "../_img/blog-2020.webp";
 import blog2020top from "../_img/blog-2020-top.webp";
 import exitplanRegister from "../_img/exitplan-register.webp";
+import fcDesigned from "../_img/force-designed.webp";
+import fcDesignedC from "../_img/force-designed-crop.webp";
+import fcHome from "../_img/force-home.webp";
+import fcHomeC from "../_img/force-home-crop.webp";
 import figDva from "../_img/fig-dva.webp";
 import figMonops from "../_img/fig-monops.webp";
 import figRbac from "../_img/fig-rbac.webp";
-import health1 from "../_img/healthar-01-ask.webp";
-import health2 from "../_img/healthar-02-hands.webp";
+import harAsk1 from "../_img/healthar-ask-1024.webp";
+import harAsk2 from "../_img/healthar-ask-2048.webp";
+import harHands1 from "../_img/healthar-hands-1024.webp";
+import harHands2 from "../_img/healthar-hands-2048.webp";
+import harPush1 from "../_img/healthar-push-1024.webp";
+import harPush2 from "../_img/healthar-push-2048.webp";
 import pkDrill1 from "../_img/pickle-drill-card-1024.webp";
 import pkDrill2 from "../_img/pickle-drill-card-2048.webp";
 import pkHome1 from "../_img/pickle-home-rating-1024.webp";
@@ -16,11 +25,13 @@ import rsStart from "../_img/resource-01-start.webp";
 import rsSnap from "../_img/resource-02-snap.webp";
 import rsDraft from "../_img/resource-03-draft.webp";
 import rsClaim from "../_img/resource-04-claim.webp";
+import rsMap from "../_img/resource-map.webp";
 import rsCredits from "../_img/resource-05-credits.webp";
 import rsStartC from "../_img/resource-01-start-crop.webp";
 import rsSnapC from "../_img/resource-02-snap-crop.webp";
 import rsDraftC from "../_img/resource-03-draft-crop.webp";
 import rsClaimC from "../_img/resource-04-claim-crop.webp";
+import rsMapC from "../_img/resource-map-crop.webp";
 import rsCreditsC from "../_img/resource-05-credits-crop.webp";
 import pkConfirm1 from "../_img/pickle-confirm-1024.webp";
 import pkConfirm2 from "../_img/pickle-confirm-2048.webp";
@@ -33,11 +44,16 @@ import pkFix2 from "../_img/pickle-shot-section-2048.webp";
 import vizAnswer1 from "../_img/vizweight-answer-1024.webp";
 import vizAnswer2 from "../_img/vizweight-answer-2048.webp";
 import vizConfirm1 from "../_img/vizweight-confirm-1024.webp";
+import vizHud1 from "../_img/vizweight-scan-hud-1024.webp";
+import vizHud2 from "../_img/vizweight-scan-hud-1536.webp";
+import vizScan1 from "../_img/vizweight-scan-1024.webp";
+import vizScan2 from "../_img/vizweight-scan-2048.webp";
 import vizConfirm2 from "../_img/vizweight-confirm-2048.webp";
 import vizWeigh1 from "../_img/vizweight-weigh-1024.webp";
 import vizWeigh2 from "../_img/vizweight-weigh-2048.webp";
-import { CAPTURED, PICKLE, RESOURCE_APP, TIER2, VIZ } from "./facts";
+import { CAPTURED, FORCE, HEALTHAR, PICKLE, PROTEUS, RESOURCE_APP, SIDEWALK, TIER2, VIZ } from "./facts";
 import { PUBLICATIONS } from "./resume";
+import type { VersusData } from "../_components/Versus";
 import { ROWS } from "./work";
 import sidewalk from "./sidewalk.json";
 
@@ -70,9 +86,22 @@ export type DeviceStep = {
   alt: string;
   note?: string; // a line shown under the step labels while this step is checked
   /** The step's action, a button under the labels (pickle-ai: select the
-   * player); done is what a screen reader hears once it has happened. */
-  act?: { label: string; done: string };
+   * player); done is what a screen reader hears once it has happened. then:
+   * a second action on the same step (vizweight's scan: the top view, then
+   * 45 degrees), its label and what is said once it has happened. */
+  act?: { label: string; done: string; then?: { label: string; done: string } };
+  /** healthar's push step: a push button and the rate it reads back (PushPad) */
+  push?: true;
 };
+
+/** One of zetamath's trick cards, as strings: the trick's own example on
+ * the face, its title and its own worked steps on the back. Computed here,
+ * on the server, from (zetamath)/zetamath/_lib/tricks.ts, so the client
+ * ships strings and never the tricks code. */
+export type DeckCard = { id: string; sign: string; problem: string; answer: number; title: string; steps: string[] };
+
+/** A video that "watch the demo here" swaps in over the stage (Facade.tsx). */
+export type Video = { href: string; embed: string; title: string; preconnect: string };
 
 /** A label pinned to a point on a phone stage (Pins.tsx). */
 export type Pin = {
@@ -85,26 +114,38 @@ export type Pin = {
 export type Media =
   | {
       type: "device";
-      scene: "vizweight" | "pickle-ai";
+      scene: "vizweight" | "pickle-ai" | "healthar";
       steps: DeviceStep[];
       start: number;
       pins: Pin[];
       /** pickle-ai: the app's "Is this you?" screen, which the 3d phone
        * shows after its tap step's selection (_gl/tap.ts) */
       confirm?: { img: StaticImageData; small: StaticImageData };
+      /** vizweight: the scan step's chrome, five states in one atlas
+       * (_gl/scan.ts), rebuilt from ScanView.swift; img for the high tier */
+      hud?: { img: StaticImageData; small: StaticImageData };
+      /** healthar: its demo, swapped in for the whole box */
+      video?: Video;
     }
   | {
       type: "stepper";
-      /** "panel": the frame beside its labels (a tall render); "wide": a
-       * desktop capture over its labels. */
-      layout: "panel" | "wide";
+      /** "wide": a desktop capture over its labels. */
+      layout: "wide";
       steps: Step[];
       start?: number;
       /** A video that "watch the demo here" swaps in over the frames. */
-      video?: { href: string; embed: string; title: string; preconnect: string };
+      video?: Video;
     }
-  | { type: "sidewalk" }
-  | { type: "zeta" }
+  | {
+      type: "sidewalk";
+      /** A video that "watch the demo here" swaps in over the map. */
+      video?: Video;
+    }
+  /** zetamath: its trick cards as a deck (Deck.tsx), and "play a round"
+   * swaps in the real round (ZetaRound.tsx) */
+  | { type: "deck"; cards: DeckCard[] }
+  /** a paper row with no figure to show yet: the line is the stage's title */
+  | { type: "paper" }
   | { type: "lift"; img: StaticImageData; alt: string; full?: StaticImageData }
   | { type: "clip"; clip: Clip; caption?: string };
 
@@ -119,9 +160,14 @@ export type Project = {
   i: string;
   /** The row's band when it differs from the stage. */
   band?: [bg: string, fg: string];
+  /** The scan line a switch to this stage draws (spec-final 3.4), the app's
+   * own scan color; without one, the stage's ink. */
+  sc?: string;
   /** "title": the line sits over the media as its title, links under it. */
   arrange?: "title";
   line: string;
+  /** Two flat bars over the line (vizweight against cal ai, Versus.tsx). */
+  vs?: VersusData;
   links: Link[];
   sources?: string;
   kind: Media;
@@ -147,29 +193,55 @@ export const PROJECTS: Project[] = [
     when: "jun 2026",
     f: "#f29900", // calorie-ring orange, sampled from vizweight/shot-answer-full.webp
     i: "#0f1e3d", // 7.33:1 on it
-    line: `on ${VIZ.meals} meals weighed on a kitchen scale (our own test), cal ai was off ${VIZ.calAiOff} kcal a meal, vizweight ${VIZ.vizOff}. first author on the paper, in submission.`,
+    sc: "#0a6cff", // the site's scan line, VizWeight docs/css/site.css:34 (--scan), viz.ts SCAN
+    // TECHNICAL.md:5, "the scan only decides how that mass splits among the foods"
+    line: "a lidar scan splits the weighed plate among its foods. first author on the paper.",
+    // the headline numbers only (NOTES-brendan 3); the rest stay in facts.ts VIZ
+    vs: {
+      label: "kcal off a meal",
+      rows: [
+        { name: "cal ai", v: VIZ.calAiOff },
+        { name: "vizweight", v: VIZ.vizOff },
+      ],
+      note: `our own test, ${VIZ.meals} meals, paper in submission.`,
+    },
     links: [
       { label: "app store", href: "https://apps.apple.com/app/id6811005278" },
       { label: "the site", href: "https://patriotsbreeze.github.io/VizWeight/" },
       { label: "repo", href: "https://github.com/patriotsbreeze/VizWeight" },
     ],
-    sources: `simulator renders from the repo, status bar as captured. ${CAPTURED.vizPlate} is the weigh screen’s plate. test numbers from technical.md. needs an iphone 12 pro or newer for lidar.`,
+    sources: `simulator renders from the repo. scan is its scan screen rebuilt from code on a 3d plate, depth counting the drawn dots. ${CAPTURED.vizPlate} g from the weigh screen, tests from technical.md.`,
     kind: {
       type: "device",
       scene: "vizweight",
-      start: 2,
+      // the app's own order (ConsumedFlowView.swift:41-104): scan, confirm
+      // the names, weigh; it opens on the scan
+      start: 0,
       steps: [
         {
-          label: "weigh",
-          img: vizWeigh2,
-          small: vizWeigh1,
-          alt: `vizweight’s before-eating screen: the whole plate, food and all, weighed at ${CAPTURED.vizPlate} g`,
+          label: "scan",
+          // rendered once from the 3d scene: the phone's camera over the plate
+          // at the top view, under the scan screen rebuilt from ScanView.swift
+          img: vizScan2,
+          small: vizScan1,
+          alt: "vizweight’s scan screen, its camera over the test plate from above, the drawn blue dots on the apple and banana, and its capture top view button",
+          act: {
+            label: "capture the top view",
+            done: "top view captured",
+            then: { label: "capture at 45°", done: "scan finished" },
+          },
         },
         {
           label: "confirm",
           img: vizConfirm2,
           small: vizConfirm1,
           alt: "vizweight’s confirm screen: raw banana kept, and raw red apple picked over gemini’s first guess, pear",
+        },
+        {
+          label: "weigh",
+          img: vizWeigh2,
+          small: vizWeigh1,
+          alt: `vizweight’s before-eating screen: the whole plate, food and all, weighed at ${CAPTURED.vizPlate} g`,
         },
         {
           label: "answer",
@@ -180,12 +252,16 @@ export const PROJECTS: Project[] = [
       ],
       pins: [
         // "plate before" + 359 g: VizWeight docs/index.html:97 pins the same words on this photo
-        { id: "plate", parts: ["plate before, ", { fig: `${CAPTURED.vizPlate} g` }], steps: [0, 1, 2] },
+        { id: "plate", parts: ["plate before, ", { fig: `${CAPTURED.vizPlate} g` }], steps: [0, 1, 2, 3] },
+        // on the scan screen's capture button (its camera.viewfinder mark):
+        // the two taps of the app's Photo + Weight scan (ScanView.swift)
+        { id: "capture", parts: ["tap capture, then again at 45°."], steps: [0], gl: true },
         { id: "fix", parts: ["gemini guessed pear. fixed to apple."], steps: [1] },
         // VizWeight docs/index.html:107, "the blue dots on the fruit are drawn to show the idea", shortened
-        { id: "dots", parts: ["the blue dots are drawn to show the idea."], steps: [1, 2] },
-        { id: "kcal", parts: [{ fig: `${CAPTURED.vizKcal}` }, " kcal eaten"], steps: [2] },
+        { id: "dots", parts: ["the blue dots are drawn to show the idea."], steps: [1, 2, 3] },
+        { id: "kcal", parts: [{ fig: `${CAPTURED.vizKcal}` }, " kcal eaten"], steps: [3] },
       ],
+      hud: { img: vizHud2, small: vizHud1 },
     },
   },
   {
@@ -197,7 +273,9 @@ export const PROJECTS: Project[] = [
     when: "jul 2026",
     f: "#2d6a4f", // the yes, scan the game button on pickle-ai's tap-yourself screen (a footage capture, not shown here); the same green fills the progress bar in processing.png
     i: "#ffffff", // 6.39:1
-    line: `film a game, tap yourself once, and it grades your swings. ${pickleDays} days from first commit to the app store.`,
+    sc: "#ffffff", // the skeleton the app burns in, lib/pose/skeleton.ts burnSkeleton (tap.ts's bones)
+    // users: facts.ts PICKLE (brendan, in chat)
+    line: `film a game, tap yourself once, and it grades your swings. ${pickleDays} days from first commit to the app store. ${PICKLE.users} users so far.`,
     links: [
       { label: "app store", href: "https://apps.apple.com/app/id6799509159" },
       { label: "pickle-ai.app", href: "https://pickle-ai.app" },
@@ -265,34 +343,102 @@ export const PROJECTS: Project[] = [
     // stroke in StreetRulesMap.jsx:190, which the map here uses as ground.
     f: "#17241e",
     i: "#e2ebe3", // the map's land color, same file :103. 13.17:1
+    sc: "#fffefa", // the ring front's paper line, Sidewalk src/marketplace.css:9 (--mp-paper)
     line: `2nd @ the nyc hackathon (shopify × base44), team of four. i turned the city’s ${ROWS_IN_PDF}-row pdf into this map.`,
     links: [
+      // "watch the demo here" is rendered by the stage, as a facade
       { label: "team repo", href: "https://github.com/yogendrarau/Sidewalk" },
       {
         label: "the city’s pdf",
         href: "https://www.nyc.gov/assets/doh/downloads/pdf/permit/mfv_restricted_streets.pdf",
       },
     ],
-    sources:
-      "yogendra rautela, jiwon (izzie) lee and aiden jin built the marketplace and the rest of the app. every line is one row of the pdf, colored by the app’s own code.",
-    kind: { type: "sidewalk" },
+    // the check: query.js (his, a180159) looks within NEARBY_METERS (facts.ts
+    // SIDEWALK); the carts: sample-vendors.json meta.note, "Fictional
+    // demonstration vendors ... Names, locations, goods, and prices are
+    // invented"
+    sources: `yogendra rautela, jiwon (izzie) lee and aiden jin built the rest. each line is a pdf row. a spot’s answer is my ${SIDEWALK.nearbyM} m check, in the app’s words; the carts are its made-up samples.`,
+    kind: {
+      type: "sidewalk",
+      // the link brendan gave (OVERRIDES 1: shipped as a click-to-load facade)
+      video: {
+        href: "https://www.youtube.com/watch?v=Xn_rjapDa1g",
+        embed: "https://www.youtube-nocookie.com/embed/Xn_rjapDa1g?autoplay=1",
+        // youtube.com isn't reachable from where this was built, so not its own title
+        title: "sidewalk, the demo video",
+        preconnect: "https://www.youtube-nocookie.com",
+      },
+    },
   },
   {
-    id: "zetamath",
+    id: "healthar",
     tier: 1,
     year: 2026,
-    name: "zetamath",
-    label: `a mental-math drill with ${TRICKS.length} tricks.`,
+    name: "healthar",
+    label: "talks a bystander through cardiac arrest.",
     when: "nov 2026",
-    f: "#b3202c", // the slowest-five ticks, sampled from zetamath/zetamath-results.png (zetamath.css --red)
-    i: "#ffffff", // 6.65:1
-    // (zetamath)/zetamath/_components/Play.tsx:100, minus "esc quits."
-    line: "type the answer. it moves on by itself the moment you’re right, no enter.",
+    f: "#3a3a3c", // StagedBackdrop.swift:8, the debug build's stand-in camera (0x3A3A3C); white on it 11.35:1
+    i: "#ffffff",
+    sc: "#3cd3fe", // the chest ring's target color, HealthAR App/Views/DesignSystem.swift:52
+    // README ("the model reports, the engine decides") and its banner; the
+    // engine and safety gate (Packages/RescueCore) are in his commits before
+    // 2026-11-14 in the private history, the screens' restyle the team's
+    line: "a phone app that watches and listens through gemini live. four of us, and i built the engine that picks each step. it’s a simulation demo that can’t call 911 and isn’t clinically validated.",
     links: [
-      { label: "the full game", href: "/zetamath" },
-      { label: `${TRICKS.length} tricks`, href: "/zetamath/tricks" },
+      // "watch the demo here" is rendered by the stage, as a facade
+      { label: "repo", href: "https://github.com/patriotsbreeze/HealthAR" },
     ],
-    kind: { type: "zeta" },
+    // TorsoMap.swift:20-22, "UNVALIDATED DEMO ESTIMATE"
+    sources:
+      "screens rebuilt in html from the app’s swiftui. the manikin is a 3d stand-in and the sweep is for show. the ring is the app’s own chest estimate, unvalidated.",
+    kind: {
+      type: "device",
+      scene: "healthar",
+      // opens on the hands: the one with the camera's marks on it
+      start: 1,
+      // The app's screens rebuilt from its swiftui (round5 har/screens), each
+      // over a still of the 3d scene from the phone's camera at rest: a
+      // manikin stand-in, nobody real. The strings are the app's
+      // (clinical/phrases.v1.json, adult_arrest.v1.json).
+      steps: [
+        {
+          label: "are they responding?",
+          img: harAsk2,
+          small: harAsk1,
+          alt: "the app’s first question over its camera view of a manikin: tap their shoulders and shout. are they responding? with start cpr, yes, no, not sure, and a hold for child, infant, drowning, or pregnant",
+        },
+        {
+          label: "hands",
+          img: harHands2,
+          small: harHands1,
+          alt: "step 2 of 2: heel of one hand on the center of the chest, other hand on top. blue dots on the manikin’s shoulders and hips and a cyan ring on its chest, an ai calling 911 pill marked simulated, start cpr and done, next",
+          // TorsoMap.swift alongTorso = 0.22
+          note: `the ring sits ${Math.round(HEALTHAR.along * 100)}% of the way from shoulders to hips, the app’s own estimate. it isn’t validated.`,
+          act: { label: "place your hands", done: "hands placed" },
+        },
+        {
+          label: "push",
+          img: harPush2,
+          small: harPush1,
+          alt: "push hard and fast, in time with the beat. do not stop. a cyan beat dot, the form panel waiting for a rate, and a two-second hold to stop cpr when ems is here",
+          push: true,
+        },
+      ],
+      pins: [
+        // README: gemini live sees and hears; RescueCore's engine decides
+        { id: "live", parts: ["gemini live watches and listens. the engine picks the step."], steps: [0], gl: true },
+        { id: "chest", parts: ["tap the chest."], steps: [1], gl: true },
+        // ClickGenerator.swift:9, beatsPerMinute = 110
+        { id: "beat", parts: [{ fig: `${HEALTHAR.beat}` }, " a minute, the app’s beat."], steps: [2], gl: true },
+      ],
+      video: {
+        href: "https://www.youtube.com/watch?v=VWvoNlnVP4U",
+        embed: "https://www.youtube-nocookie.com/embed/VWvoNlnVP4U?autoplay=1",
+        // youtube.com isn't reachable from where this was built, so not its own title
+        title: "healthar, the demo video",
+        preconnect: "https://www.youtube-nocookie.com",
+      },
+    },
   },
   {
     id: "resource",
@@ -310,13 +456,16 @@ export const PROJECTS: Project[] = [
       { label: "live site", href: "https://hoohacksv2.vercel.app" },
       { label: "repo", href: "https://github.com/patriotsbreeze/hoohacksv2" },
     ],
+    // the map: the same local run with the deploy's public map token (round5
+    // OVERRIDES 4), so the basemap is mapbox's own and too small to read its
+    // attribution at stage size, hence the credit here
     sources:
-      "run locally from the repo with my webcam test photos. gemini and the database are stubbed, so the listing text is a stand-in. with no mapbox key here, the map panel is blank.",
+      "run locally from the repo with my webcam test photos. gemini and the database are stubbed, so the listing text is a stand-in. map © mapbox, © openstreetmap.",
     kind: {
       type: "stepper",
       layout: "wide",
-      // opens on gemini's draft, the screen the app is about
-      start: 2,
+      // opens on the map, with the run's test posts pinned on it
+      start: 3,
       video: {
         href: "https://www.youtube.com/watch?v=wTmjsvxG6ok",
         embed: "https://www.youtube-nocookie.com/embed/wTmjsvxG6ok?autoplay=1",
@@ -327,7 +476,16 @@ export const PROJECTS: Project[] = [
         { label: "start", img: rsStart, crop: rsStartC, alt: "the front page: resource, an enter map and claim button, then snap a photo, get local routing and get rewarded" },
         { label: "snap", img: rsSnap, crop: rsSnapC, alt: "the camera, mirrored: brendan holds a tide to go pen up to it, center item in frame" },
         { label: "the draft", img: rsDraft, crop: rsDraftC, alt: `ai classification for the pen: tide to go stain pen, other, ${RESOURCE_APP.penValue} retail, rice hall at uva as the place, with post to community map and dispose at rose center buttons` },
-        { label: "claim", img: rsClaim, crop: rsClaimC, alt: "the list of nearby treasures beside an open listing, a sus it sustainability sticker, with a claim for free button" },
+        // the map and claim frames: round5 build/b5 mapflow.mjs, the same
+        // flow and photos with the map token; each test post's place typed
+        // into the draft's location field (public uva buildings)
+        {
+          label: "map",
+          img: rsMap,
+          crop: rsMapC,
+          alt: `the map view: the list of nearby treasures beside mapbox’s map of uva, ${RESOURCE_APP.pins} green pins for the test posts`,
+        },
+        { label: "claim", img: rsClaim, crop: rsClaimC, alt: "an open listing over the map, a sus it sustainability sticker at thornton hall, with a claim for free button" },
         { label: "credits", img: rsCredits, crop: rsCreditsC, alt: `the dashboard: ${RESOURCE_APP.credits} eco credits, ${RESOURCE_APP.diverted} items diverted, and reward raffles at ${RESOURCE_APP.raffles[0]}, ${RESOURCE_APP.raffles[1]} and ${RESOURCE_APP.raffles[2]} credits` },
       ],
     },
@@ -358,26 +516,27 @@ export const PROJECTS: Project[] = [
     },
   },
   {
-    id: "healthar",
+    id: "zetamath",
     tier: 2,
     year: 2026,
-    name: "healthar",
-    label: "talks a bystander through cardiac arrest.",
+    name: "zetamath",
+    label: `a mental-math drill with ${TRICKS.length} tricks.`,
     when: "nov",
-    f: "#151517", // DS.Hex.surface, HealthAR App/Views/DesignSystem.swift
-    i: "#ffffff", // 18.24:1
-    line: "a phone app that listens and watches through gemini live. four of us. it’s a simulation demo. it can’t call 911 and isn’t clinically validated.",
-    links: [{ label: "repo", href: "https://github.com/patriotsbreeze/HealthAR" }],
-    sources: "two arrest screens, rebuilt in html from the app’s swiftui code and its debug stand-in camera, since it only runs on an iphone. the words and buttons are the app’s.",
+    f: "#b3202c", // the slowest-five ticks, sampled from zetamath/zetamath-results.png (zetamath.css --red)
+    i: "#ffffff", // 6.65:1
+    // (zetamath)/zetamath/_components/Play.tsx:100, minus "esc quits."
+    line: "type the answer. it moves on by itself the moment you’re right, no enter.",
+    links: [
+      { label: "the full game", href: "/zetamath" },
+      { label: `${TRICKS.length} tricks`, href: "/zetamath/tricks" },
+    ],
+    // all 36 of /zetamath/tricks' cards, in that page's order
     kind: {
-      type: "stepper",
-      layout: "panel",
-      // opens on the hands: the one with the camera's marks on it
-      start: 1,
-      steps: [
-        { label: "are they responding?", img: health1, alt: "tap their shoulders and shout. are they responding? with start cpr, yes, no, not sure, and a hold for child, infant, drowning, or pregnant" },
-        { label: "hands", img: health2, alt: "step 2 of 2: heel of one hand on the center of the chest, other hand on top, with a cyan ring on the chest of an outlined patient, start cpr and done, next" },
-      ],
+      type: "deck",
+      cards: TRICKS.map((t) => {
+        const p = exampleProblem(t);
+        return { id: t.id, sign: OP_SIGN[t.op], problem: show(p), answer: p.answer, title: t.title, steps: t.work(p).steps };
+      }),
     },
   },
   {
@@ -421,6 +580,31 @@ export const PROJECTS: Project[] = [
       img: exitplanRegister,
       alt: "the team’s ict register for a fictional bank: 10 arrangements with gaps, 41 article 30 gaps",
     },
+  },
+  {
+    // the 2026 poster row (round5 OVERRIDES 3): proteus, because its numbers
+    // are the only ones held verbatim (facts.ts PROTEUS). No author position,
+    // no code link (none is named in held text), no figure until the poster
+    // pdf is in hand. Placed by icml 2026's july; when is left blank because
+    // no held source dates the poster session.
+    id: "proteus",
+    tier: 2,
+    year: 2026,
+    name: "proteus",
+    label: "an icml 2026 workshop poster.",
+    when: "",
+    // No field of its own until the poster is in hand (round-5 review R1/R6:
+    // a tinted dark ground with nothing on it read as a placeholder slab).
+    // The stage is the page's own paper and ink (exp.css --paper, --ink,
+    // 17.82:1) and the line sits at body size; the row's band is the page's
+    // ink so the active row still shows.
+    f: "#ffffff",
+    i: "#121821",
+    band: ["#121821", "#ffffff"],
+    line: `predicts how post-translational modifications change how tightly a drug binds. on ${PROTEUS.newDrugs} drugs it hadn’t seen, it called the direction of the change ${PROTEUS.direction} of the time.`,
+    links: [{ label: "openreview", href: "https://openreview.net/forum?id=wZVHPYvc65" }],
+    sources: `fm4ls workshop at icml 2026, co-authored with bryan cheng and four others. numbers from the openreview abstract. its benchmark holds ${PROTEUS.triples} protein, modification and drug triples.`,
+    kind: { type: "paper" },
   },
   {
     id: "rbac-hnsw",
@@ -484,6 +668,35 @@ export const PROJECTS: Project[] = [
     kind: { type: "lift", img: figMonops, alt: "the trade network, integrated, then fractured into two blocs" },
   },
 
+  // tier 2, 2022 ---------------------------------------------------------
+  {
+    id: "force-network",
+    tier: 2,
+    year: 2022,
+    name: "force network",
+    label: "a hosting hub for game servers.",
+    // the year heading already says 2022; no month is on record
+    when: "",
+    f: "#0b0d2a", // the logo tile and nav pill, sampled from round5 build/b5 force shots/full-d.png
+    i: "#ffffff", // the hero title's white on the same capture; 19.00:1
+    // OVERRIDES 6, numbers from facts.ts FORCE
+    line: `co-founder + software lead since i was ${FORCE.age}. linux hosting for ${FORCE.servers} game servers and ${FORCE.users} users.`,
+    // forcemc.co (the site's own forcemc link) isn't linked: it couldn't be
+    // loaded from where this was built
+    links: [{ label: "forcenetwork.cloud", href: "https://forcenetwork.cloud" }],
+    sources: "captures of forcenetwork.cloud, dec 2026, cookie banner accepted. the scenery is minecraft.",
+    kind: {
+      type: "stepper",
+      layout: "wide",
+      // forcenetwork.cloud at 1440x900 and 390x844 (round5 build/b5 force
+      // shoot.mjs); the phone crops are the 390 captures
+      steps: [
+        { label: "home", img: fcHome, crop: fcHomeC, alt: "force network’s home page: introducing v6, its name and its tagline over a minecraft night scene with an aurora" },
+        { label: "designed for you", img: fcDesigned, crop: fcDesignedC, alt: "a lit minecraft build beside designed for you: secure nodes, unlimited bandwidth, fast support" },
+      ],
+    },
+  },
+
   // tier 2, 2020 ---------------------------------------------------------
   {
     id: "blog",
@@ -514,11 +727,12 @@ export const PROJECTS: Project[] = [
  * numbers come from); the icml row reads resume.ts. Text in backticks is
  * literal code and renders in the mono face. */
 
-export type Tier3 = { name: string; line: string; links?: Link[]; from?: string };
+/** ping: typing "ping" on the page lights this item for a beat
+ * (Index.tsx), the bot's own reply. */
+export type Tier3 = { name: string; line: string; links?: Link[]; from?: string; ping?: true };
 
 const icml = PUBLICATIONS.filter((p) => p.venue.includes("ICML"));
 const jcb = PUBLICATIONS.find((p) => p.venue === "Journal of Cell Biology")!;
-const hild = icml.find((p) => p.href)!;
 const count = (n: number) => ["no", "one", "two", "three", "four", "five", "six"][n] ?? `${n}`;
 
 const repo = (name: string): Link => ({ label: "repo", href: `https://github.com/patriotsbreeze/${name}` });
@@ -546,7 +760,8 @@ export const TIER3: { year: number; items: Tier3[] }[] = [
       {
         name: "international conference on machine learning (icml) 2026",
         line: `${count(icml.length)} co-authored workshop posters.`,
-        links: [{ label: "hild poster", href: hild.href! }],
+        // each poster's openreview page (resume.ts); proteus also has its row
+        links: icml.map((p) => ({ label: p.short!, href: p.href! })),
       },
     ],
   },
@@ -604,17 +819,6 @@ export const TIER3: { year: number; items: Tier3[] }[] = [
     ],
   },
   {
-    year: 2022,
-    items: [
-      {
-        name: "force network",
-        line: "co-founder + software lead since i was 14. linux hosting for 100+ game servers and 800+ users.",
-        links: [{ label: "forcenetwork.cloud", href: "https://forcenetwork.cloud" }],
-        from: "force network",
-      },
-    ],
-  },
-  {
     year: 2020,
     items: [
       // "Pong" keeps its capital: it is the bot's literal reply.
@@ -623,6 +827,7 @@ export const TIER3: { year: number; items: Tier3[] }[] = [
         line: "answers ping with Pong.",
         links: [repo("discord-easyanswer")],
         from: "easyanswer",
+        ping: true,
       },
     ],
   },

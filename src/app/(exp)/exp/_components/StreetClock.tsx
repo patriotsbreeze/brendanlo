@@ -21,6 +21,7 @@ import {
   type Wall,
 } from "../_lib/street";
 import { useLock } from "./Index";
+import SpotCheck from "./SpotCheck";
 import styles from "./street.module.css";
 
 /* sidewalk's stage. Pick a day of hackathon week (aug 9 to 15, 2026) and a
@@ -37,7 +38,11 @@ import styles from "./street.module.css";
  * "play the day" is user-started: 96 quarter-hours at 150 ms each, about
  * 14 s, and then it stops. It's hidden under prefers-reduced-motion, and
  * stops if that preference turns on mid-play. While it plays, hover can't
- * switch the stage away (useLock). */
+ * switch the stage away (useLock).
+ *
+ * SpotCheck (after hydration too) checks a spot against the list at the
+ * clock's minute: the prompt and its button first in the side, the card
+ * over the map's right (desktop) or under the button (phone). */
 
 const WEEK = [9, 10, 11, 12, 13, 14, 15].map((d, weekday) => ({
   d,
@@ -156,6 +161,7 @@ export default function StreetClock({
       </div>
 
       <div className={styles.side}>
+        {hydrated ? <SpotCheck wall={wall} maps={mapRef} /> : null}
         {hydrated ? (
           <div className={styles.controls}>
             <fieldset className={styles.days}>

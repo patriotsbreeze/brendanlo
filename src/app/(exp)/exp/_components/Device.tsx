@@ -2,6 +2,7 @@ import Image from "next/image";
 import type { CSSProperties } from "react";
 import type { DeviceStep } from "../_data/index";
 import { Liftable } from "./Lift";
+import PushPad from "./PushPad";
 import StepAct from "./StepAct";
 import d from "./device.module.css";
 
@@ -69,8 +70,19 @@ export default function Device({
           ) : null,
         )}
         {steps.map((st, k) =>
-          st.act ? <StepAct key={k} name={name} k={k} label={st.act.label} done={st.act.done} className={d.act} /> : null,
+          st.act ? (
+            <StepAct
+              key={k}
+              name={name}
+              k={k}
+              label={st.act.label}
+              done={st.act.done}
+              then={st.act.then}
+              className={d.act}
+            />
+          ) : null,
         )}
+        {steps.map((st, k) => (st.push ? <PushPad key={k} k={k} className={d.push} /> : null))}
       </div>
       <div className={d.pose}>
         <div className={d.shadow} aria-hidden="true" />

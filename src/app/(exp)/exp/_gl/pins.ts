@@ -39,9 +39,16 @@ const PIN_OFFSET: Record<string, { dx: number; dy: number; hold?: number }> = {
   fix: { dx: -260, dy: -40 },
   dots: { dx: 70, dy: -120 },
   kcal: { dx: -140, dy: -150 },
+  // the scan screen's capture button: under the held phone, to the left
+  capture: { dx: -120, dy: 110 },
   spot: { dx: -60, dy: 70, hold: 2 },
   // the stand-in player's head: the label above and to the left, clear of the phone
   player: { dx: -40, dy: -70, hold: 1 },
+  // healthar: the band on the phone's screen; the manikin's chest, the
+  // label above it; the beat dot on the screen
+  live: { dx: -220, dy: -40 },
+  chest: { dx: -60, dy: -80, hold: 1 },
+  beat: { dx: 60, dy: -60 },
 };
 const LIFTS = [-80, 80, -160, 160, -240, 240, -320, 320];
 const SIDE_LIFTS = [0, -40, 40, -80, 80, -120, 120, -160, 160, -240, 240];

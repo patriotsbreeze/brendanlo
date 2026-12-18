@@ -12,7 +12,11 @@ import styles from "./street.module.css";
  * dark casing, once in its status color, and once more on the small
  * all-boroughs map. The status lives in data-s on the <use>, which is what
  * the client island rewrites. Points (7 rows the list only places at one
- * spot) are circles. */
+ * spot) are circles.
+ *
+ * [data-spot] is the spot check's marker, empty and hidden until SpotCheck
+ * fills it in (the 25 m and 120 m circles of street rules' query.js, and
+ * the spot), as StreetClock rewrites data-s. */
 
 type Row = (typeof data.rows)[number] & { d?: string; pt?: number[] };
 
@@ -63,6 +67,12 @@ export default function StreetMap() {
               <circle key={r.id} cx={r.pt![0]} cy={r.pt![1]} r={2.6} data-i={i} data-s={initial[i]} />
             ),
           )}
+        </g>
+        <g className={styles.spot} data-spot>
+          <circle vectorEffect="non-scaling-stroke" />
+          {/* 24 dashes round the 120 m ring */}
+          <circle vectorEffect="non-scaling-stroke" pathLength={48} strokeDasharray="1 1" />
+          <circle />
         </g>
       </svg>
 

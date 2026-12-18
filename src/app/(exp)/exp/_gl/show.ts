@@ -2,7 +2,8 @@ import type { Front, Reg } from "../_components/Theater";
 import { createEngine, type Engine } from "./engine";
 import type { ActDetail } from "../_components/StepAct";
 import { placePins, type PinDom } from "./pins";
-import type { FrameInfo, SceneId } from "./types";
+import type { Hand } from "./hands";
+import type { FrameInfo, Rect, SceneId, SpotShow } from "./types";
 
 /* The half of Theater that comes with the engine (so the page's first paint
  * carries none of it): it owns the one canvas and moves it into the box
@@ -30,7 +31,28 @@ import type { FrameInfo, SceneId } from "./types";
  * On pickle-ai's tap step a click on the stand-in player, on the court or
  * on the phone's screen, presses the step's action button (StepAct), and
  * the button's "exp-act" plays the selection in the scene before the page
- * moves on. */
+ * moves on; healthar's hands step does the same for the chest. On its push
+ * step a pointer down on the 3d chest is a press of the push button
+ * (PushPad's "exp-press"), and every press sinks the scene's chest. On
+ * sidewalk a click on the tile (or a sample cart's pin) is a spot check:
+ * "exp-spot" to SpotCheck, which decides it and hands it back as
+ * "exp-spot-show" for the scene to dive to.
+ *
+ * Round 5's page layer (spec-final 3.3 and 3.4):
+ * - Hover is free: the pointer over a stage draws nothing. A drag on a
+ *   live box past 6 px is a grab (hands.ts, loaded with the engine): the
+ *   scene turns 1:1 with it, and letting go hands it to one critically
+ *   damped spring back to its pose. Under 6 px it is still a click, so
+ *   every tap above works as it did. cursor: grab only once a box is live.
+ *   Touch drags sideways only (touch-action: pan-y), so a thumb scrolls.
+ * - A desktop row switch is Index's sweep: the stage being left
+ *   (data-leaving) keeps a still of its last frame under the sweep, dropped
+ *   at "exp-swept"; the stage coming in (data-entering) goes live at once,
+ *   with no fade; and between two phone stages the phone is carried from
+ *   where the last one's screen was. data-entering="fast" (browsing) has
+ *   no carry and no settle.
+ * - Phones: a box's first poster-to-live handoff is a scan line in its
+ *   own --sc, once per box per page view, instead of the fade. */
 
 export type ShowOpts = {
   reduced: boolean;
@@ -43,6 +65,12 @@ export type ShowOpts = {
 const WIDE = "(min-width: 960px)";
 const FINE = "(min-width: 960px) and (pointer: fine)";
 const FADE_MS = 250;
+/** the phone scan-in (spec-final 3.4, phone) */
+const SCAN_MS = 220;
+/** the scenes with a phone to carry */
+const CARRY = new Set<SceneId>(["vizweight", "pickle-ai", "healthar"]);
+/** a press that travels this far is a grab, not a click */
+const GRAB_PX = 6;
 
 const root = () => document.querySelector<HTMLElement>("[data-js]");
 const wideNow = () => window.matchMedia(WIDE).matches;
@@ -62,6 +90,13 @@ export function runShow(front: Front, o: ShowOpts): () => void {
   const frames = new Map<SceneId, (f: FrameInfo) => void>();
   const wired = new Map<SceneId, { reg: Reg; stop: () => void }>();
   const fine = window.matchMedia(FINE);
+  // the last frame's screen rect of each scene (box px), for the carry
+  const hits = new Map<SceneId, Rect>();
+  // the grab: hands.ts's maker once it is in, and the attached scene's hand
+  let makeHand: (() => Hand) | null = null;
+  let hand: Hand | null = null;
+  // boxes that have had their phone scan-in
+  const scanned = new WeakSet<HTMLElement>();
 
   // ---- which box holds the canvas
 
@@ -111,22 +146,37 @@ export function runShow(front: Front, o: ShowOpts): () => void {
     const t = target();
     if (t === attached) return;
     const prev = attached;
+    const wide = wideNow();
+    const reg = t ? front.regs.get(t)! : null;
+    // Index's sweep: "" for a switch, "fast" while browsing
+    const entering = reg?.box.closest("[data-entering]")?.getAttribute("data-entering");
+    let from: Rect | undefined;
     if (prev) {
       const r = front.regs.get(prev);
+      const leaving = Boolean(r?.box.closest("[data-leaving]"));
+      // the carry: where the last phone's screen was, in the new box's px
+      const hit = hits.get(prev);
+      if (r && reg && hit && wide && leaving && entering === "" && CARRY.has(prev) && CARRY.has(reg.id)) {
+        const a = r.box.getBoundingClientRect();
+        const b = reg.box.getBoundingClientRect();
+        from = { x: hit.x + a.left - b.left, y: hit.y + a.top - b.top, w: hit.w, h: hit.h };
+      }
       // A phone keeps the box it leaves on that box's last frame, so scrolling
-      // back shows its own 3d at rest, never the poster's other composition.
-      if (r && t && !wideNow()) still(r.box, e);
+      // back shows its own 3d at rest, never the poster's other composition;
+      // on desktop the stage being swept away keeps it until the sweep ends.
+      if (r && ((t && !wide) || (wide && leaving))) still(r.box, e, wide);
       else if (r) unlive(r.box);
     }
-    if (!t) {
+    hand = null;
+    if (!t || !reg) {
       e.detach();
       attached = null;
       return;
     }
-    const reg = front.regs.get(t)!;
-    const arrive = Boolean(prev) && wideNow() && !o.reduced;
+    const arrive = Boolean(prev) && wide && !o.reduced && entering !== "fast";
     attached = t;
-    e.attach(reg.box, reg.cfg, { arrive }).then(
+    hand = makeHand?.() ?? null;
+    e.attach(reg.box, reg.cfg, { arrive, from }).then(
       (ok) => {
         if (ok && attached === t && engine === e) live(reg.box);
       },
@@ -134,8 +184,37 @@ export function runShow(front: Front, o: ShowOpts): () => void {
     );
   }
 
+  /** A desktop stage coming in under the sweep shows its canvas at once,
+   * with no fade over the poster, so the canvas waits two frames first: its
+   * first frame is then already in the compositor's layer when it is shown,
+   * and its pins (placed only on a live box) never point at an empty field
+   * while the GPU catches up (round-5 review R4). The poster, its screen
+   * warmed by Index, is what the sweep uncovers until then. */
   function live(box: HTMLElement) {
+    if (!(wideNow() && box.closest("[data-entering]"))) return liveNow(box);
+    const e = engine;
+    const id = attached;
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => {
+        // still the sweep's, even if the line has reached the bottom by now
+        if (engine === e && attached === id && id && front.regs.get(id)?.box === box) liveNow(box, true);
+      }),
+    );
+  }
+
+  function liveNow(box: HTMLElement, sweptIn = false) {
+    const cv = engine?.canvas;
+    const wide = wideNow();
+    // a desktop stage coming in under the sweep is shown by the sweep; a
+    // phone box's first handoff is its scan line
+    const swept = sweptIn || (wide && Boolean(box.closest("[data-entering]")));
+    const scan = !wide && !o.reduced && !scanned.has(box) && !box.hasAttribute("data-gl-still");
+    if (cv && (swept || scan)) cv.style.transition = "none";
     box.setAttribute("data-gl-live", "");
+    if (cv && (swept || scan)) {
+      void getComputedStyle(cv).opacity; // settle the style before the transition is back
+      cv.style.transition = "";
+    }
     window.clearTimeout(flatTimer);
     // A still left from an earlier visit sits over the canvas while it fades
     // in (it is later in the box), and goes once the fade is done.
@@ -144,8 +223,27 @@ export function runShow(front: Front, o: ShowOpts): () => void {
       box.setAttribute("data-gl-flat", "");
       dropStill(box);
     };
-    if (o.reduced) flat();
+    if (scan && cv) {
+      scanned.add(box);
+      scanIn(box, cv);
+      flatTimer = window.setTimeout(flat, SCAN_MS);
+    } else if (o.reduced || swept) flat();
     else flatTimer = window.setTimeout(flat, FADE_MS);
+  }
+
+  /** The phone's poster-to-live handoff: the canvas uncovers top-down under
+   * a 2 px line in the stage's own scan color (--sc, _data/index.ts). */
+  function scanIn(box: HTMLElement, cv: HTMLCanvasElement) {
+    const opts: KeyframeAnimationOptions = { duration: SCAN_MS, easing: "ease-out" };
+    cv.animate([{ clipPath: "inset(0 0 100% 0)" }, { clipPath: "inset(0)" }], opts);
+    const line = document.createElement("div");
+    line.setAttribute("aria-hidden", "true");
+    line.style.cssText = "position:absolute;left:0;right:0;top:0;height:2px;z-index:2;pointer-events:none;background:var(--sc,var(--i))";
+    box.append(line);
+    const h = cv.clientHeight;
+    const a = line.animate([{ transform: "translateY(-2px)" }, { transform: `translateY(${h - 2}px)` }], opts);
+    const gone = () => line.remove();
+    a.finished.then(gone, gone);
   }
 
   function unlive(box: HTMLElement) {
@@ -155,8 +253,10 @@ export function runShow(front: Front, o: ShowOpts): () => void {
   }
 
   /** The canvas leaves this box: a copy of its last frame stays in its place
-   * (data-gl-still), and the poster stays hidden under it (data-gl-flat). */
-  function still(box: HTMLElement, e: Engine) {
+   * (data-gl-still), and the poster stays hidden under it (data-gl-flat).
+   * Under a desktop sweep the box stays data-gl-live too, so its pins keep
+   * their places beside the drawn things until the sweep is done. */
+  function still(box: HTMLElement, e: Engine, keepLive = false) {
     const c = e.snapshot();
     if (!c || !box.hasAttribute("data-gl-flat")) {
       unlive(box);
@@ -167,7 +267,7 @@ export function runShow(front: Front, o: ShowOpts): () => void {
     c.setAttribute("aria-hidden", "true");
     c.dataset.still = `${box.clientWidth}x${box.clientHeight}`;
     box.prepend(c);
-    box.removeAttribute("data-gl-live");
+    if (!keepLive) box.removeAttribute("data-gl-live");
     box.setAttribute("data-gl-still", "");
   }
 
@@ -186,6 +286,15 @@ export function runShow(front: Front, o: ShowOpts): () => void {
       fail();
       return;
     }
+    // the grab's math, its own small chunk (spec-final 5: hands.ts)
+    if (!o.reduced && !makeHand)
+      import("./hands").then(
+        (m) => {
+          makeHand = m.createHand;
+          if (attached) hand ??= makeHand();
+        },
+        () => {},
+      );
     if (lastStatuses) engine.statuses(lastStatuses);
     root()?.setAttribute("data-gl", "");
     pausedNow();
@@ -235,15 +344,15 @@ export function runShow(front: Front, o: ShowOpts): () => void {
       },
     });
     (window as Window & { __expGL?: Engine["stats"] }).__expGL = e.stats;
+    // show.ts moves the canvas between boxes; a thumb on it still scrolls
+    e.canvas.style.touchAction = "pan-y pinch-zoom";
     return e;
   }
 
   // ---- what each box passes on
 
-  const point = (id: SceneId, nx: number | null, ny: number | null) => {
-    if (attached === id) engine?.point(nx, ny);
-  };
   const hover = (id: SceneId, x: number, y: number) => (attached === id ? (engine?.hover(x, y) ?? null) : null);
+  const pick = (id: SceneId, x: number, y: number) => (attached === id ? (engine?.pick(x, y) ?? null) : null);
   const relayout = (id: SceneId) => {
     if (attached === id) engine?.resize();
   };
@@ -301,6 +410,8 @@ export function runShow(front: Front, o: ShowOpts): () => void {
     queue();
   };
 
+  const DEBUG = typeof location !== "undefined" && /[?&]debug\b/.test(location.search);
+
   /** One box's inputs and outputs, for as long as it is registered. */
   function wire({ id, box }: Reg): () => void {
     const stage = box.closest<HTMLElement>("section[data-stage]");
@@ -315,10 +426,13 @@ export function runShow(front: Front, o: ShowOpts): () => void {
     let lastF: FrameInfo | null = null;
     const onFrame = (f: FrameInfo) => {
       lastF = f;
+      if (f.hit) hits.set(id, f.hit);
       if ((f.state ?? null) !== box.getAttribute("data-gl-state")) {
         if (f.state) box.setAttribute("data-gl-state", f.state);
         else box.removeAttribute("data-gl-state");
       }
+      // ?debug: the frame's pins and tap rects, for the checks (exp-3d-check 13g)
+      if (DEBUG) box.dataset.glDebug = JSON.stringify({ pins: f.pins, taps: f.taps });
       if (f.hit) {
         const v = [f.hit.x, f.hit.y, f.hit.w, f.hit.h].map((n) => n.toFixed(1));
         if (v.join() !== lastHit) {
@@ -337,6 +451,7 @@ export function runShow(front: Front, o: ShowOpts): () => void {
     // place the pins again once it is live.
     let replay = 0;
     const liveObs = new MutationObserver(() => {
+      cursor();
       if (!box.hasAttribute("data-gl-live") || !lastF) return;
       cancelAnimationFrame(replay);
       replay = requestAnimationFrame(() => lastF && onFrame(lastF));
@@ -418,18 +533,17 @@ export function runShow(front: Front, o: ShowOpts): () => void {
       keep();
     }
 
-    // the pointer over the stage, coalesced to one call a frame (desktop)
+    // The pointer over the stage (desktop) only names and points: hover is
+    // free (spec-final 3.2.8), so nothing here asks the scene for a frame.
     let raf = 0;
-    let nx = 0;
-    let ny = 0;
     let hx = 0;
     let hy = 0;
+    // over the sidewalk's land, where a click checks a spot
+    let overLand = false;
     const onMove = (e: PointerEvent) => {
       if (e.pointerType === "touch") return;
       const r = box.getBoundingClientRect();
       if (r.width < 2 || r.height < 2) return;
-      nx = Math.min(1, Math.max(-1, (e.clientX - (r.left + r.width / 2)) / (r.width / 2)));
-      ny = Math.min(1, Math.max(-1, (e.clientY - (r.top + r.height / 2)) / (r.height / 2)));
       hx = e.clientX - r.left;
       hy = e.clientY - r.top;
       // the stand-in player takes a click
@@ -437,31 +551,109 @@ export function runShow(front: Front, o: ShowOpts): () => void {
       if (over !== overTap && stage) {
         overTap = over;
         stage.style.cursor = over ? "pointer" : "";
+        cursor();
       }
-      if (!raf)
+      // the sidewalk readout: one raycast a frame at most; every spot on
+      // the tile can be checked
+      if (readout && !raf)
         raf = requestAnimationFrame(() => {
           raf = 0;
-          point(id, nx, ny);
-          // the sidewalk readout: one raycast a frame at most
-          if (readout) {
-            const t = box.hasAttribute("data-gl-live") ? hover(id, hx, hy) : null;
-            if (readout.textContent !== (t ?? "")) readout.textContent = t ?? "";
-          }
+          const on = box.hasAttribute("data-gl-live");
+          const t = on ? hover(id, hx, hy) : null;
+          if (readout.textContent !== (t ?? "")) readout.textContent = t ?? "";
+          overLand = on && Boolean(t || pick(id, hx, hy));
+          cursor();
         });
     };
     const onLeave = () => {
       if (overTap && stage) stage.style.cursor = "";
       overTap = false;
+      overLand = false;
       cancelAnimationFrame(raf);
       raf = 0;
-      point(id, null, null);
-      if (readout) {
-        readout.textContent = "";
-        hover(id, -1, -1); // lets go of the highlighted street
-      }
+      if (readout) readout.textContent = "";
+      cursor();
     };
     stage?.addEventListener("pointermove", onMove);
     stage?.addEventListener("pointerleave", onLeave);
+
+    // ---- the grab (spec-final 3.3)
+    let g: { id: number; x0: number; y0: number; on: boolean; touch: boolean } | null = null;
+    // posters don't lie: grab only once the box is live
+    function cursor() {
+      const live = box.hasAttribute("data-gl-live") && !o.reduced;
+      box.style.cursor = g?.on ? "grabbing" : overTap || overLand ? "pointer" : live ? "grab" : "";
+    }
+    // the controls in the box keep their own presses
+    const OWN = "button, input, label, select, textarea, summary, details, [data-side]";
+    const onGrabDown = (e: PointerEvent) => {
+      if (e.defaultPrevented || g || o.reduced || !e.isPrimary || (e.pointerType === "mouse" && e.button !== 0)) return;
+      if (attached !== id || !engine || !box.hasAttribute("data-gl-live")) return;
+      const t = e.target as Element;
+      if (t.closest(OWN) || inset?.parentElement?.contains(t)) return;
+      g = { id: e.pointerId, x0: e.clientX, y0: e.clientY, on: false, touch: e.pointerType === "touch" };
+    };
+    const onGrabMove = (e: PointerEvent) => {
+      if (!g || e.pointerId !== g.id) return;
+      const dx = e.clientX - g.x0;
+      const dy = e.clientY - g.y0;
+      if (!g.on) {
+        if (Math.hypot(dx, dy) < GRAB_PX) return;
+        // a thumb going up or down is the page's scroll (pan-y)
+        if (g.touch && Math.abs(dy) > Math.abs(dx)) {
+          g = null;
+          return;
+        }
+        hand ??= makeHand?.() ?? null;
+        if (!hand || attached !== id) {
+          g = null;
+          return;
+        }
+        g.on = true;
+        engine?.hand(null); // caught where it is, mid-settle too
+        hand.press();
+        try {
+          box.setPointerCapture(e.pointerId);
+        } catch {}
+        window.getSelection()?.removeAllRanges();
+        box.style.userSelect = "none";
+        cursor();
+      }
+      if (!hand || attached !== id) return;
+      const [nx, ny] = hand.drag(dx, g.touch ? 0 : dy, e.timeStamp);
+      engine?.point(nx, ny);
+    };
+    const onGrabUp = (e: PointerEvent) => {
+      if (!g || e.pointerId !== g.id) return;
+      const was = g.on;
+      g = null;
+      if (!was) return;
+      box.style.userSelect = "";
+      cursor();
+      const h = hand;
+      if (h && attached === id) {
+        h.release(e.timeStamp);
+        engine?.hand((dt) => h.step(dt));
+      }
+      // the press was a grab: its click selects nothing
+      if (e.type === "pointerup") {
+        const kill = (c: MouseEvent) => {
+          c.preventDefault();
+          c.stopImmediatePropagation();
+        };
+        window.addEventListener("click", kill, { capture: true, once: true });
+        window.setTimeout(() => window.removeEventListener("click", kill, { capture: true }), 0);
+      }
+    };
+    // a link's or a picture's own drag would end the grab
+    const onDragStart = (e: DragEvent) => {
+      if (box.hasAttribute("data-gl-live")) e.preventDefault();
+    };
+    box.style.touchAction = "pan-y pinch-zoom";
+    box.addEventListener("pointerdown", onGrabDown);
+    box.addEventListener("pointermove", onGrabMove);
+    box.addEventListener("dragstart", onDragStart);
+    for (const t of ["pointerup", "pointercancel"] as const) box.addEventListener(t, onGrabUp);
 
     // the radios work without any of this; the scene only follows them
     const onChange = (e: Event) => {
@@ -473,10 +665,13 @@ export function runShow(front: Front, o: ShowOpts): () => void {
     // A step's action (StepAct): the scene plays it (pickle-ai's selection),
     // then the button moves the page on. Not taken without a live scene.
     const actBtn = box.querySelector<HTMLButtonElement>("button[data-act]");
+    // healthar's push step (PushPad): the chest is pressed, not clicked
+    const pushBtn = box.querySelector<HTMLButtonElement>("button[data-push]");
+    const pushing = () => Boolean(pushBtn?.offsetWidth);
     let overTap = false;
     const onTap = (x: number, y: number) =>
       Boolean(
-        actBtn?.offsetWidth &&
+        (actBtn?.offsetWidth || pushing()) &&
           box.hasAttribute("data-gl-live") &&
           lastF?.taps?.some((t) => x >= t.x && x <= t.x + t.w && y >= t.y && y <= t.y + t.h),
       );
@@ -484,8 +679,9 @@ export function runShow(front: Front, o: ShowOpts): () => void {
       const { detail } = e as CustomEvent<ActDetail>;
       if (attached !== id || !engine || !box.hasAttribute("data-gl-live")) return;
       e.preventDefault();
-      // false: the visitor left the step during the hold, so stay put
-      engine.act(id).then((ok) => ok && detail.done(), detail.done);
+      // false: the visitor left the step during the hold, so stay put;
+      // "more": the step has a second action (vizweight's 45 degree capture)
+      engine.act(id).then((r) => (r === "more" ? detail.more() : r && detail.done()), detail.done);
     };
     // a click on the player, on the court or the phone's screen, before the
     // screen's link (the lift) can take it
@@ -494,10 +690,74 @@ export function runShow(front: Front, o: ShowOpts): () => void {
       if (!onTap(e.clientX - r.left, e.clientY - r.top)) return;
       e.preventDefault();
       e.stopPropagation();
-      actBtn!.click();
+      // on push the press was taken on pointerdown (onDown)
+      if (!pushing()) actBtn?.click();
     };
     box.addEventListener("exp-act", onAct);
     stage?.addEventListener("click", onClick, true);
+
+    // A press (PushPad's exp-press, from its button or the chest below)
+    // sinks the scene's chest while the box is live.
+    const onPress = (e: Event) => {
+      if (attached === id && box.hasAttribute("data-gl-live")) engine?.press(id, (e as CustomEvent<{ down: boolean }>).detail.down);
+    };
+    // A pointer down on the 3d chest on the push step is a press: sent as
+    // the push button's own, held until the pointer lets go.
+    let held: number | null = null;
+    const sendPress = (down: boolean) =>
+      pushBtn?.dispatchEvent(new CustomEvent("exp-press", { bubbles: true, detail: { down } }));
+    const onDown = (e: PointerEvent) => {
+      if (e.button !== 0 || !pushing()) return;
+      const r = box.getBoundingClientRect();
+      if (!onTap(e.clientX - r.left, e.clientY - r.top)) return;
+      e.preventDefault();
+      held = e.pointerId;
+      stage?.setPointerCapture(e.pointerId);
+      sendPress(true);
+    };
+    const onUp = (e: PointerEvent) => {
+      if (held !== e.pointerId) return;
+      held = null;
+      sendPress(false);
+    };
+    box.addEventListener("exp-press", onPress);
+    stage?.addEventListener("pointerdown", onDown, true);
+
+    // sidewalk: a click on the live tile checks that spot, or that cart if
+    // it is on one's pin (not the end of a drag, not on the inset)
+    let down: [number, number] | null = null;
+    const onSpotDown = (e: PointerEvent) => {
+      down = [e.clientX, e.clientY];
+    };
+    const onSpotClick = (e: MouseEvent) => {
+      const t = e.target as Element;
+      if (attached !== id || !engine || !box.hasAttribute("data-gl-live") || inset?.parentElement?.contains(t)) return;
+      if (t.closest("a, button, input, label, details") || (down && Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 6)) return;
+      const r = box.getBoundingClientRect();
+      const x = e.clientX - r.left;
+      const y = e.clientY - r.top;
+      const k = lastF?.taps?.findIndex((q) => x >= q.x && x <= q.x + q.w && y >= q.y && y <= q.y + q.h) ?? -1;
+      const at = k >= 0 ? null : engine.pick(x, y);
+      if (k < 0 && !at) return;
+      box.dispatchEvent(new CustomEvent("exp-spot", { bubbles: true, detail: k >= 0 ? { vendor: k } : at }));
+    };
+    // SpotCheck's answer: the scene dives and sweeps, then the card shows
+    const onSpotShow = (e: Event) => {
+      const { detail } = e as CustomEvent<(SpotShow & { done(): void }) | null>;
+      if (!detail) {
+        engine?.spot(id, null);
+        return;
+      }
+      if (attached !== id || !engine || !box.hasAttribute("data-gl-live")) return;
+      e.preventDefault();
+      engine.spot(id, detail).then((ok) => ok && detail.done(), detail.done);
+    };
+    if (rowsG) {
+      box.addEventListener("pointerdown", onSpotDown);
+      box.addEventListener("click", onSpotClick);
+      box.addEventListener("exp-spot-show", onSpotShow);
+    }
+    for (const t of ["pointerup", "pointercancel", "lostpointercapture"] as const) stage?.addEventListener(t, onUp);
 
     return () => {
       if (frames.get(id) === onFrame) frames.delete(id);
@@ -513,6 +773,19 @@ export function runShow(front: Front, o: ShowOpts): () => void {
       box.removeEventListener("change", onChange);
       box.removeEventListener("exp-act", onAct);
       stage?.removeEventListener("click", onClick, true);
+      box.removeEventListener("exp-press", onPress);
+      stage?.removeEventListener("pointerdown", onDown, true);
+      box.removeEventListener("pointerdown", onSpotDown);
+      box.removeEventListener("click", onSpotClick);
+      box.removeEventListener("exp-spot-show", onSpotShow);
+      box.removeEventListener("pointerdown", onGrabDown);
+      box.removeEventListener("pointermove", onGrabMove);
+      box.removeEventListener("dragstart", onDragStart);
+      for (const t of ["pointerup", "pointercancel"] as const) box.removeEventListener(t, onGrabUp);
+      box.style.touchAction = "";
+      box.style.userSelect = "";
+      box.style.cursor = "";
+      for (const t of ["pointerup", "pointercancel", "lostpointercapture"] as const) stage?.removeEventListener(t, onUp);
       if (stage) stage.style.cursor = "";
     };
   }
@@ -538,6 +811,14 @@ export function runShow(front: Front, o: ShowOpts): () => void {
     pausedNow();
   };
   document.addEventListener("visibilitychange", onVis);
+
+  // Index's sweep is done: the stage it swept away lets go of its still
+  const onSwept = () => {
+    if (!wideNow()) return;
+    for (const r of front.regs.values())
+      if (r.id !== attached && r.box.hasAttribute("data-gl-still") && !r.box.closest("[data-leaving]")) unlive(r.box);
+  };
+  document.addEventListener("exp-swept", onSwept);
 
   // The engine's pixel ratio cap and screen texture size are set for a
   // phone or a desktop when it is made: when that flips (a tablet turned,
@@ -572,6 +853,7 @@ export function runShow(front: Front, o: ShowOpts): () => void {
     cancelAnimationFrame(sraf);
     window.removeEventListener("scroll", onScroll);
     document.removeEventListener("visibilitychange", onVis);
+    document.removeEventListener("exp-swept", onSwept);
     mq.removeEventListener("change", onMq);
     fine.removeEventListener("change", onFine);
     window.clearTimeout(flatTimer);

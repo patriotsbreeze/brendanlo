@@ -1,27 +1,9 @@
-import {
-  BoxGeometry,
-  BufferGeometry,
-  CanvasTexture,
-  Color,
-  CylinderGeometry,
-  DoubleSide,
-  Float32BufferAttribute,
-  Group,
-  MathUtils,
-  Mesh,
-  MeshBasicMaterial,
-  MeshStandardMaterial,
-  PerspectiveCamera,
-  PlaneGeometry,
-  RepeatWrapping,
-  Scene,
-  Vector3,
-} from "three";
+import type { BufferGeometry, Vector3 } from "three";
 import { COURT } from "../_data/facts";
-import { makePhone, merge } from "./device";
-import { boxProjector, clearOf, rectOf, fitDist, frameView, offsets, place, shift, type Bounds } from "./fit";
-import { makeBlobs, shadowPlane } from "./shadow";
-import * as kit from "./kit";
+import { arrival } from "./carry";
+import type { Bounds } from "./fit";
+import type * as Kit from "./kit";
+import type { SceneBase } from "./later";
 import type { Tap } from "./tap";
 import type { Bleed, FrameInfo, GlScene, SceneCfg, SceneCtx } from "./types";
 
@@ -56,8 +38,6 @@ const LW = (COURT.lineIn / 12) * FT;
 const NET_H = (COURT.netIn / 12) * FT;
 const POST_H = (COURT.postIn / 12) * FT;
 const TOP = 0.12; // the slab's top
-const D = MathUtils.degToRad;
-const damp = MathUtils.damp;
 
 // the stage's field (_data/index.ts), so the ground meets the html with no seam
 const FIELD = "#2d6a4f";
@@ -65,9 +45,6 @@ const FIELD = "#2d6a4f";
 const SLAB = "#1e4235";
 const LINE = "#e8f4ec";
 const NET = "#0a0d10";
-
-// level with the middle of your half, just off the near sideline (CourtDiagram.astro)
-const SPOT = new Vector3(HX / 2, TOP, HZ + 0.55);
 
 type Pose = {
   at: Vector3; // relative to SPOT
@@ -89,40 +66,48 @@ type Pose = {
 // degrees (Pose.tap; positive turns toward the camera, as rig does)
 const TAP_TURN = 24;
 
-const LANDSCAPE: Pose = {
-  at: new Vector3(-1.3, 0.78, -1.95),
-  yaw: 22,
-  pitch: 14,
-  target: 0.62,
-  net: true,
-  centre: false,
-  rig: 10,
-  player: new Vector3(1.1, TOP, 0.85),
-  tap: 0,
-};
-// Portrait swings round to look along the near sideline toward the net, so
-// the net crosses behind the phone and stays in frame (without it the court
-// could be any court), and the phone turns 22 degrees toward the camera so
-// its screen still reads (its back still faces across the court, near
-// enough). The phone is 0.62 of the box, not the concept's 0.48, which left
-// a phone's box half empty; the net's near end in frame comes first.
-const PORTRAIT: Pose = {
-  at: new Vector3(-0.2, 0.78, -0.95),
-  yaw: 62,
-  pitch: 24,
-  target: 0.62,
-  net: true,
-  centre: true,
-  rig: 16,
-  player: new Vector3(1.2, TOP, -0.35),
-  // on a phone the tap screen faced away enough to blur: turned to face
-  // the camera more (its own camera still aims at the player)
-  tap: TAP_TURN,
-};
+// three comes from kit (later.ts) at run time, so the places are made per scene
+function posesOf(Vector3: typeof Kit.Vector3) {
+  // level with the middle of your half, just off the near sideline (CourtDiagram.astro)
+  const SPOT = new Vector3(HX / 2, TOP, HZ + 0.55);
+
+  const LANDSCAPE: Pose = {
+    at: new Vector3(-1.3, 0.78, -1.95),
+    yaw: 22,
+    pitch: 14,
+    target: 0.62,
+    net: true,
+    centre: false,
+    rig: 10,
+    player: new Vector3(1.1, TOP, 0.85),
+    tap: 0,
+  };
+  // Portrait swings round to look along the near sideline toward the net, so
+  // the net crosses behind the phone and stays in frame (without it the court
+  // could be any court), and the phone turns 22 degrees toward the camera so
+  // its screen still reads (its back still faces across the court, near
+  // enough). The phone is 0.62 of the box, not the concept's 0.48, which left
+  // a phone's box half empty; the net's near end in frame comes first.
+  const PORTRAIT: Pose = {
+    at: new Vector3(-0.2, 0.78, -0.95),
+    yaw: 62,
+    pitch: 24,
+    target: 0.62,
+    net: true,
+    centre: true,
+    rig: 16,
+    player: new Vector3(1.2, TOP, -0.35),
+    // on a phone the tap screen faced away enough to blur: turned to face
+    // the camera more (its own camera still aims at the player)
+    tap: TAP_TURN,
+  };
+  return { SPOT, LANDSCAPE, PORTRAIT };
+}
+
 const BOUNDS: Bounds = { x: 0.97, y: 0.95 };
 
 /** The court's lines as flat quads in one geometry. */
-function linesGeometry(): BufferGeometry {
+function linesGeometry({ BufferGeometry, Float32BufferAttribute }: typeof Kit): BufferGeometry {
   const pos: number[] = [];
   const nor: number[] = [];
   const y = TOP + 0.002;
@@ -159,10 +144,39 @@ function linesGeometry(): BufferGeometry {
   return g;
 }
 
-export function createCourt(ctx: SceneCtx, cfg: Cfg): GlScene {
-  const scene = new Scene();
+export function createCourt(kit: typeof Kit, ctx: SceneCtx, cfg: Cfg, { scene, camera }: SceneBase): GlScene {
+  const {
+    BoxGeometry,
+    CanvasTexture,
+    Color,
+    CylinderGeometry,
+    DoubleSide,
+    Group,
+    MathUtils,
+    Mesh,
+    MeshBasicMaterial,
+    MeshStandardMaterial,
+    PlaneGeometry,
+    RepeatWrapping,
+    Vector3,
+    makePhone,
+    merge,
+    boxProjector,
+    clearOf,
+    rectOf,
+    fitDist,
+    frameView,
+    offsets,
+    place,
+    shift,
+    makeBlobs,
+    shadowPlane,
+  } = kit;
+  const D = MathUtils.degToRad;
+  const damp = MathUtils.damp;
+  const { SPOT, LANDSCAPE, PORTRAIT } = posesOf(Vector3);
   scene.environment = ctx.env;
-  const camera = new PerspectiveCamera(26, 1, 0.1, 200);
+  Object.assign(camera, { fov: 26, near: 0.1, far: 200 }).updateProjectionMatrix();
   const blobs = makeBlobs();
   const disposables: { dispose(): void }[] = [blobs];
   const own = <T extends { dispose(): void }>(x: T) => {
@@ -187,7 +201,7 @@ export function createCourt(ctx: SceneCtx, cfg: Cfg): GlScene {
   scene.add(slab);
 
   const lineMat = own(new MeshBasicMaterial({ color: new Color(LINE), toneMapped: false }));
-  scene.add(new Mesh(own(linesGeometry()), lineMat));
+  scene.add(new Mesh(own(linesGeometry(kit)), lineMat));
 
   // The net is a mesh, not a panel: a 16 px tile with 1 px cords (alpha 1)
   // around open cells (alpha 0.12), repeated along the net as an alpha map
@@ -249,7 +263,10 @@ export function createCourt(ctx: SceneCtx, cfg: Cfg): GlScene {
   phone.group.position.y = phone.H / 2 + 0.02;
   lean.add(phone.group);
   rig.add(lean);
-  scene.add(rig);
+  // the carry (carry.ts) moves this, round the rig; identity at rest
+  const carry = new Group();
+  carry.add(rig);
+  scene.add(carry);
 
   // ---- contact shadows
   const courtShadow = shadowPlane(blobs.square, CL + 3.2, CW + 3.2, 0.25, 0.25, 0.45);
@@ -479,9 +496,12 @@ export function createCourt(ctx: SceneCtx, cfg: Cfg): GlScene {
       moving = true;
     } else go("fy", 0, 10);
     go("ty", k === 0 ? pose.tap : 0, 8);
-    go("am", 1, 8, 1e-4);
-    go("ay", 0, 8);
-    go("ap", 0, 8);
+    // arrival: the carry, or the plain settle scaled by q
+    if (arr.update(dt)) moving = true;
+    const q = arr.q();
+    S.am = 1 + 0.1 * q;
+    S.ay = 5 * q;
+    S.ap = 3 * q;
     apply();
     if (tap?.update(dt)) moving = true;
     return moving;
@@ -497,6 +517,14 @@ export function createCourt(ctx: SceneCtx, cfg: Cfg): GlScene {
     rectOf(
       [u0, u1].flatMap((u) => [v0, v1].map((v) => toBox(phone.group.localToWorld(phone.screenPoint(u, v, sp))))),
     );
+
+  // the carry's two ends: the phone's screen rect and its middle, now
+  const arr = arrival(carry);
+  const screenRect = () => {
+    apply();
+    return onScreen(0, 0, 1, 1);
+  };
+  const screenMid = () => phone.group.localToWorld(phone.screenPoint(0.5, 0.5, new Vector3()));
 
   function frame(): FrameInfo {
     const pins: Record<string, { x: number; y: number }> = { spot: toBox(spotPin) };
@@ -515,12 +543,18 @@ export function createCourt(ctx: SceneCtx, cfg: Cfg): GlScene {
     },
     ready,
     layout,
+    // the grab (hands.ts): n = 1 is 30 degrees of yaw and 8 of pitch for
+    // the phone on its stand, and a little of the camera with it. Set, not
+    // sprung: the hand is the spring.
     point(nx, ny) {
       if (ctx.reduced) return;
-      S.ryT = (nx ?? 0) * 10;
-      S.rpT = (ny ?? 0) * 6;
-      S.cyT = (nx ?? 0) * 3.5;
-      S.cpT = -(ny ?? 0) * 2;
+      const x = nx ?? 0;
+      const y = ny ?? 0;
+      if (S.ryT === x * 30 && S.rpT === y * 8) return;
+      S.ry = S.ryT = x * 30;
+      S.rp = S.rpT = y * 8;
+      S.cy = S.cyT = x * 6;
+      S.cp = S.cpT = -y * 2;
       ctx.invalidate();
     },
     scroll(p) {
@@ -529,11 +563,9 @@ export function createCourt(ctx: SceneCtx, cfg: Cfg): GlScene {
       ctx.invalidate();
     },
     step,
-    arrive() {
+    arrive(from) {
       if (ctx.reduced) return;
-      S.am = 1.1;
-      S.ay = 5;
-      S.ap = 3;
+      arr.start(from && w > 1 ? { from, to: screenRect(), at: screenMid(), camera, toBox, tmp: [tmp, sp] } : undefined);
       ctx.invalidate();
     },
     update,

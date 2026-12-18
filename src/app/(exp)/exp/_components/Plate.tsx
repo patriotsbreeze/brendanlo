@@ -6,8 +6,8 @@ import d from "./device.module.css";
 /* vizweight's test plate, flat, for when the 3d scene isn't drawn: the photo
  * cut to the plate, and the same dot field as the 3d one (_lib/plate.ts) as
  * an svg over it. Bigger dots mean taller food, the vizweight site's own
- * rule. The dots show on confirm and answer only, as in the 3d scene, where
- * the scan draws them (device.module.css). */
+ * rule. The dots show on every step: the scan step's still already has
+ * them, and in the 3d scene the scan draws them once, then they stay. */
 
 const dots = plateDots();
 

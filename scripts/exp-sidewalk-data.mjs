@@ -3,6 +3,7 @@
 //   src/data/vending-legality/restricted-streets.rules.json
 //   src/data/vending-legality/restricted-streets.geometry.json
 //   src/data/vending-legality/nyc-borough-outlines.json
+//   src/data/sample-vendors.json (the app's made-up sample carts)
 //
 //   node scripts/exp-sidewalk-data.mjs /path/to/Sidewalk
 //
@@ -24,6 +25,7 @@ const read = (f) => JSON.parse(readFileSync(join(dir, f), "utf8"));
 const rules = read("restricted-streets.rules.json");
 const geometry = read("restricted-streets.geometry.json");
 const outlines = read("nyc-borough-outlines.json");
+const sample = JSON.parse(readFileSync(join(repo, "src/data/sample-vendors.json"), "utf8"));
 
 // The parser's own guard: refuse unless it is exactly the 190-row snapshot.
 if (rules.rows.length !== 190 || rules.meta.counts.rows !== 190) {
@@ -69,6 +71,11 @@ const rows = rules.rows.map((row) => {
     tier: row.match.tier,
     sch: row.schedule_id,
     sea: row.season_id,
+    cite: row.rule_cite_display,
+    // StreetRuleReport.jsx shows the side note only when /side/i matches it
+    // ("east side only"); a bare "West" is half of a street's name, so only
+    // those rows carry it
+    ...(row.side_note && /side/i.test(row.side_note) ? { side: row.side_note } : {}),
     ...shape,
   };
 });
@@ -88,6 +95,14 @@ const inFrame = (x, y) => x >= fx0 && x <= fx1 && y >= fy0 && y <= fy1;
 const firstPoint = (r) => r.pt ?? r.d.slice(1).split("L")[0].split(" ").map(Number);
 const framed = rows.filter((r) => inFrame(...firstPoint(r))).length;
 
+// The app's sample carts (all invented: sample-vendors.json meta.note) whose
+// spot is in the frame, in the file's order, with their own lon/lat for the
+// spot check (spec-sidewalk 2) and the projected point for the pins.
+const vendors = sample.vendors
+  .map((v) => ({ id: v.id, name: v.name, ll: [v.lng, v.lat], pt: P([v.lng, v.lat]) }))
+  .filter((v) => inFrame(...v.pt));
+if (vendors.length !== 5) throw new Error(`expected 5 sample carts in the frame, got ${vendors.length}`);
+
 const out = {
   source: {
     repo: "yogendrarau/Sidewalk",
@@ -99,6 +114,9 @@ const out = {
   h: H,
   frame,
   framed,
+  // P's inverse: lon = (x / s + minX) / kx, lat = maxY - y / s (map units)
+  proj: { kx: KX, minX, maxY, s: S },
+  vendors,
   boroughs,
   rows,
   schedules,

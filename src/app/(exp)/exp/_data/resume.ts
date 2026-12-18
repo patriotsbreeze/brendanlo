@@ -138,6 +138,8 @@ export type Pub = {
   venue: string;
   note?: string;
   href?: string;
+  /** /exp's link label for a poster ("everything else", icml) */
+  short?: string;
 };
 
 export const PUBLICATIONS: Pub[] = [
@@ -170,6 +172,7 @@ export const PUBLICATIONS: Pub[] = [
     venue: "HiLD Workshop, ICML 2026",
     note: "poster",
     href: "https://openreview.net/forum?id=1ZFyQRalEc",
+    short: "hild",
   },
   {
     authors: ["Cheng, B.", "Jin, A.", "Zhang, J.", "Lo, B.", "Pemmaraju, A.", "Chang, J."],
@@ -179,6 +182,9 @@ export const PUBLICATIONS: Pub[] = [
       "ERVNet: a three-module framework for predicting endogenous retrovirus reactivation, gene propagation, and immunogenicity.",
     venue: "FM4LS Workshop, ICML 2026",
     note: "poster",
+    // the openreview forum ids from the fm4ls listing (round5 icml/dl/fm4ls.json)
+    href: "https://openreview.net/forum?id=kbn0sqjGFv",
+    short: "ervnet",
   },
   {
     authors: ["Cheng, B.", "Jin, A.", "Zhang, J.", "Pemmaraju, A.", "Chang, J.", "Lo, B."],
@@ -187,6 +193,8 @@ export const PUBLICATIONS: Pub[] = [
     title: "PROTEUS: predicting how post-translational modifications alter drug binding affinity.",
     venue: "FM4LS Workshop, ICML 2026",
     note: "poster",
+    href: "https://openreview.net/forum?id=wZVHPYvc65",
+    short: "proteus",
   },
 ];
 

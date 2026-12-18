@@ -1,6 +1,6 @@
 /* The stepper's frame swap is pure CSS: one rule per index, 1 to 6
- * (healthar has 2, resource 5). Colors come from the stage's --f / --i.
- * Two layouts: .panel (healthar) and .wide (resource), at the bottom. */
+ * (resource has 6, force network 2). Colors come from the stage's --f / --i. One layout,
+ * .wide (resource), at the bottom. */
 
 .stepper {
   position: relative;
@@ -77,78 +77,8 @@
   align-content: start;
 }
 
-/* ---- .panel: the frame stacked over its labels on a phone, beside them
- * (and the stage's bar) once the stage has room ---- */
-
-.panel {
-  /* healthar's screens, a 402x874 phone rendered at 2x: on a phone no
-   * wider than 300px, so the frame and its labels fit one screen, and on
-   * desktop no taller than the phone's own 874 */
-  --small: min(100%, 300px);
-  --hmax: 874px;
-}
-
-.panel .frames {
-  display: flex;
-  justify-content: center;
-}
-
-.panel .frame img {
-  width: var(--small);
-  height: auto;
-}
-
 .side {
   margin-top: 16px;
-}
-
-/* A narrow desktop stage stacks too: cap the frame's height so frame,
- * labels and bar fit in one viewport. */
-@media (min-width: 960px) {
-  .panel .frame img {
-    width: auto;
-    max-width: 100%;
-    height: min(var(--hmax), calc(100svh - 340px));
-  }
-}
-
-/* Beside its labels once the stage has room (a container query on the
- * stage). As tall as the stage allows, up to --hmax, and never so wide that
- * the labels get less than 300px. */
-@container (min-width: 600px) {
-  .panel {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
-    gap: 40px;
-    align-items: start;
-    min-height: 0;
-  }
-
-  .panel .frames {
-    display: block;
-  }
-
-  .panel .frame img {
-    width: min(calc(100cqi - 340px), calc(min(var(--hmax), 100svh - 64px) * var(--ar)));
-    max-width: none;
-    height: auto;
-  }
-
-  .panel .side {
-    margin-top: 0;
-    gap: 32px;
-  }
-
-  .panel .steps {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 4px;
-  }
-
-  .panel .step {
-    font-size: 23px;
-    line-height: 28px;
-  }
 }
 
 /* ---- .wide: a desktop capture over a row of labels, then the bar. The
