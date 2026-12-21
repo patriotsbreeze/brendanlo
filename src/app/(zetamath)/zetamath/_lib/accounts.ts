@@ -61,6 +61,10 @@ const REFUSALS: Record<string, readonly [status: number, words: string]> = {
   google_off: [503, "google sign-in is off on this copy of the site."],
   no_database: [503, "accounts are off on this copy of the site."],
   unreachable: [503, "couldn't reach the database. try again."],
+  // /admin and /opportunities.
+  not_owner: [403, "that's only for the owner."],
+  bad_mark: [400, "that mark doesn't look right."],
+  missing: [404, "that file isn't there."],
 };
 
 export const refusalStatus = (code: string) => REFUSALS[code]?.[0] ?? 500;

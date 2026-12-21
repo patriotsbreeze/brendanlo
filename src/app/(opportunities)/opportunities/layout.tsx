@@ -1,0 +1,37 @@
+import { Gate } from "../../_owner/Gate";
+import { LogOut } from "../../_owner/LogOut";
+import { siteBase, whoami } from "../../_owner/server";
+import { OppTabs } from "./_components/OppTabs";
+
+/* Only the owner gets past here. Each page also checks (pages render alongside
+ * this layout, not inside its decision), through ownerList and friends, which
+ * the database answers for nobody else. */
+
+export default async function OpportunitiesLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+  const who = await whoami();
+  if (who.state !== "owner") {
+    return (
+      <div className="page">
+        <Gate state={who.state} name="opportunities" />
+      </div>
+    );
+  }
+  const base = await siteBase();
+  return (
+    <div className="page wide">
+      <header className="top">
+        <span className="mark">opportunities</span>
+        <OppTabs />
+      </header>
+      <main>{children}</main>
+      <footer className="footer">
+        <span>
+          <a href={`${base}/`}>brendan lo</a> · <a href={`${base}/admin`}>admin</a>
+        </span>
+        <span>
+          logged in as {who.account.username}. <LogOut />
+        </span>
+      </footer>
+    </div>
+  );
+}

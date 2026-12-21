@@ -1,6 +1,7 @@
 import type { NextConfig } from "next";
 import { PAGES, SHORT_HOST } from "./src/app/(zetamath)/zetamath/_lib/hosts";
 import { PAGES as TRADER_PAGES, SHORT_HOST as TRADER_HOST } from "./src/app/(trader)/trader/_lib/hosts";
+import { ADMIN_HOST, OPP_HOST, OPP_PAGES } from "./src/app/_owner/hosts";
 
 // zetamath at its short names, z.brendanlo.dev and the rest: see _lib/hosts.ts.
 const onShortName = [{ type: "host" as const, value: SHORT_HOST }];
@@ -11,6 +12,12 @@ const page = `:page(${PAGES.join("|")})`;
 // (firms/optiver), hence :rest*.
 const onTraderName = [{ type: "host" as const, value: TRADER_HOST }];
 const traderPage = `:page(${TRADER_PAGES.join("|")})`;
+
+// /admin at admin.brendanlo.dev, /opportunities at opp., opps. and
+// opportunities.brendanlo.dev: see src/app/_owner/hosts.ts.
+const onAdminName = [{ type: "host" as const, value: ADMIN_HOST }];
+const onOppName = [{ type: "host" as const, value: OPP_HOST }];
+const oppPage = `:page(${OPP_PAGES.join("|")})`;
 
 const nextConfig: NextConfig = {
   // So that z.localhost:3000 can load the dev server's scripts.
@@ -34,6 +41,13 @@ const nextConfig: NextConfig = {
       // brendanlo.dev/trading is another way to say /trader.
       { source: "/trading", destination: "/trader", permanent: false },
       { source: "/trading/:rest*", destination: "/trader/:rest*", permanent: false },
+      // The same for /admin and /opportunities on their names.
+      { source: "/admin", has: onAdminName, destination: "/", permanent: false },
+      { source: "/opportunities", has: onOppName, destination: "/", permanent: false },
+      { source: `/opportunities/${oppPage}`, has: onOppName, destination: "/:page", permanent: false },
+      // brendanlo.dev/opp and /opps are other ways to say /opportunities.
+      { source: "/:short(opp|opps)", destination: "/opportunities", permanent: false },
+      { source: "/:short(opp|opps)/:rest*", destination: "/opportunities/:rest*", permanent: false },
     ];
   },
   async rewrites() {
@@ -48,6 +62,9 @@ const nextConfig: NextConfig = {
         { source: `/${page}`, has: onShortName, destination: "/zetamath/:page" },
         { source: "/", has: onTraderName, destination: "/trader" },
         { source: `/${traderPage}/:rest*`, has: onTraderName, destination: "/trader/:page/:rest*" },
+        { source: "/", has: onAdminName, destination: "/admin" },
+        { source: "/", has: onOppName, destination: "/opportunities" },
+        { source: `/${oppPage}`, has: onOppName, destination: "/opportunities/:page" },
       ],
       afterFiles: [],
       fallback: [],

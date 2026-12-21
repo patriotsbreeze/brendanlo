@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test:zetamath": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/test-db.mts && node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/verify-google.mts && node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/verify-tricks.mts && node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/verify-stats.mts",
+    "test:zetamath": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/test-db.mts && node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/verify-google.mts && node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/verify-tricks.mts && node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/verify-stats.mts && node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/test-owner-db.mts",
     "test:trader": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/test-trader-db.mts && node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/verify-trader-math.mts && node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/verify-trader-sequence.mts && node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/verify-trader-probability.mts && node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/verify-trader-interval-rank.mts && node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/verify-trader-orderbook-memory.mts && node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/verify-trader-market.mts && node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/verify-trader-stats.mts && node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/verify-trader-breakdown.mts"
   },
   "dependencies": {

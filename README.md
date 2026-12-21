@@ -210,6 +210,30 @@ and graphed, and can be handed over from the browser after logging in.
 - `npm run test:trader` checks the database functions; `scripts/verify-trader-*.mts`
   check each engine's answers and kinds, the market game and the stats.
 
+## /admin and /opportunities
+
+Private pages for the owner only (the `blo` account), on the same login as
+zetamath and /trader: anyone else gets the log-in form, and the database
+answers nobody else.
+
+- **/admin** (also `admin.brendanlo.dev`): every page on the site, every short
+  name and redirect, what is due soon, and the private files.
+- **/opportunities** (also `/opp`, `/opps`, `opp.`, `opps.` and
+  `opportunities.brendanlo.dev`): resume and transcript, and tabs of things to
+  apply to (professors and NASA/national labs, Handshake roles with drafted cover
+  letters, internships, quant, YC jobs, startups with cold emails, programs,
+  hackathons and trading competitions), each with search, filters, sorting, and
+  a status and note per row.
+- **Where the data is.** This repo is public, so none of it is here. The lists
+  are built from research notes in `.data/opportunities` (gitignored) by
+  `node scripts/build-opportunities.mts`, and put in the `zetamath.owner_docs`
+  table by `ZETAMATH_DB_SECRET=sb_secret_... node scripts/upload-opportunities.mts`.
+  `next dev` reads `.data/opportunities/dist` instead. Statuses live in
+  `zetamath.owner_marks`. See `supabase/migrations/20261221000000_owner.sql`;
+  `scripts/test-owner-db.mts` checks it.
+- **Names.** `src/app/_owner/hosts.ts`; each needs to be a domain on the Vercel
+  project.
+
 ## Deploy
 
 Vercel, from `main` (`vercel.json` pins the framework preset and the cron). The

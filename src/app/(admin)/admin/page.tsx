@@ -1,0 +1,229 @@
+import type { Metadata } from "next";
+import { digest } from "../../_owner/digest";
+import { Gate } from "../../_owner/Gate";
+import { LogOut } from "../../_owner/LogOut";
+import { ownerDocs, siteBase, whoami } from "../../_owner/server";
+import { ROUTES, SECTIONS, SHORT_LINKS, SITE, type Page } from "./_lib/sitemap";
+
+export const metadata: Metadata = { title: { absolute: "admin" } };
+
+const TAB_NAMES: Record<string, string> = {
+  professors: "professors",
+  nasa: "nasa & labs",
+  handshake: "handshake",
+  internships: "internships",
+  quant: "quant",
+  yc: "yc jobs",
+  startups: "startups",
+  programs: "programs",
+  events: "hackathons & comps",
+};
+
+const TAB_PATH: Record<string, string> = {
+  professors: "/opportunities/research",
+  nasa: "/opportunities/research?view=nasa",
+};
+
+function PageLink({ page, base }: { page: Page; base: string }) {
+  return (
+    <li>
+      <a href={`${base}${page.path}`} className={page.private ? "lock" : undefined}>
+        {page.name}
+      </a>
+      <code className="muted">{page.path}</code>
+      {page.note && <span className="muted tiny">{page.note}</span>}
+    </li>
+  );
+}
+
+const kb = (n: number) => (n < 1024 * 1024 ? `${Math.round(n / 1024)} KB` : `${(n / 1024 / 1024).toFixed(1)} MB`);
+
+export default async function AdminPage() {
+  const who = await whoami();
+  if (who.state !== "owner") {
+    return (
+      <div className="page">
+        <Gate state={who.state} name="admin" />
+      </div>
+    );
+  }
+  const [d, docs, base] = await Promise.all([digest(30), ownerDocs(), siteBase()]);
+  const markCounts = new Map<string, number>();
+  for (const m of d.marks) markCounts.set(m.status, (markCounts.get(m.status) ?? 0) + 1);
+
+  return (
+    <div className="page wide">
+      <header className="top">
+        <span className="mark">admin</span>
+        <nav className="tabs" aria-label="admin">
+          <a href={`${base}/`}>home</a>
+          <a href={`${base}/opportunities`}>opportunities</a>
+          <a href={`${base}/zetamath`}>zetamath</a>
+          <a href={`${base}/trader`}>trader</a>
+        </nav>
+      </header>
+      <main>
+        <section className="section">
+          <h2>
+            opportunities <small>{d.due.length} due in the next 30 days</small>
+          </h2>
+          <div className="tiles">
+            {Object.entries(d.counts).map(([tab, n]) => (
+              <a key={tab} className="tile" href={`${base}${TAB_PATH[tab] ?? `/opportunities/${tab}`}`}>
+                <b>{n}</b>
+                <span>
+                  {TAB_NAMES[tab] ?? tab}
+                  {d.qualified[tab] !== undefined && ` · ${d.qualified[tab]} qualified`}
+                </span>
+              </a>
+            ))}
+          </div>
+          {d.due.length > 0 && (
+            <div className="scrollX">
+              <table className="table">
+                <thead>
+                  <tr>
+                    <th>due</th>
+                    <th>what</th>
+                    <th>tab</th>
+                    <th>marked</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {d.due.slice(0, 25).map((x) => (
+                    <tr key={`${x.tab}/${x.id}`}>
+                      <td className={x.days <= 7 ? "soon" : undefined}>
+                        {x.deadline} ({x.days === 0 ? "today" : `${x.days}d`})
+                      </td>
+                      <td>
+                        {x.url ? <a href={x.url}>{x.title}</a> : x.title} <span className="muted">{x.org}</span>
+                      </td>
+                      <td>{x.tab}</td>
+                      <td>{x.mark ?? ""}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          {markCounts.size > 0 && (
+            <p className="muted">
+              marked: {[...markCounts].map(([s, n]) => `${n} ${s}`).join(" · ")}
+            </p>
+          )}
+        </section>
+
+        <section className="section">
+          <h2>
+            every page <small>{SITE.replace("https://", "")}</small>
+          </h2>
+          <div className="cols">
+            {SECTIONS.map((s) => (
+              <div key={s.name}>
+                <h3>{s.name}</h3>
+                <p className="muted tiny">{s.about}</p>
+                <ul className="linkList">
+                  {s.pages.map((p) => (
+                    <PageLink key={p.path} page={p} base={base} />
+                  ))}
+                </ul>
+                {s.more?.map((m) => (
+                  <details key={m.name}>
+                    <summary className="muted">{m.name}</summary>
+                    <ul className="linkList">
+                      {m.pages.map((p) => (
+                        <PageLink key={p.path} page={p} base={base} />
+                      ))}
+                    </ul>
+                  </details>
+                ))}
+              </div>
+            ))}
+          </div>
+        </section>
+
+        <section className="section">
+          <h2>short names &amp; redirects</h2>
+          <ul className="linkList cols">
+            {SHORT_LINKS.map((l) => (
+              <li key={l.host}>
+                <a href={`https://${l.host}`}>{l.host}</a>
+                <span className="muted tiny">{l.shows}</span>
+              </li>
+            ))}
+          </ul>
+          <div className="scrollX">
+            <table className="table">
+              <thead>
+                <tr>
+                  <th>from</th>
+                  <th>to</th>
+                  <th>how</th>
+                </tr>
+              </thead>
+              <tbody>
+                {ROUTES.map((r) => (
+                  <tr key={r.from}>
+                    <td className="mono">{r.from}</td>
+                    <td className="mono">{r.to}</td>
+                    <td>{r.kind === "shows" ? "rewrite (address stays)" : r.kind === "redirect" ? "307 redirect" : "api"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section className="section">
+          <h2>
+            private files <small>supabase owner_docs</small>
+          </h2>
+          {docs.length === 0 ? (
+            <p className="muted">none uploaded yet. run scripts/upload-opportunities.mts.</p>
+          ) : (
+            <table className="table">
+              <tbody>
+                {docs.map((f) => (
+                  <tr key={f.name}>
+                    <td className="mono">{f.name}</td>
+                    <td>{kb(f.bytes)}</td>
+                    <td className="muted">{f.updated_at.slice(0, 16).replace("T", " ")}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </section>
+
+        <section className="section">
+          <h2>tools</h2>
+          <ul className="linkList cols">
+            <li>
+              <a href="https://github.com/patriotsbreeze/brendanlo">github repo</a>
+            </li>
+            <li>
+              <a href="https://vercel.com/dashboard">vercel</a>
+            </li>
+            <li>
+              <a href="https://supabase.com/dashboard/project/qsgcljgkbtenripxkegb">supabase (zetamath)</a>
+            </li>
+            <li>
+              <a href="https://app.joinhandshake.com/stu/postings">handshake</a>
+            </li>
+            <li>
+              <a href="https://www.ycombinator.com/jobs">yc jobs</a>
+            </li>
+            <li>
+              <a href="https://search.google.com/search-console">search console</a>
+            </li>
+          </ul>
+        </section>
+      </main>
+      <footer className="footer">
+        <span>
+          logged in as {who.account.username} (owner). <LogOut />
+        </span>
+      </footer>
+    </div>
+  );
+}

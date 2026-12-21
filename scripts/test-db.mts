@@ -806,9 +806,12 @@ await test("a stranger can reach nothing else", async () => {
     open.rows.map((r) => r.proname).filter((n) => n.startsWith("zetamath")),
     [
       "answers", "change_password", "delete_account", "google_unlink", "keep_awake", "log_in", "log_out",
+      // /admin and /opportunities, owner only: scripts/test-owner-db.mts.
+      "owner_doc", "owner_docs", "owner_mark", "owner_marks",
       "read", "save", "sign_up",
       // /trader's, on the same accounts: scripts/test-trader-db.mts.
       "trader_read", "trader_save",
+      "whoami",
     ].map((n) => `zetamath_${n}`),
   );
   const serverOnly = await db.query<{ proname: string }>(
@@ -818,7 +821,7 @@ await test("a stranger can reach nothing else", async () => {
   );
   assert.deepEqual(
     serverOnly.rows.map((r) => r.proname).filter((n) => n.startsWith("zetamath")),
-    ["google_delete", "google_enter", "google_link"].map((n) => `zetamath_${n}`),
+    ["google_delete", "google_enter", "google_link", "owner_put"].map((n) => `zetamath_${n}`),
   );
   // Every function pins its search_path, so nothing can be shadowed.
   assert.equal(
