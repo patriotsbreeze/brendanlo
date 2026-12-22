@@ -7,6 +7,7 @@ import {
   counted,
   DEFAULT_SPAN,
   drillSeries,
+  EST_AIM,
   inSpan,
   isSpan,
   pct,
@@ -71,23 +72,43 @@ export function TraderStats({ preps }: { preps: readonly FirmPrep[] }) {
     </p>
   );
 
+  // Shown with no attempts too: each firm's stats page links back to #firms.
+  const everyFirm = (
+    <section className="statPart" id="firms">
+      <h2>every firm</h2>
+      <FirmTable attempts={attempts} today={today} preps={preps} />
+      <p className="caption">
+        each firm’s stats cover its own tests, the drills its guide sends you to, and every answer on
+        the skills those ask, wherever you gave it. ready is your best at each of its tests in the last 30 days
+        against a strong score on the real one, averaged; tries counts attempts at its tests and drills; weakest is
+        its worst weak spot. all but ready is all time, whatever the period picked. a firm opens its own stats.
+      </p>
+    </section>
+  );
+
   if (all.length === 0) {
     const allOut = attempts.length > 0;
     return (
-      <div className="holding">
-        <h1>{status === "error" ? "couldn't load your attempts." : allOut ? "every attempt is left out." : "no tests yet."}</h1>
-        <p className="lede">
-          {status === "error"
-            ? "the server didn't answer. reload to try again."
-            : allOut
-              ? "left-out attempts don't count here."
-              : "do a test and this fills in: your score on each test over time, how often you get each skill right and how fast, your weak spots, and how ready you are for each firm."}
-        </p>
-        <div className="tsEmptyNext">
-          <NextUp attempts={attempts} />
+      <>
+        <div className="holding">
+          <h1>{status === "error" ? "couldn't load your attempts." : allOut ? "every attempt is left out." : "no tests yet."}</h1>
+          <p className="lede">
+            {status === "error"
+              ? "the server didn't answer. reload to try again."
+              : allOut
+                ? "left-out attempts don't count here."
+                : "do a test and this fills in: your score on each test over time, how often you get each skill right and how fast, your weak spots, and how ready you are for each firm."}
+          </p>
+          {/* Not loaded, "not tried yet" and a row of zeros would be wrong. */}
+          {status !== "error" && (
+            <div className="tsEmptyNext">
+              <NextUp attempts={attempts} />
+            </div>
+          )}
+          {whose}
         </div>
-        {whose}
-      </div>
+        {status !== "error" && everyFirm}
+      </>
     );
   }
 
@@ -160,7 +181,8 @@ export function TraderStats({ preps }: { preps: readonly FirmPrep[] }) {
               out of time count as misses), plus how slow your right answers are (0 at the pace that keeps
               up, 1 at four times it), plus how long since you practised it (1 at {STALE_DAYS} days or
               more). a skill needs {MIN_ANSWERS} answers to be judged, and is listed only if under {pct(AIM)}{" "}
-              right or more than 10% slower than that pace. under each, the kinds of question it is mostly
+              right or more than 10% slower than that pace, or in estimation worth under {pct(EST_AIM)} of full
+              marks (bounds too wide). under each, the kinds of question it is mostly
               down to.
             </p>
           </section>
@@ -181,8 +203,8 @@ export function TraderStats({ preps }: { preps: readonly FirmPrep[] }) {
             <p className="caption">
               right counts skips and timeouts as misses; red is under {pct(AIM)} with {MIN_ANSWERS} or more
               answers. median is the middle time of the right answers, and pace is the middle of each right
-              answer’s time against the pace that keeps up: the skill’s benchmark, or more on a firm
-              test that gives more time a question. 1.40× is 40% slower, and red once it is more than 10%
+              answer’s time against the pace that keeps up: the skill’s benchmark, or more or less on a
+              firm test that gives more or less time a question. 1.40× is 40% slower, and red once it is more than 10%
               slower. last 14 days is the share right in the last two weeks,
               whatever the period above, and beside it how many points that is up or down on everything
               before, once both have {MIN_ANSWERS} answers. a kind’s last column is how many points it is
@@ -215,16 +237,7 @@ export function TraderStats({ preps }: { preps: readonly FirmPrep[] }) {
         </p>
       </section>
 
-      <section className="statPart" id="firms">
-        <h2>every firm</h2>
-        <FirmTable attempts={attempts} today={today} preps={preps} />
-        <p className="caption">
-          each firm’s stats cover its own tests, the drills its guide sends you to, and every answer on
-          the skills those ask, wherever you gave it. ready is as above; tries counts attempts at its tests and
-          drills; weakest is its worst weak spot. all time, whatever the period above. a firm opens its own
-          stats.
-        </p>
-      </section>
+      {everyFirm}
 
       <section className="statPart">
         <h2>practice</h2>

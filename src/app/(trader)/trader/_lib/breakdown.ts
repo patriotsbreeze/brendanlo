@@ -6,6 +6,7 @@ import {
   ago,
   AIM,
   counted,
+  creditOf,
   daysBetween,
   drillFor,
   drillHref,
@@ -15,6 +16,7 @@ import {
   median,
   paceMs,
   pct,
+  pctUnder,
   readiness,
   secs,
   skillRows,
@@ -22,6 +24,7 @@ import {
   times,
   weakness,
   weakSpots,
+  whyCredit,
   zero,
   type FirmReadiness,
   type Tally,
@@ -50,6 +53,8 @@ export type KindRow = Tally & {
   medianMs: number | null;
   /** The median of each right answer's time over its paceMs(): under 1 is quicker. */
   speed: number | null;
+  /** Estimation only: the mean share of full marks, as a skill's. */
+  credit: number | null;
   lastDay: string;
   /** The share right on the rest of the skill in the same attempts, older
    * answers with no kind included; null if there is no rest. */
@@ -60,12 +65,12 @@ export type KindRow = Tally & {
  * through: by skill, in SKILLS order, then the most answered first. Answers
  * from before kinds came in have none, and only count toward `rest`. */
 export function kindRows(attempts: readonly Attempt[], keep: (skill: string) => boolean = () => true): KindRow[] {
-  type Acc = { t: Tally; ms: number[]; ratio: number[]; last: string; skill: Skill; tag: string };
+  type Acc = { t: Tally; ms: number[]; ratio: number[]; credit: number; last: string; skill: Skill; tag: string };
   const kinds = new Map<string, Acc>();
   const bySkill = new Map<string, Tally>();
   for (const a of attempts) {
     const drill = drillById(a.test);
-    for (const [stored, ms, outcome] of a.items) {
+    for (const [stored, ms, outcome, points] of a.items) {
       const k = splitKind(stored);
       if (!k || !keep(k.skill)) continue;
       const skill = skillOf(k.skill);
@@ -76,8 +81,9 @@ export function kindRows(attempts: readonly Attempt[], keep: (skill: string) => 
       if (k.tag === null) continue;
       const id = `${k.skill}.${k.tag}`;
       let acc = kinds.get(id);
-      if (!acc) kinds.set(id, (acc = { t: zero(), ms: [], ratio: [], last: a.day, skill, tag: k.tag }));
+      if (!acc) kinds.set(id, (acc = { t: zero(), ms: [], ratio: [], credit: 0, last: a.day, skill, tag: k.tag }));
       tallyOne(acc.t, outcome);
+      acc.credit += creditOf(points, drill);
       if (outcome === 1) {
         acc.ms.push(ms);
         acc.ratio.push(ms / paceMs(skill, drill));
@@ -99,6 +105,7 @@ export function kindRows(attempts: readonly Attempt[], keep: (skill: string) => 
       accuracy: acc.t.right / acc.t.n,
       medianMs: median(acc.ms),
       speed: median(acc.ratio),
+      credit: acc.skill.area === "est" ? acc.credit / acc.t.n : null,
       lastDay: acc.last,
       rest: restN > 0 ? (all.right - acc.t.right) / restN : null,
     });
@@ -140,7 +147,8 @@ export type WeakKind = {
 export function whyKind(row: KindRow, daysSince: number): string {
   const out: string[] = [];
   const rest = row.rest === null ? "" : `, against ${pct(row.rest)} on the rest of ${row.skill.name}`;
-  out.push(`${row.right} of ${row.n} right (${pct(row.accuracy)})${rest}.`);
+  out.push(`${row.right} of ${row.n} right (${pctUnder(row.accuracy)})${rest}.`);
+  out.push(...whyCredit(row));
   if (row.medianMs === null || row.speed === null) out.push("no right answer yet, so no time to go on.");
   else if (isSlow(row)) out.push(`right answers take ${secs(row.medianMs)} at the median, ${times(row.speed)} the pace that keeps up.`);
   else out.push(`quick enough when right: ${secs(row.medianMs)} at the median.`);
@@ -149,7 +157,8 @@ export function whyKind(row: KindRow, daysSince: number): string {
 }
 
 /** The weak kinds, worst first, judged as skills are (stats.ts weakSpots):
- * MIN_ANSWERS answers or more, and under the aim or more than 10% slow. */
+ * MIN_ANSWERS answers or more, and under the aim, more than 10% slow, or for
+ * estimation worth under EST_AIM of full marks. */
 export function weakKinds(rows: readonly KindRow[], today: string, limit = 8): WeakKind[] {
   return rows
     .filter(isWeak)
@@ -184,8 +193,14 @@ export const attemptsAt = (attempts: readonly Attempt[], test: string) =>
 /** Items an attempt has for each question: a market round has three. */
 export const itemsPer = (drill: DrillSpec) => (drill.engine === "market" ? 3 : 1);
 
+/** The answers an attempt really gave a question to. A market game stores three
+ * −1s for each round the clock ended before (market.ts summarize), and a round
+ * that was played is only ever 1 or 0, so there every −1 is one not reached. */
+const playedItems = (a: Attempt, drill: DrillSpec) =>
+  drill.engine === "market" ? a.items.filter(([, , outcome]) => outcome !== -1) : a.items;
+
 /** Questions an attempt got to, answered, skipped or out of time. */
-export const reachedOf = (a: Attempt, drill: DrillSpec) => Math.ceil(a.items.length / itemsPer(drill));
+export const reachedOf = (a: Attempt, drill: DrillSpec) => Math.ceil(playedItems(a, drill).length / itemsPer(drill));
 
 export type Loss = {
   /** A skill id, or a kind's. */
@@ -334,7 +349,7 @@ export function throughTest(attempts: readonly Attempt[], drill: DrillSpec): Thr
     reachedSum += reached;
     if (reached >= n) finished++;
     for (const s of segments) if (reached > s.from) s.reached++;
-    a.items.forEach(([, ms, outcome], i) => {
+    playedItems(a, drill).forEach(([, ms, outcome], i) => {
       const q = Math.floor(i / per);
       if (q >= n) return;
       const s = segments[partOf(q)];
@@ -401,11 +416,13 @@ export type FirmLine = {
 export function firmLines(attempts: readonly Attempt[], today: string, preps: readonly FirmPrep[]): FirmLine[] {
   const all = counted(attempts);
   const ready = new Map(readiness(all, today, preps).map((f) => [f.firm, f]));
+  // Every skill's row once: a firm's are the same rows, only fewer of them.
+  const allRows = skillRows(all, today);
   return preps.map((prep) => {
     const tests = new Set([...prep.own, ...prep.prep]);
     const mine = all.filter((a) => tests.has(a.test));
-    const onSkills = onlySkills(all, new Set(prep.skills));
-    const rows = skillRows(onSkills, today);
+    const skills = new Set(prep.skills);
+    const rows = allRows.filter((r) => skills.has(r.skill.id));
     const n = rows.reduce((sum, r) => sum + r.n, 0);
     const right = rows.reduce((sum, r) => sum + r.right, 0);
     const [worst] = weakSpots(rows, today, 1);

@@ -306,7 +306,7 @@ export const flowTraders: FirmGuide = {
     { label: "tradermath: ETF arbitrage brainteaser", url: "https://www.tradermath.org/brainteasers/etf-arbitrage-i" },
     { label: "Flow Traders: graduates", url: "https://flowtraders.com/careers/graduates/" },
     { label: "Flow Traders: careers", url: "https://www.flowtraders.com/careers" },
-    { label: "Flow Traders: graduate QR posting", url: "https://flowtraders.com/careers/job-description/5749162" },
+    { label: "Flow Traders: graduate QR posting (removed)", url: "https://flowtraders.com/careers/job-description/5749162" },
     { label: "OpenQuant: NY intern 2027 posting", url: "https://openquant.co/job/quantitative-trading-intern-summer-2027-flow-traders/3727" },
     { label: "Built In NYC: intern 2027 posting", url: "https://www.builtinnyc.com/job/quantitative-trading-intern-summer-2027/10104724" },
     { label: "Built In NYC: intern 2026 posting", url: "https://www.builtinnyc.com/job/trading-intern-summer-2026/6880940" },

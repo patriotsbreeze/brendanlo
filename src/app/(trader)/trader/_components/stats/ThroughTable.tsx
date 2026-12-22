@@ -22,7 +22,7 @@ export function ThroughTable({ through: t }: { through: Through }) {
   if (first && last && first !== last && first.accuracy !== null && last.accuracy !== null) {
     const d = last.accuracy - first.accuracy;
     if (d <= -0.1) notes.push(`you get fewer right toward the end: ${pointsText(d)} points from the first part to the last.`);
-    else if (d >= 0.1) notes.push(`you start cold: the first part is ${pointsText(-d).replace("+", "")} points under the last.`);
+    else if (d >= 0.1) notes.push(`you start cold: the first part is ${pointsText(d).replace("+", "")} points under the last.`);
     if (first.medianMs !== null && last.medianMs !== null) {
       const r = last.medianMs / first.medianMs;
       if (r >= 1.3) notes.push(`right answers slow down: ${secs(last.medianMs)} in the last part against ${secs(first.medianMs)} in the first.`);

@@ -20,9 +20,6 @@ const pretty = (slug: string) =>
     .map((w) => (w ? w[0].toUpperCase() + w.slice(1) : w))
     .join(" ");
 
-const span = (seconds: number) =>
-  seconds % 60 === 0 ? `${seconds / 60} minutes` : `${Math.round((seconds / 60) * 10) / 10} minutes`;
-
 export default function DrillsTab() {
   // Firms in the order the firms page has them; any without a guide after.
   const rank = (slug: string) => {
@@ -38,6 +35,8 @@ export default function DrillsTab() {
     }))
     .filter((g) => g.drills.length > 0);
   const focus = FOCUS_DRILLS[0];
+  // Their clock goes by area: a ranking takes longer than a sum.
+  const clocks = FOCUS_DRILLS.map((d) => d.seconds / 60);
 
   return (
     <>
@@ -82,7 +81,8 @@ export default function DrillsTab() {
         <section className="section" aria-labelledby="one-skill">
           <h2 id="one-skill">one skill at a time</h2>
           <p className="note">
-            {focus.questions} questions on one skill in {span(focus.seconds)}
+            {focus.questions} questions on one skill in {Math.min(...clocks)} to {Math.max(...clocks)} minutes,
+            depending on the skill
             {focus.scoring.wrong === 0 ? ", nothing taken off for a wrong answer" : ""}. the stats tab sends you to the
             ones you are slowest or least accurate at.
           </p>

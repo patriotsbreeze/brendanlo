@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { stamp, type Attempt } from "../_lib/attempts";
 import type { DrillSpec } from "../_lib/drills";
+import { guardProgress } from "../_lib/inProgress";
 import {
   checkQuote,
   finishRound,
@@ -61,25 +62,31 @@ function cameOut(game: Game, round: Round, k: number): string {
   return bits.join(", ");
 }
 
+/** A game that is over. `kept` is whether it was recorded: not when nothing was
+ * quoted. */
+type Done = { at: "done"; attempt: Attempt; results: RoundResult[]; outOfTime: boolean; kept: boolean };
+
 type Phase =
   | { at: "intro" }
-  | { at: "play"; rounds: Round[]; startedAt: number }
-  | { at: "done"; attempt: Attempt; results: RoundResult[]; outOfTime: boolean };
+  /** `saved` once the last round is in: it is recorded then, and the summary
+   * waits for the player to read that round's review. */
+  | { at: "play"; rounds: Round[]; startedAt: number; saved: Done | null }
+  | Done;
 
 export function MarketGame({ spec }: { spec: DrillSpec }) {
   const { record } = useTrader();
   const [phase, setPhase] = useState<Phase>({ at: "intro" });
   const box = useRef<HTMLElement>(null);
-  const at = phase.at;
+  const unsaved = phase.at === "play" && phase.saved === null;
 
   const start = useCallback(() => {
     const seed = crypto.getRandomValues(new Uint32Array(1))[0];
-    setPhase({ at: "play", rounds: makeRounds(spec, seed), startedAt: performance.now() });
+    setPhase({ at: "play", rounds: makeRounds(spec, seed), startedAt: performance.now(), saved: null });
     box.current?.scrollIntoView({ block: "start" });
   }, [spec]);
 
-  const finish = useCallback(
-    (results: RoundResult[], ms: number, outOfTime: boolean) => {
+  const settle = useCallback(
+    (results: RoundResult[], ms: number, outOfTime: boolean, kept: boolean): Done => {
       const { score, max, items } = summarize(spec, results);
       const attempt: Attempt = {
         ...stamp(),
@@ -90,22 +97,34 @@ export function MarketGame({ spec }: { spec: DrillSpec }) {
         seconds: Math.min(7200, Math.max(1, Math.round(ms / 1000))),
         items,
       };
-      record(attempt);
-      setPhase({ at: "done", attempt, results, outOfTime });
-      box.current?.scrollIntoView({ block: "start" });
+      if (kept) record(attempt);
+      return { at: "done", attempt, results, outOfTime, kept };
     },
     [spec, record],
   );
 
+  const show = useCallback((done: Done) => {
+    setPhase(done);
+    box.current?.scrollIntoView({ block: "start" });
+  }, []);
+
+  const outOfTime = useCallback(
+    (results: RoundResult[], ms: number, quoted: boolean) => show(settle(results, ms, true, quoted)),
+    [settle, show],
+  );
+
+  const complete = (results: RoundResult[], ms: number) => {
+    const saved = settle(results, ms, false, true);
+    setPhase((p) => (p.at === "play" ? { ...p, saved } : p));
+  };
+
   const quit = useCallback(() => setPhase({ at: "intro" }), []);
 
-  // A game in progress is lost if the tab closes, so ask first.
+  // A game in progress is lost if the tab closes or a link is followed, so ask
+  // first.
   useEffect(() => {
-    if (at !== "play") return;
-    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [at]);
+    if (unsaved) return guardProgress();
+  }, [unsaved]);
 
   return (
     <section ref={box} className="mm" aria-label={phase.at === "play" ? `${spec.name}, in progress` : spec.name}>
@@ -116,12 +135,23 @@ export function MarketGame({ spec }: { spec: DrillSpec }) {
           spec={spec}
           rounds={phase.rounds}
           startedAt={phase.startedAt}
-          onFinish={finish}
+          onOutOfTime={outOfTime}
+          onComplete={complete}
+          onSummary={() => {
+            if (phase.saved) show(phase.saved);
+          }}
           onQuit={quit}
         />
       )}
       {phase.at === "done" && (
-        <Summary spec={spec} attempt={phase.attempt} results={phase.results} outOfTime={phase.outOfTime} onAgain={start} />
+        <Summary
+          spec={spec}
+          attempt={phase.attempt}
+          results={phase.results}
+          outOfTime={phase.outOfTime}
+          kept={phase.kept}
+          onAgain={start}
+        />
       )}
     </section>
   );
@@ -157,7 +187,9 @@ function Intro({ spec, onStart }: { spec: DrillSpec; onStart: () => void }) {
         <li>
           a round scores up to 1: {pct(WEIGHTS.quotes)} for quotes centred on fair (fair counts what their trades give away; up
           to half the max width wide is tight), {pct(WEIGHTS.edge)} for edge (your trades against what they were worth to whoever
-          knew most, so luck does not count), {pct(WEIGHTS.limit)} for staying inside the limit.
+          knew most, so luck does not count), {pct(WEIGHTS.limit)} for staying inside the limit. edge starts at half marks and
+          moves with what your trades make or lose; a trader who has seen the last part never trades at a loss, so a round
+          against one tops out at about {fmt(1 - WEIGHTS.edge / 2)}.
         </li>
       </ul>
       <div className="scroll">
@@ -206,13 +238,20 @@ function Play({
   spec,
   rounds,
   startedAt,
-  onFinish,
+  onOutOfTime,
+  onComplete,
+  onSummary,
   onQuit,
 }: {
   spec: DrillSpec;
   rounds: Round[];
   startedAt: number;
-  onFinish: (results: RoundResult[], ms: number, outOfTime: boolean) => void;
+  /** The clock ran out first. `quoted` is whether any quote was made. */
+  onOutOfTime: (results: RoundResult[], ms: number, quoted: boolean) => void;
+  /** Every round is played, with the last one's review still on screen. */
+  onComplete: (results: RoundResult[], ms: number) => void;
+  /** On from that review. */
+  onSummary: () => void;
   onQuit: () => void;
 }) {
   const total = spec.seconds * 1000;
@@ -225,6 +264,7 @@ function Play({
   const [left, setLeft] = useState(total);
   const results = useRef<RoundResult[]>([]);
   const stepFrom = useRef(startedAt);
+  const quoted = useRef(false);
   const over = useRef(false);
   const bidBox = useRef<HTMLInputElement>(null);
   const askBox = useRef<HTMLInputElement>(null);
@@ -233,23 +273,22 @@ function Play({
   const round = rounds[index];
   const game = GAMES[round.game];
 
-  const end = useCallback(
-    (outOfTime: boolean) => {
-      if (over.current) return;
-      over.current = true;
-      onFinish(results.current, outOfTime ? total : performance.now() - startedAt, outOfTime);
-    },
-    [onFinish, startedAt, total],
-  );
+  const end = useCallback(() => {
+    if (over.current) return;
+    over.current = true;
+    onOutOfTime(results.current, total, quoted.current);
+  }, [onOutOfTime, total]);
 
   useEffect(() => {
     const tick = () => {
+      // The last round is in: the clock stops there.
+      if (over.current) return;
       const gone = performance.now() - startedAt;
-      if (gone >= total) end(true);
+      if (gone >= total) end();
       else setLeft(total - gone);
     };
     const interval = setInterval(tick, 250);
-    const buzzer = setTimeout(() => end(true), Math.max(0, total - (performance.now() - startedAt)));
+    const buzzer = setTimeout(end, Math.max(0, total - (performance.now() - startedAt)));
     return () => {
       clearInterval(interval);
       clearTimeout(buzzer);
@@ -266,7 +305,7 @@ function Play({
     e.preventDefault();
     if (over.current || review) return;
     if (performance.now() - startedAt >= total) {
-      end(true);
+      end();
       return;
     }
     const read = checkQuote(game, bid, ask);
@@ -277,6 +316,7 @@ function Play({
     const now = performance.now();
     const step = quoteStep(round, steps, read.quote, now - stepFrom.current);
     stepFrom.current = now;
+    quoted.current = true;
     const next = [...steps, step];
     setSteps(next);
     setBid("");
@@ -286,12 +326,18 @@ function Play({
       const res = finishRound(round, next);
       results.current = [...results.current, res];
       setReview(res);
+      // Saved now, not from the button on this review: the player may leave
+      // from here, or read it past the buzzer.
+      if (index + 1 >= rounds.length) {
+        over.current = true;
+        onComplete(results.current, now - startedAt);
+      }
     }
   };
 
   const nextRound = () => {
     if (index + 1 >= rounds.length) {
-      end(false);
+      onSummary();
       return;
     }
     setIndex(index + 1);
@@ -410,9 +456,12 @@ function Play({
         </form>
       )}
 
-      <button type="button" className="link quit" onClick={onQuit}>
-        quit (nothing is kept)
-      </button>
+      {/* After the last round it is kept already. */}
+      {!(review && index + 1 >= rounds.length) && (
+        <button type="button" className="link quit" onClick={onQuit}>
+          quit (nothing is kept)
+        </button>
+      )}
     </div>
   );
 }
@@ -503,12 +552,15 @@ function Summary({
   attempt,
   results,
   outOfTime,
+  kept,
   onAgain,
 }: {
   spec: DrillSpec;
   attempt: Attempt;
   results: RoundResult[];
   outOfTime: boolean;
+  /** Whether it was recorded: not when nothing was quoted. */
+  kept: boolean;
   onAgain: () => void;
 }) {
   const share = attempt.max > 0 ? Math.max(0, attempt.score) / attempt.max : 0;
@@ -525,6 +577,7 @@ function Summary({
         {pct(share)} · a strong result is {pct(spec.target)} or better
         {outOfTime ? ` · the clock ran out after ${n} of ${attempt.max} rounds` : ""}
       </p>
+      {!kept && <p className="note">nothing was quoted, so nothing was kept.</p>}
 
       <dl className="stats mmStats">
         <div>

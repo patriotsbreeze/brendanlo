@@ -12,12 +12,13 @@ import { SKILLS, skillsIn } from "./skills.ts";
  * by their skill, in quotes, gets those. Server only: it reads the guides and
  * runs the engines. */
 
-/** Every skill a drill asks, read off its questions for a few seeds. */
+/** Every skill a drill asks, read off its questions for 40 seeds: a skill a
+ * mixed test asks once in a while is missed by three or four. */
 export function drillSkills(drill: DrillSpec): string[] {
   if (drill.engine === "market") return skillsIn("mm").map((s) => s.id);
   if (drill.firm === null && drill.options.skills?.length) return [...drill.options.skills];
   const seen = new Set<string>();
-  for (let seed = 1; seed <= 3; seed++) {
+  for (let seed = 1; seed <= 40; seed++) {
     const r = rng(seed);
     for (let i = 0; i < drill.questions; i++) {
       try {

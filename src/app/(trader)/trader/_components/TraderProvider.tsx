@@ -59,6 +59,10 @@ async function ask(method: "GET" | "POST", body?: unknown): Promise<Reply> {
   }
 }
 
+/** After a failed save, doubled each time it fails again. */
+const FIRST_WAIT = 15_000;
+const LONGEST_WAIT = 300_000;
+
 const byId = (list: readonly Attempt[]) => Object.fromEntries(list.map((a) => [a.id, a]));
 
 export function TraderProvider({ children }: { children: React.ReactNode }) {
@@ -74,6 +78,8 @@ export function TraderProvider({ children }: { children: React.ReactNode }) {
   const asked = useRef(0);
   /** Saved while the current load is out, so its answer may predate them. */
   const confirmed = useRef<Record<string, Attempt>>({});
+  /** How long until a failed save is tried again. */
+  const wait = useRef(FIRST_WAIT);
   // useRuns() hands out a new reload each render: kept here so it isn't a
   // dependency, or every change over there would load the attempts again.
   const reloadRef = useRef(reloadAccount);
@@ -164,6 +170,24 @@ export function TraderProvider({ children }: { children: React.ReactNode }) {
       document.removeEventListener("visibilitychange", retry);
     };
   }, [flush]);
+
+  // A page left open in front gets neither event, so it also tries again by
+  // itself. "saving" clears the timer, and the next failure sets a new one. It
+  // also sets the next itself, for when the tries never show as "saving". Not when
+  // "full", which waiting doesn't change.
+  useEffect(() => {
+    if (sync === "idle") wait.current = FIRST_WAIT;
+    if ((sync !== "offline" && sync !== "slow_down") || username === null) return;
+    let timer: ReturnType<typeof setTimeout>;
+    const again = () => {
+      wait.current = Math.min(wait.current * 2, LONGEST_WAIT);
+      if (unsynced.count(username) === 0) return;
+      void flush();
+      timer = setTimeout(again, wait.current);
+    };
+    timer = setTimeout(again, wait.current);
+    return () => clearTimeout(timer);
+  }, [sync, username, flush]);
 
   const value = useMemo<TraderContext>(
     () => ({

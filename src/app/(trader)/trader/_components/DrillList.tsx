@@ -54,6 +54,8 @@ export function DrillList({ drills, compact = false }: { drills: readonly DrillS
   const { status, attempts } = useTrader();
   const mine = useMemo(() => byDrill(attempts), [attempts]);
   const ready = status !== "loading";
+  // Not loaded is not the same as never tried, so neither is claimed.
+  const failed = status === "error";
 
   if (compact) {
     return (
@@ -82,7 +84,7 @@ export function DrillList({ drills, compact = false }: { drills: readonly DrillS
                 </th>
                 <td className="r">{m ? pct(m.best) : "–"}</td>
                 <td className="r">{m ? pct(m.last) : "–"}</td>
-                <td className="r">{m ? m.count : ready ? 0 : "–"}</td>
+                <td className="r">{m ? m.count : ready && !failed ? 0 : "–"}</td>
               </tr>
             );
           })}
@@ -108,7 +110,7 @@ export function DrillList({ drills, compact = false }: { drills: readonly DrillS
             </p>
             <p className="note">{d.blurb}</p>
             {/* Its room is kept while your attempts load, so nothing moves. */}
-            <p className="drillMine">{ready ? mineLine(mine.get(d.id)) : " "}</p>
+            <p className="drillMine">{!ready ? " " : failed && !mine.has(d.id) ? "couldn’t load your attempts" : mineLine(mine.get(d.id))}</p>
           </TLink>
         </li>
       ))}

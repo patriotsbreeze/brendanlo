@@ -20,10 +20,18 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = { themeColor: "#ffffff", colorScheme: "light" };
 
+/* Runs before Next starts, so that this hears the back button before Next's router
+ * does and can hide it: listeners on the window are called in the order they were
+ * added. See _lib/inProgress.ts, which sets the function while a test is on. */
+const BACK_FIRST = 'addEventListener("popstate",function(e){if(window.traderBack)window.traderBack(e)})';
+
 export default function TraderRootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en">
-      <body>{children}</body>
+      <body>
+        <script dangerouslySetInnerHTML={{ __html: BACK_FIRST }} />
+        {children}
+      </body>
     </html>
   );
 }

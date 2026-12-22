@@ -21,6 +21,7 @@ import {
 } from "../src/app/(trader)/trader/_lib/breakdown.ts";
 import { ALL_DRILLS, drillById, drillsOfFirm } from "../src/app/(trader)/trader/_lib/drills.ts";
 import { firmPreps } from "../src/app/(trader)/trader/_lib/firmPrep.ts";
+import { summarize, type RoundResult } from "../src/app/(trader)/trader/_lib/market.ts";
 import { KIND_NAMES, kindName } from "../src/app/(trader)/trader/_lib/kinds/index.ts";
 import { FIRMS } from "../src/app/(trader)/trader/_content/firms/index.ts";
 import { KIND_TAG, SKILL_IDS, skillIdOf, splitKind } from "../src/app/(trader)/trader/_lib/skills.ts";
@@ -198,6 +199,18 @@ const S = (skill: string, ms: number): Item => [skill, ms, -1, 0];
   const g = throughTest([attempt(TODAY, mm.id, [...round, ...round], { max: mm.questions })], mm)!;
   assert.equal(g.unit, "round");
   near(g.reachedMean, 2, "rounds reached");
+
+  // One the clock ended after two rounds is stored with the rest filled in as
+  // skipped: those were not reached, and are in no part's share right.
+  const played = { width: 1, update: 1, risk: 0, score: 0.6, steps: [{ ms: 5000 }, { ms: 5000 }] } as unknown as RoundResult;
+  const cut = summarize(mm, [played, played]);
+  assert.equal(cut.items.length, 3 * mm.questions, "summarize fills in every round");
+  const p = throughTest([attempt(TODAY, mm.id, cut.items, { max: cut.max })], mm)!;
+  near(p.reachedMean, 2, "filled-in rounds are not reached");
+  assert.equal(p.finished, 0);
+  assert.equal(p.segments.reduce((n, s) => n + s.tally.n, 0), 6, "nor tallied");
+  assert.equal(p.segments.at(-1)!.reached, 0);
+  assert.equal(p.segments.at(-1)!.accuracy, null);
 }
 
 // --------------------------------------------------------------- firms
@@ -224,6 +237,11 @@ const S = (skill: string, ms: number): Item => [skill, ms, -1, 0];
   const optiver = preps.find((p) => p.slug === "optiver")!;
   for (const s of ["math.add", "seq.arith", "prob.ev", "est.calc", "arb.bundle", "rank.prob"]) assert.ok(optiver.skills.includes(s), `optiver: ${s}`);
 
+  // Skills a mixed test asks only now and then are still covered.
+  assert.ok(preps.find((p) => p.slug === "mako-trading")!.skills.includes("math.sq"), "mako: squares");
+  const belvedere = preps.find((p) => p.slug === "belvedere-trading")!;
+  for (const s of ["math.pct", "seq.inter"]) assert.ok(belvedere.skills.includes(s), `belvedere: ${s}`);
+
   // Keeping only some skills drops the rest, and attempts left with none.
   const a = attempt(TODAY, "focus-prob.cond", [R("prob.cond.test", 40000), R("math.add", 2000)]);
   const b = attempt(TODAY, "focus-math.add", [R("math.add", 2000)]);
@@ -243,6 +261,11 @@ const S = (skill: string, ms: number): Item => [skill, ms, -1, 0];
   const o = lines.find((l) => l.prep.slug === "optiver")!;
   assert.ok(o.ready !== null);
   near(o.ready.overall, 0, "optiver untried");
+  // Each line is what adding up only that firm's answers gives.
+  for (const l of lines) {
+    const own = skillRows(onlySkills([a, b], new Set(l.prep.skills)), TODAY);
+    assert.equal(l.answers, own.reduce((n, r) => n + r.n, 0), `${l.prep.slug}: answers`);
+  }
 }
 
 console.log("trader breakdown: all checks pass");

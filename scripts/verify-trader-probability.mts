@@ -8,6 +8,7 @@
  * - that every number a problem says it shows is in its prompt;
  * - that the marked choice is the only closest one to the true value, that the
  *   choices are distinct, and that a typed answer is graded right;
+ * - that the answer's place among the choices gives nothing away;
  * - that the explanation states the answer, and that the engine is quick;
  * - that every question, odd options and the fallback included, carries a kind
  *   tag matching KIND_TAG whose `${skill}.${tag}` is named in
@@ -1372,6 +1373,43 @@ for (const [k, o] of odd.entries()) {
   checkTag(probabilityEngine.make(broken, 0, {}), "the fallback");
 }
 
+// The answer's place gives nothing away: the choices are in order, so if the
+// wrong ones fell evenly around it, always clicking a middle one would pay.
+const placed: string[] = [];
+for (const n of [2, 3, 4, 5, 6]) {
+  const r = rng(700 + n);
+  const places = { fraction: Array<number>(n).fill(0), decimal: Array<number>(n).fill(0) };
+  const byFamily = new Map<string, number[]>();
+  const total = 20_000;
+  for (let i = 0; i < total; i++) {
+    const { problem: p, question: q } = build(r, { choices: n, level: LEVELS[i % 3], style: STYLES[Math.floor(i / 3) % 4] });
+    if (q.kind !== "choice") {
+      fail(`${n} choices #${i}: got a ${q.kind} question`);
+      continue;
+    }
+    const vals = q.choices.map(value);
+    if (vals.length !== n || vals.some((v, k) => !Number.isFinite(v) || (k > 0 && v <= vals[k - 1]))) {
+      fail(`${p.family}/${p.variant}, ${n} choices #${i}: want ${n} different ones in order, got ${q.choices.join(" | ")}`);
+    }
+    places[q.choices.some((c) => c.includes("/")) ? "fraction" : "decimal"][q.answer]++;
+    const mine = byFamily.get(p.family) ?? Array<number>(n).fill(0);
+    mine[q.answer]++;
+    byFamily.set(p.family, mine);
+  }
+  // The counts the tests and drills use.
+  if (n !== 4 && n !== 5) continue;
+  for (const [kind, at] of Object.entries(places)) {
+    const all = at.reduce((a, b) => a + b, 0);
+    const shares = at.map((c) => c / all);
+    placed.push(`${n} ${kind}s ${shares.map((x) => x.toFixed(2)).join(" ")}`);
+    if (shares.some((x) => x < 0.6 / n || x > 1.5 / n)) fail(`${n} ${kind} choices: the answer's place is lopsided: ${shares.map((x) => x.toFixed(3)).join(" ")}`);
+  }
+  // What someone scores who knows each family's usual place and nothing else.
+  const known = [...byFamily.values()].reduce((t, at) => t + Math.max(...at), 0) / total;
+  placed.push(`${n} by family ${known.toFixed(2)}`);
+  if (known > 1.5 / n) fail(`${n} choices: each family's usual place is right ${(100 * known).toFixed(0)}% of the time`);
+}
+
 // Every named kind turns up, and its name reads well in a stats table.
 for (const [id, name] of Object.entries(PROBABILITY_KINDS)) {
   const skill = id.slice(0, id.lastIndexOf("."));
@@ -1383,6 +1421,7 @@ for (const [id, name] of Object.entries(PROBABILITY_KINDS)) {
 
 console.log(`${FAMILIES.length} families, ${checked} questions checked against brute force or exact chains; ${simCount} simulated (${TRIALS.toLocaleString("en-US")} trials each)`);
 console.log(`  choices: ${kinds.decimal} closest-decimal, ${kinds.fraction} fraction, ${kinds.typed} typed`);
+console.log(`  answer's place: ${placed.join("; ")}`);
 console.log(`  kinds: ${Object.keys(PROBABILITY_KINDS).length} named, ${kindSeen.size} seen, fewest ${Math.min(...kindSeen.values())} questions`);
 times_.sort((a, b) => a - b);
 const p99 = times_[Math.floor(times_.length * 0.99)] ?? 0;

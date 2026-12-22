@@ -252,7 +252,7 @@ export const akunaCapital: FirmGuide = {
     { label: "Akuna: internships", url: "https://akunacapital.com/work-with-us/internships/" },
     { label: "Akuna: early careers", url: "https://akunacapital.com/work-with-us/early-careers/" },
     { label: "Akuna: Options 101", url: "https://akunacapital.com/work-with-us/options-101/" },
-    { label: "Akuna: Options 201 course", url: "https://job-boards.greenhouse.io/optionstrading201course/jobs/7394582" },
+    { label: "Akuna: Options 201 course", url: "https://job-boards.greenhouse.io/optionstrading201course" },
     { label: "Built In Chicago: Sneak Peek Week, August 2026", url: "https://www.builtinchicago.org/job/trading-sneak-peek-week-august-2026/7101697" },
     { label: "QuantVault: Akuna online assessment", url: "https://quantvault.org/akuna-capital-online-assessment.html" },
     { label: "QuantVault: Akuna interview process", url: "https://quantvault.org/akuna-capital-interview-process.html" },

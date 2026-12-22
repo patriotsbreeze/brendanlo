@@ -154,7 +154,7 @@ export const rankLesson: Lesson = {
     "per question: free orderings and rough placement by 20 seconds, the close pair settled by 60, the order submitted with 10+ seconds to spare.",
     "per pair: an order of three needs two pairs right, so 90% per pair is only about 81% per question. track pair accuracy in review and push it past 90%.",
     "anchors (normal tails, (5/6)ⁿ, birthdays, runs, the 6/12/18 sixes, 1 − e^(−np)) recalled in under 2 seconds each.",
-    "on this site: 11 of 12 on the ranking focus drill (12 in 6 minutes, 30 seconds each), and 7 of 10 on the Likelihood-list simulator.",
+    "on this site: 11 of 12 on the ranking focus drill (12 in 16 minutes, 80 seconds each), and 7 of 10 on the Likelihood-list simulator.",
   ],
   routine: [
     "every day, 5 minutes: say the anchor list out loud.",

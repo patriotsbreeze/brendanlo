@@ -39,7 +39,7 @@ export function FirmProgress({ drills }: { drills: readonly DrillSpec[] }) {
                   </TLink>
                 </span>
               </td>
-              <td className="r">{status === "loading" ? "" : mine.length}</td>
+              <td className="r">{status === "loading" ? "" : status === "error" && mine.length === 0 ? "–" : mine.length}</td>
               <td className="r">{best === null ? "–" : pct(best)}</td>
               <td className="r">{last === null ? "–" : pct(last)}</td>
               <td className="r note">{pct(d.target)}</td>

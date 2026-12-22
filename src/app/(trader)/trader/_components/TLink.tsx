@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useSyncExternalStore, type ComponentProps } from "react";
 import { isShortHost, shorten } from "../_lib/hosts";
+import { inProgress, mayLeave } from "../_lib/inProgress";
 
 const never = () => () => {};
 
@@ -13,10 +14,18 @@ export function useShortHost(): boolean {
 }
 
 /** A link to a trader page, written "/trader/…", that says the short address on
- * a short name. */
+ * a short name. With a test on it asks first, as leaving loses it. */
 export function TLink({ href, ...rest }: Omit<ComponentProps<typeof Link>, "href"> & { href: string }) {
   const short = useShortHost();
-  return <Link href={short ? shorten(href) : href} {...rest} />;
+  return (
+    <Link
+      href={short ? shorten(href) : href}
+      onNavigate={(e) => {
+        if (inProgress() && !mayLeave()) e.preventDefault();
+      }}
+      {...rest}
+    />
+  );
 }
 
 /** The bare domain from a short name: trader.brendanlo.dev to brendanlo.dev. */
@@ -33,22 +42,29 @@ const BARE = process.env.NODE_ENV === "production" ? "https://brendanlo.dev" : "
 
 const useSite = () => useSyncExternalStore(never, site, () => BARE);
 
-/** The home page: a different root layout, so a full load either way. */
-export function HomeLink({ children }: { children: React.ReactNode }) {
-  const base = useSite();
+/** A page with a different root layout, so a full load either way. The browser
+ * does it, not Next: Next would remember the page it was leaving for, and do
+ * nothing on a second click once the first was cancelled to keep a test. */
+function FullLoad({ href, children }: { href: string; children: React.ReactNode }) {
   return (
-    <Link href={`${base}/`} prefetch={false}>
+    <Link
+      href={href}
+      prefetch={false}
+      onNavigate={(e) => {
+        e.preventDefault();
+        location.assign(href);
+      }}
+    >
       {children}
     </Link>
   );
 }
 
+export function HomeLink({ children }: { children: React.ReactNode }) {
+  return <FullLoad href={`${useSite()}/`}>{children}</FullLoad>;
+}
+
 /** A zetamath page ("/zetamath/tricks"), on the bare domain from a short name. */
 export function ZetamathLink({ href = "/zetamath", children }: { href?: string; children: React.ReactNode }) {
-  const base = useSite();
-  return (
-    <Link href={`${base}${href}`} prefetch={false}>
-      {children}
-    </Link>
-  );
+  return <FullLoad href={`${useSite()}${href}`}>{children}</FullLoad>;
 }

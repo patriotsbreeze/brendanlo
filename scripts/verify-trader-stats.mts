@@ -8,17 +8,19 @@
 
 import assert from "node:assert/strict";
 import { parseAttempt, type Attempt, type Item } from "../src/app/(trader)/trader/_lib/attempts.ts";
-import { drillById, FIRM_DRILLS, type DrillSpec } from "../src/app/(trader)/trader/_lib/drills.ts";
+import { drillById, FIRM_DRILLS, FOCUS_DRILLS, type DrillSpec } from "../src/app/(trader)/trader/_lib/drills.ts";
 import { MARKET_DRILLS } from "../src/app/(trader)/trader/_lib/market.ts";
 import { skillOf } from "../src/app/(trader)/trader/_lib/skills.ts";
 import {
   activity,
   activityGrid,
   addDays,
+  AIM,
   benchmarkOf,
   counted,
   drillFor,
   drillSeries,
+  EST_AIM,
   inSpan,
   isWeak,
   level,
@@ -214,7 +216,11 @@ assert.equal(slowness(null), 1);
   assert.equal(paceMs(sk("prob.ev"), d("sig-problem-solving")), 141000, "SIG: 60 min for 17, two thirds of it");
   assert.equal(paceMs(sk("prob.ev"), d("wincent-quant")), 333000);
   assert.equal(paceMs(sk("math.sq"), d("five-rings-oa")), 40000, "five rings gives 60 s a question");
-  assert.equal(paceMs(sk("seq.arith"), d("maven-sequences")), 50000, "a quicker test never lowers the benchmark");
+  assert.equal(paceMs(sk("seq.arith"), d("maven-sequences")), 12000, "20 in 4 minutes: all of its 12 s, not the 50 s");
+  assert.equal(paceMs(sk("prob.ev"), d("old-mission-oa")), 43000, "25 min for 35, to the second");
+  for (const id of ["optiver-80in8", "akuna-math", "flow-math", "allopts-math", "maven-numerical"]) {
+    assert.equal(paceMs(sk("math.add"), d(id)), 6000, `${id} gives the benchmark`);
+  }
   assert.equal(paceMs(sk("prob.ev"), null), 60000, "an unknown test keeps the benchmark");
   if (MARKET_DRILLS.length > 0) assert.equal(paceMs(sk("mm.width"), MARKET_DRILLS[0]), 30000, "market games keep it");
 
@@ -245,7 +251,10 @@ assert.equal(slowness(null), 1);
   const both = skillRows([focus, sig], TODAY).find((r) => r.skill.id === "prob.ev")!;
   assert.equal(both.paceMs, null, "no single pace");
   near(both.speed!, (1.5 + 150 / 141) / 2, "median of each answer's own ratio");
-  assert.match(weakSpots([both], TODAY)[0].why, /the pace that keeps up on each test it came up in \(60 s in probability, more on tests that give more time\)\./);
+  assert.match(weakSpots([both], TODAY)[0].why, /the pace that keeps up on each test it came up in \(60 s in probability, more or less where a test gives more or less time\)\./);
+  // Maven's sequences at 45 s: under the 50 s, but far too slow for 12 s each.
+  const [slowSeq] = weakSpots(skillRows([attempt(TODAY, "maven-sequences", rep(5, () => R("seq.arith", 45000)))], TODAY), TODAY);
+  assert.match(slowSeq.why, /45 s at the median, 3\.8× the 12 s that keeps up on the tests it came up in, which give less time than the 50 s for sequences\./);
   // Five Rings' math at 30 s, a quick pace for 60 s a question.
   const rings = attempt(TODAY, "five-rings-oa", rep(6, () => R("math.sq", 30000)));
   const [sq] = skillRows([rings], TODAY);
@@ -269,6 +278,43 @@ assert.equal(slowness(null), 1);
   assert.equal(isWeak(all("cog.memory", 6000)), false, "3 s to look and 3 s to type keeps up");
   assert.equal(isWeak(all("cog.speed", 6000)), true, "matching codes in 6 s is still slow");
   assert.match(weakSpots([all("cog.switch", 20000)], TODAY)[0].why, /1\.33× the 15 s that keeps up in cognitive/);
+}
+
+// 11 of 13 is 84.6%: under the aim, so it does not read as the 85% it missed.
+{
+  const row = (right: number, wrong: number) =>
+    skillRows(
+      [attempt(TODAY, "focus-math.mul", [...Array.from({ length: right }, () => R("math.mul", 3000)), ...Array.from({ length: wrong }, () => W("math.mul", 3000))])],
+      TODAY,
+    );
+  assert.match(weakSpots(row(11, 2), TODAY)[0].why, /^11 of 13 right \(84%\), under the 85% to aim for\./);
+  assert.match(weakSpots(row(5, 1), TODAY)[0].why, /^5 of 6 right \(83%\)/, "other shares round as usual");
+  assert.match(weakSpots(row(7, 4), TODAY)[0].why, /^7 of 11 right \(64%\)/);
+}
+
+// Estimates: bounds that hold the answer but are far too wide are weak.
+{
+  const est = (points: number[], test = "focus-est.calc") =>
+    skillRows([attempt(TODAY, test, points.map((p): Item => ["est.calc", 20000, p > 0 ? 1 : 0, p]))], TODAY)[0];
+  const wide = est(Array(10).fill(0.1));
+  assert.equal(wide.accuracy, 1);
+  near(wide.credit!, 0.1, "credit is the mean share of full marks");
+  assert.equal(isWeak(wide), true);
+  near(weakness(wide, TODAY).parts.miss, 1 - 0.1 / EST_AIM, "miss from the credit");
+  assert.match(weakSpots([wide], TODAY)[0].why, /^10 of 10 right \(100%\)\. worth 10% of full marks, under the 55% to aim for: /);
+  assert.equal(nextUp([attempt(TODAY, "optiver-intervals", Array.from({ length: 10 }, (): Item => ["est.calc", 20000, 1, 0.1]))], TODAY)?.kind, "weak");
+  assert.equal(isWeak(est(Array(10).fill(0.6))), false, "tight enough and always holding");
+  near(est([1, 0.5, -1, 0]).credit!, 1.5 / 4, "points off for a miss do not count twice");
+  const other = skillRows([attempt(TODAY, "focus-math.mul", [R("math.mul", 3000)])], TODAY)[0];
+  assert.equal(other.credit, null, "no other area has it");
+}
+
+// A focus drill's clock and aim agree with the pace and marks judged by here.
+for (const d of FOCUS_DRILLS) {
+  const skill = skillOf(d.options.skills![0])!;
+  assert.ok((d.seconds * 1000) / d.questions >= benchmarkOf(skill), `${d.id}: the pace that keeps up does not finish it`);
+  assert.equal(d.target, skill.area === "est" ? EST_AIM : AIM, `${d.id}: aim`);
+  assert.ok(d.blurb.includes(`${d.seconds / 60} minutes`), `${d.id}: its blurb gives another clock`);
 }
 
 // Every skill links to a drill that exists, but market making, which has
@@ -450,6 +496,13 @@ assert.equal(trendOf([0.5]), null);
   assert.equal(weak?.kind, "weak");
   assert.equal(weak?.title, "fractions");
   assert.equal(weak?.href, "/trader/drills/focus-math.frac");
+
+  // Bad long ago, right since: judged on the last 30 days, no longer weakest.
+  const adds = (day: string, n: number, f: (skill: string, ms: number) => Item) =>
+    attempt(day, "focus-math.add", Array.from({ length: n }, () => f("math.add", 3000)));
+  assert.equal(nextUp([adds(ago(60), 40, W), adds(ago(2), 12, R)], TODAY)?.kind, "test", "a skill since put right");
+  assert.equal(nextUp([adds(ago(60), 40, W), adds(ago(2), 4, R)], TODAY)?.kind, "weak", "too few answers since to say so");
+  assert.equal(nextUp([adds(ago(60), 40, R), adds(ago(2), 5, W)], TODAY)?.kind, "weak", "gone wrong lately");
 
   // Every firm test done: one not done in 7 days comes first, even if more ready.
   const optiver = FIRM_DRILLS.filter((d) => d.firm === "optiver");

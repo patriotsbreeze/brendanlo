@@ -10,8 +10,9 @@ import type { Given, RankQ } from "../_lib/questions";
 
 type Props = { q: RankQ; onAnswer: (g: Given) => void; locked: boolean };
 
-/** What to focus after a move: a row (by item), or one of its buttons. */
-type Target = { item: number; part: "row" | "up" | "down" };
+/** What to focus after a move: a row (by item), or one of its buttons. `still`
+ * leaves the page where it is. */
+type Target = { item: number; part: "row" | "up" | "down"; still?: boolean };
 
 export function RankInput({ q, onAnswer, locked }: Props) {
   const [forQ, setForQ] = useState(q);
@@ -25,7 +26,9 @@ export function RankInput({ q, onAnswer, locked }: Props) {
     setSaid("");
   }
   const nodes = useRef(new Map<string, HTMLElement>());
-  const focusNext = useRef<Target | null>(null);
+  // The first row to begin with, or the keys do nothing until one is picked. A
+  // long prompt stays in view.
+  const focusNext = useRef<Target | null>({ item: 0, part: "row", still: true });
   const id = useId();
   const n = order.length;
 
@@ -36,7 +39,7 @@ export function RankInput({ q, onAnswer, locked }: Props) {
     focusNext.current = null;
     const button = t.part === "row" ? null : nodes.current.get(`${t.item}:${t.part}`);
     if (button && !(button as HTMLButtonElement).disabled) button.focus();
-    else nodes.current.get(String(t.item))?.focus();
+    else nodes.current.get(String(t.item))?.focus({ preventScroll: t.still });
   });
 
   const register = (key: string) => (el: HTMLElement | null) => {
@@ -81,7 +84,8 @@ export function RankInput({ q, onAnswer, locked }: Props) {
       move(pos, Number(e.key) - 1, "row");
     } else if (onRow && e.key === "Enter") {
       e.preventDefault();
-      submit();
+      // Not from an enter still held down from the question before.
+      if (!e.repeat) submit();
     }
   };
 

@@ -205,7 +205,7 @@ export const FIRM_DRILLS: readonly DrillSpec[] = [
   ]),
   ...firm("da-vinci-trading", [
     ["davinci-numerical", "numerical quiz", "math", 20, 12 * 60, { right: 1, wrong: -1, skip: 0 }, "none", { style: "davinci", choices: 3 },
-      "20 multiple-choice questions in 12 minutes, 36 seconds each, no going back: comparisons, roots, powers, quick arithmetic. -1 per wrong.", 0.85, 36],
+      "20 multiple-choice questions in 12 minutes, 36 seconds each, no going back: decimals, fractions, percentages, roots, powers, quick arithmetic. -1 per wrong. the real one also asks comparisons.", 0.85, 36],
   ]),
   ...firm("peak6", [
     ["peak6-math", "math round", "math", 30, 4 * 60, { right: 1, wrong: 0, skip: 0 }, "skip", { choices: 0, level: 1 },
@@ -217,7 +217,7 @@ export const FIRM_DRILLS: readonly DrillSpec[] = [
   ]),
   ...firm("chicago-trading-company", [
     ["ctc-cognitive", "cognitive aptitude", "mix", 50, 15 * 60, { right: 1, wrong: 0, skip: 0 }, "skip", { style: "ctc-ccat" },
-      "50 multiple-choice questions in 15 minutes, CCAT-shaped: number series, word arithmetic, quick matching. no verbal or spatial ones here.", 0.8],
+      "50 multiple-choice questions in 15 minutes, CCAT-shaped: number series, plain arithmetic, quick matching. no word problems, verbal or spatial ones here.", 0.8],
   ]),
 ];
 
@@ -253,7 +253,14 @@ function firm(slug: string, rows: Row[]): DrillSpec[] {
   }));
 }
 
-/** A drill of one skill: 12 questions in 6 minutes, nothing taken off. */
+/** Questions in a focus drill. */
+const FOCUS_QUESTIONS = 12;
+/** A focus drill's clock, in seconds: 30 s a question, but in the areas whose
+ * questions take longer, the time a right answer should take there (the stats'
+ * BENCHMARK_MS), so that keeping up finishes the drill. */
+const FOCUS_SECONDS: Partial<Record<Area, number>> = { seq: 600, prob: 720, est: 480, rank: 960 };
+
+/** A drill of one skill: 12 questions in 6 to 16 minutes, nothing taken off. */
 export function focusDrill(skillId: string): DrillSpec | null {
   const skill = skillOf(skillId);
   if (!skill || skill.area === "mm") return null;
@@ -266,18 +273,21 @@ export function focusDrill(skillId: string): DrillSpec | null {
       : skill.id === "cog.target"
         ? "mostly multiple choice"
         : "typed answers where possible";
+  const seconds = FOCUS_SECONDS[skill.area] ?? 360;
   return {
     id: `focus-${skill.id}`,
     name: skill.name,
     firm: null,
     engine: AREA_ENGINE[skill.area],
-    questions: 12,
-    seconds: 6 * 60,
+    questions: FOCUS_QUESTIONS,
+    seconds,
     scoring: { right: 1, wrong: 0, skip: 0 },
     skip: "skip",
     options: { skills: [skill.id], choices: skill.area === "math" || skill.area === "seq" ? 0 : undefined },
-    blurb: `12 questions on ${skill.name} (${AREAS[skill.area].name}), 6 minutes, ${answers}.`,
-    target: 0.85,
+    blurb: `${FOCUS_QUESTIONS} questions on ${skill.name} (${AREAS[skill.area].name}), ${seconds / 60} minutes, ${answers}.`,
+    // Estimates score by how tight the bounds are, so 85% of full marks is out
+    // of reach: 55% is strong on Optiver's Intervals (the stats' EST_AIM).
+    target: skill.area === "est" ? 0.55 : 0.85,
   };
 }
 

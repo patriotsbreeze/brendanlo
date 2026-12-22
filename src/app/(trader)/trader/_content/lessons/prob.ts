@@ -465,7 +465,7 @@ export const probLesson: Lesson = {
     "Maven (20 in 10, typed, in an August 2026 US sitting; a September 2026 London sitting reported 15 in 40; 18 in 30 multiple choice at +1 / −1 before that): 30 seconds each means recognition only. aim for 14+ of 20, and no blind guesses on the −1 version.",
     "IMC HackerRank (4 in 12, 3 minutes each, no going back, per tradermath): aim for 4 of 4; anything stuck gets your best estimate at 2:30.",
     "recall: the two- and three-dice counts, (5/6)ⁿ to n = 6, H₂ to H₁₀ and the results sheet in under 2 seconds each; 10 classics (complement, Bayes table, coupon collector, ruin, win by two) in under 10 minutes with no misses.",
-    "on this site: 11 of 12 on each probability focus drill (12 in 6 minutes; the stats count 85% as ready) and a net 11 of 15 on the Beat the Odds simulator.",
+    "on this site: 11 of 12 on each probability focus drill (12 in 12 minutes, a minute each; the stats count 85% as ready) and a net 11 of 15 on the Beat the Odds simulator.",
     "live rounds (Jane Street, SIG, Optiver) have no score: the bar is a clean setup said out loud in under 30 seconds, a right price, and a right re-price when the interviewer changes a rule.",
   ],
   routine: [

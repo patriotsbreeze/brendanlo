@@ -77,7 +77,7 @@ export const chicagoTradingCompany: FirmGuide = {
       drill: "ctc-cognitive",
       when: "Emailed after the resume screen, before any interview.",
       format:
-        "50 multiple-choice questions in 15 minutes (about 18 s each), 4-6 choices (usually 5), no calculator, +1 right and nothing off for wrong, no going back once you move on; verbal, math and spatial items mixed and getting harder. Our simulator matches the count, clock and scoring with number series, word arithmetic and code matching, but has no verbal or picture questions.",
+        "50 multiple-choice questions in 15 minutes (about 18 s each), 4-6 choices (usually 5), no calculator, +1 right and nothing off for wrong, no going back once you move on; verbal, math and spatial items mixed and getting harder. Our simulator matches the count, clock and scoring with number series, plain arithmetic (percentages, decimals, division, fractions) and code matching, but has no word problems, verbal or picture questions.",
       covers: [
         "word problems: rates, percentages, work",
         "number series",
@@ -224,7 +224,7 @@ export const chicagoTradingCompany: FirmGuide = {
     "Series: focus-seq.arith, focus-seq.geom and focus-seq.alt to 85%, under 10 s an item (/trader/learn/seq).",
     "Attention to detail: focus-cog.speed until matching lookalike codes is automatic.",
     "Run the ctc-cognitive simulator every other day; log misses by type and drill the weakest. Start in the spring so that by the July posting you score 40+ of 50 every time: the test arrives soon after you apply, and applying late costs more than a few extra days of prep would gain.",
-    "Fill the gap the simulator leaves: Criteria's free CCAT sample plus 2-3 full commercial CCAT mocks for the verbal and figure items (analogies, syllogisms, sentence completion, odd one out).",
+    "Fill the gap the simulator leaves: Criteria's free CCAT sample plus 2-3 full commercial CCAT mocks for the word problems, verbal and figure items (analogies, syllogisms, sentence completion, odd one out).",
     "Probability for the first round: /trader/learn/prob, then focus-prob.cond, focus-prob.ev and focus-prob.count to 85%; Zhou's A Practical Guide to Quantitative Finance Interviews, chapters 2 (brain teasers) and 4 (probability).",
     "Fermi: focus-est.fermi, and always finish with a 90% range, not a point.",
     "Market making: /trader/learn/mm, then the market games mm-dice, mm-cards and mm-mixed to 70%; then play live with a friend who trades against you, and force yourself to trade and requote after every fill.",

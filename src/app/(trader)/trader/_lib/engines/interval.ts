@@ -1030,11 +1030,20 @@ export const intervalEngine: Engine = {
 // -------------------------------------------------------------------- input
 
 /** A bound as typed: "1.2k", "3e5", "1,200", "$4m", "2.5 × 10^6", "45%",
- * "1/3", and with the question's unit after it ("12 years", "40 mg").
+ * "1/3", "12 1/2", and with the question's unit after it ("12 years", "40 mg").
  * A percent is a share (45% -> 0.45) unless the question is itself in %.
  * null if it is not a number. */
 export function parseAmount(text: string, unit?: string): number | null {
-  let s = text
+  // A mixed number first: with its space gone, "12 1/2" would read as 121/2.
+  const plain = text.replace(
+    /(^|[^\d./])(\d{1,3}(?:[\s,_]\d{3})+|\d+)\s+([1-9]\d*)\s*\/\s*(\d+)(?![\d./])/,
+    (_, before, w, n, d) => `${before}${Number(w.replace(/[\s,_]/g, "")) + Number(n) / Number(d)}`,
+  );
+  // One that is not plain ("2.5 1/2", "1 200 000/3") would still run together.
+  if (/\d\s+\d[\d.,]*\s*\//.test(plain)) return null;
+  // Commas only where they group thousands: "12,5" may mean 12.5, never 125.
+  if (plain.replace(/\s/g, "").replace(/(^|[^\d.,])\d{1,3}(,\d{3})+(?![\d,])/g, "$1").includes(",")) return null;
+  let s = plain
     .trim()
     .toLowerCase()
     .replace(/[\s,_$≈~]/g, "")

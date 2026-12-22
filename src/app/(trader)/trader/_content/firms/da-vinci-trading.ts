@@ -263,7 +263,7 @@ export const daVinciTrading: FirmGuide = {
   ],
   plan: [
     "Pick your route. The internship (Amsterdam, the summer before your final year) runs video, AI trading challenge, technical, Amsterdam final; the graduate route starts with the numerical quiz.",
-    "Read /trader/learn/math and /trader/learn/est, then do the focus drills for fractions (focus-math.frac), division (focus-math.div), squares and powers (focus-math.sq), decimals (focus-math.dec) and estimating a calculation (focus-est.calc). Move on from each at 11 of 12.",
+    "Read /trader/learn/math and /trader/learn/est, then do the focus drills for fractions (focus-math.frac), division (focus-math.div), squares and powers (focus-math.sq), decimals (focus-math.dec) and estimating a calculation (focus-est.calc). Move on from each at 11 of 12, or from estimating at 6.6 of 12 (its marks are for tight bounds).",
     "Run the numerical quiz simulator (davinci-numerical) until you score a net 17+ (right minus wrong) three runs in a row, and practise speed, log and power comparisons by hand alongside it, since the simulator asks arithmetic only. Do not open the real link before that: it is reportedly one attempt.",
     "Probability for the interviews: /trader/learn/prob, then focus-prob.count, focus-prob.comb, focus-prob.ev and focus-prob.cond to 11 of 12. Read the Green Book (Zhou) chapters 2 (brainteasers) and 4 (probability).",
     "Market making: /trader/learn/mm, then the three dice (mm-dice), five cards (mm-cards) and mixed markets (mm-mixed) games to 70%. With a friend, quote 100%, 75% and 50% ranges on questions about your own hobbies under a fixed maximum width.",

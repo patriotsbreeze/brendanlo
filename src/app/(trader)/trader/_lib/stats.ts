@@ -203,7 +203,7 @@ export function drillSeries(attempts: readonly Attempt[]): DrillSeries[] {
 /** What a right answer should take, in ms, for each area: a pace that keeps up
  * with the real tests (80 in 8 is 6 s a question; Beat the Odds gives 90 s and
  * a good pace leaves time to check). Speed is judged against these, or
- * against more on a test that gives more time (see paceMs). */
+ * against more or less on a test that gives more or less time (see paceMs). */
 export const BENCHMARK_MS: Record<Area, number> = {
   math: 6000,
   seq: 50000,
@@ -229,12 +229,15 @@ export const benchmarkOf = (skill: Skill) => SKILL_BENCHMARK_MS[skill.id] ?? BEN
 
 /** What a right answer to `skill` should take on `drill`: its benchmark, or on
  * a firm test that gives more time a question, two thirds of that time to the
- * second (as 60 s is of Beat the Odds' 90 s: time left to check). Focus drills
- * and market games keep the benchmark. */
+ * second (as 60 s is of Beat the Odds' 90 s: time left to check). On a firm test
+ * that gives less than the benchmark it is all of that time, to the second: at
+ * the benchmark the clock would run out first. Focus drills and market games
+ * keep the benchmark. */
 export function paceMs(skill: Skill, drill: DrillSpec | null): number {
   const bench = benchmarkOf(skill);
   if (!drill || drill.firm === null) return bench;
   const allowed = drill.perQuestion ?? drill.seconds / Math.max(1, drill.questions);
+  if (allowed * 1000 < bench) return Math.round(allowed) * 1000;
   return Math.max(bench, Math.round((allowed * 2) / 3) * 1000);
 }
 
@@ -263,6 +266,10 @@ export type SkillRow = Tally & {
   /** The median of each right answer's time over its paceMs(): under 1 is
    * quicker. medianMs / paceMs when there is one pace. */
   speed: number | null;
+  /** Estimation only: the mean share of full marks an answer earned, a miss as
+   * 0. Bounds wide enough to hold anything are "right" but worth little. Null
+   * for every other area. */
+  credit: number | null;
   /** The last day it came up. */
   lastDay: string;
   /** From `history`: the last RECENT_DAYS days, today included, and before. */
@@ -277,6 +284,10 @@ export function tallyOne(t: Tally, outcome: 1 | 0 | -1) {
   else t.skipped++;
 }
 
+/** What an answer adds to a row's `credit`: its share of full marks, 0 for
+ * points taken off, since a miss already earns nothing. */
+export const creditOf = (points: number, drill: DrillSpec | null) => Math.max(0, points) / (drill?.scoring.right || 1);
+
 /** One row for every skill that came up in `attempts`, in SKILLS order (which
  * is by area). The recent-against-before split comes from `history`, by
  * default the same attempts: pass every counted attempt to compare over all
@@ -287,14 +298,15 @@ export function skillRows(
   history: readonly Attempt[] = attempts,
 ): SkillRow[] {
   // Each right answer is judged against the pace of its own test.
-  const tallies = new Map<string, { t: Tally; ms: number[]; ratio: number[]; paces: Set<number>; last: string }>();
+  const tallies = new Map<string, { t: Tally; ms: number[]; ratio: number[]; paces: Set<number>; credit: number; last: string }>();
   for (const a of attempts) {
     const drill = drillById(a.test);
-    for (const [stored, ms, outcome] of a.items) {
+    for (const [stored, ms, outcome, points] of a.items) {
       const skill = skillIdOf(stored);
       let s = tallies.get(skill);
-      if (!s) tallies.set(skill, (s = { t: zero(), ms: [], ratio: [], paces: new Set(), last: a.day }));
+      if (!s) tallies.set(skill, (s = { t: zero(), ms: [], ratio: [], paces: new Set(), credit: 0, last: a.day }));
       tallyOne(s.t, outcome);
+      s.credit += creditOf(points, drill);
       const known = SKILL_BY_ID.get(skill);
       if (outcome === 1 && known) {
         const pace = paceMs(known, drill);
@@ -328,6 +340,7 @@ export function skillRows(
       benchmarkMs,
       paceMs: s.paces.size === 0 ? benchmarkMs : s.paces.size === 1 ? [...s.paces][0] : null,
       speed: median(s.ratio),
+      credit: skill.area === "est" ? s.credit / s.t.n : null,
       lastDay: s.last,
       recent: split.get(skill.id)?.recent ?? zero(),
       before: split.get(skill.id)?.before ?? zero(),
@@ -342,6 +355,10 @@ export function skillRows(
 export const MIN_ANSWERS = 5;
 /** What a focus drill aims for: under this share right is a weak spot. */
 export const AIM = 0.85;
+/** The same for estimation, whose drills score how tight the bounds are: under
+ * this share of full marks is a weak spot too, however often they hold. The
+ * strong mark on Optiver's Intervals, and the focus drills' target. */
+export const EST_AIM = 0.55;
 /** How much each part of the weakness score counts. Accuracy most. */
 export const WEIGHTS = { miss: 3, slow: 1, stale: 1 } as const;
 /** Days without practice that count as fully stale. */
@@ -355,7 +372,7 @@ export type WeakSpot = {
   /** WEIGHTS.miss·miss + WEIGHTS.slow·slow + WEIGHTS.stale·stale, 0 to 5. */
   score: number;
   parts: {
-    /** 1 − accuracy. */
+    /** 1 − accuracy; for estimation, 1 − credit / EST_AIM if that is more. */
     miss: number;
     /** 0 at or under the benchmark, 1 at four times it or more (log scale);
      * 1 when no answer was right, so there is no time to judge. */
@@ -392,19 +409,22 @@ export function drillFor(skill: Skill): DrillSpec | null {
 /** Slower than the benchmark by more than the slack. */
 export const isSlow = (row: Pick<SkillRow, "speed">) => row.speed !== null && row.speed > SLOW;
 
-/** What weakness() and isWeak() read: a skill's row, or a kind's. */
-export type Judged = Pick<SkillRow, "n" | "accuracy" | "speed" | "lastDay">;
+/** Estimates worth too little: too wide, or missing. Never so in other areas. */
+export const lowCredit = (row: Pick<SkillRow, "credit">) => row.credit !== null && row.credit < EST_AIM;
 
-/** Is a skill weak at all? Below the aim, or clearly slower than its
- * benchmark. Only then is it listed; how long since it was practised only
- * ranks it. */
-export const isWeak = (row: Judged) => row.n >= MIN_ANSWERS && (row.accuracy < AIM || isSlow(row));
+/** What weakness() and isWeak() read: a skill's row, or a kind's. */
+export type Judged = Pick<SkillRow, "n" | "accuracy" | "speed" | "credit" | "lastDay">;
+
+/** Is a skill weak at all? Below the aim, clearly slower than its benchmark,
+ * or for estimation, worth too little. Only then is it listed; how long since
+ * it was practised only ranks it. */
+export const isWeak = (row: Judged) => row.n >= MIN_ANSWERS && (row.accuracy < AIM || lowCredit(row) || isSlow(row));
 
 /** The weakness score of a skill, and its parts. See WeakSpot. */
 export function weakness(row: Judged, today: string) {
   const daysSince = Math.max(0, daysBetween(row.lastDay, today));
   const parts = {
-    miss: 1 - row.accuracy,
+    miss: 1 - Math.min(row.accuracy, row.credit === null ? 1 : Math.min(1, row.credit / EST_AIM)),
     slow: slowness(row.speed),
     stale: Math.min(1, daysSince / STALE_DAYS),
   };
@@ -413,6 +433,19 @@ export function weakness(row: Judged, today: string) {
 }
 
 export const pct = (v: number | null) => (v === null ? "–" : `${Math.round(v * 100)}%`);
+
+/** A share next to the aim it is judged by: rounded down when it is under the
+ * aim but would round up to it, so 11 of 13 reads 84%, not "85%, under 85%". */
+export const pctUnder = (v: number, aim = AIM) =>
+  v < aim && pct(v) === pct(aim) ? `${Math.floor(v * 100)}%` : pct(v);
+
+/** What a low `credit` says, or nothing: "worth 10% of full marks, ...". */
+export const whyCredit = (row: Pick<SkillRow, "credit">): string[] =>
+  row.credit !== null && lowCredit(row)
+    ? [
+        `worth ${pctUnder(row.credit, EST_AIM)} of full marks, under the ${pct(EST_AIM)} to aim for: your bounds are too wide or miss.`,
+      ]
+    : [];
 
 /** "4.2 s" under ten seconds, "38 s" over. */
 export function secs(ms: number | null): string {
@@ -436,13 +469,14 @@ export function whyOf(row: SkillRow, daysSince: number): string {
     row.paceMs === row.benchmarkMs
       ? `the ${bench} that keeps up in ${area}`
       : pace
-        ? `the ${pace} that keeps up on the tests it came up in, which give more time than the ${bench} for ${area}`
-        : `the pace that keeps up on each test it came up in (${bench} in ${area}, more on tests that give more time)`;
+        ? `the ${pace} that keeps up on the tests it came up in, which give ${row.paceMs! < row.benchmarkMs ? "less" : "more"} time than the ${bench} for ${area}`
+        : `the pace that keeps up on each test it came up in (${bench} in ${area}, more or less where a test gives more or less time)`;
   const out: string[] = [];
-  const got = `${row.right} of ${row.n} right (${pct(row.accuracy)})`;
+  const got = `${row.right} of ${row.n} right (${pctUnder(row.accuracy)})`;
   const skips =
     row.skipped === 0 ? "" : row.skipped === 1 ? " 1 was skipped or ran out of time." : ` ${row.skipped} were skipped or ran out of time.`;
   out.push(row.accuracy < AIM ? `${got}, under the ${pct(AIM)} to aim for.${skips}` : `${got}.`);
+  out.push(...whyCredit(row));
   if (row.medianMs === null || row.speed === null) {
     out.push("no right answer yet, so no time to go on.");
   } else if (isSlow(row)) {
@@ -457,7 +491,8 @@ export function whyOf(row: SkillRow, daysSince: number): string {
 }
 
 /** The weak skills, worst first: every skill with at least MIN_ANSWERS answers
- * that is under the aim or more than 10% slower than its benchmark, ranked by weakness score
+ * that is under the aim, more than 10% slower than its benchmark, or for
+ * estimation worth under EST_AIM of full marks, ranked by weakness score
  * (accuracy weighs three times as much as speed or staleness). Ties go to the
  * lower accuracy, then the more answers, then SKILLS order. */
 export function weakSpots(rows: readonly SkillRow[], today: string, limit = 6): WeakSpot[] {
@@ -663,7 +698,9 @@ export type NextUp =
       href: string;
     };
 
-/** The one thing to do now: the worst weak spot over all time; else the
+/** The one thing to do now: the worst weak spot, each skill judged on its last
+ * 30 days if they have MIN_ANSWERS answers, else on all time (so a skill since
+ * put right stops being the weakest, and one left alone still counts); else the
  * least-ready firm test not done in the last 7 days, the firms already started
  * first (someone preparing for Optiver is sent back to Optiver before being
  * sent to a new firm); else the least-ready firm test. Null only if there are
@@ -675,7 +712,12 @@ export function nextUp(
   drills: readonly DrillSpec[] = FIRM_DRILLS,
 ): NextUp | null {
   const all = counted(attempts);
-  const [spot] = weakSpots(skillRows(all, today), today, 1);
+  const recent = new Map(skillRows(inSpan(all, "30d", today), today).map((r) => [r.skill.id, r]));
+  const rows = skillRows(all, today).map((row) => {
+    const r = recent.get(row.skill.id);
+    return r && r.n >= MIN_ANSWERS ? r : row;
+  });
+  const [spot] = weakSpots(rows, today, 1);
   if (spot) {
     return {
       kind: "weak",

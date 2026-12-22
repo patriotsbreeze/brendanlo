@@ -236,7 +236,7 @@ export const estLesson: Lesson = {
     "calibration: on 20 trivia questions with 90% ranges, catch about 18; 15 or fewer means your ranges are too narrow.",
   ],
   routine: [
-    "week 1, 15 min a day: 5 minutes of flashcards on the anchor sheet (logs, roots, (5/6)^n, rule of 72, e^x, normal tails, the facts list), then one 6-minute focus drill on estimating a calculation. say the exact route out loud before you type.",
+    "week 1, 15 min a day: 5 minutes of flashcards on the anchor sheet (logs, roots, (5/6)^n, rule of 72, e^x, normal tails, the facts list), then one 8-minute focus drill on estimating a calculation. say the exact route out loud before you type.",
     "week 2, 20 min a day: alternate focus drills on probabilities and on compounding. for every miss write which pile it is in: method, arithmetic or width.",
     "week 3, 25 min a day: one full Optiver Intervals simulator (12 minutes), then review hit rate, average credit and whether your widths match the table in tactic 2. add 3 spoken Fermi questions on a 60-second timer, each ending in an 80% range.",
     "week 4, 30 min a day: two simulators back to back; twice in the week, a calibration set of 10 trivia questions with 90% ranges. the day before the real test, one simulator only, then stop.",

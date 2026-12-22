@@ -217,7 +217,7 @@ export const seqLesson: Lesson = {
     },
   ],
   benchmarks: [
-    "Optiver NumberLogic (27 in 25, +1 / −1): /trader's target is a net 21 (78% of the maximum): say 22 right, 1 wrong and the rest skipped. at −1 a wrong answer, 25 right and 4 wrong is no better. Optiver publishes no pass mark; one candidate's unverified report says 20 of 26 right.",
+    "Optiver NumberLogic (27 in 25, +1 / −1): /trader's target is a net 21 (78% of the maximum): say 22 right, 1 wrong and the rest skipped. at −1 a wrong answer, 24 right and 3 wrong is no better. Optiver publishes no pass mark; one candidate's unverified report says 20 of 26 right.",
     "Flow Traders and All Options (26 in 25, +1 / −1, blanks 0): about 58 s a question; /trader's target is a net 19 (73%), so leave blank anything you couldn't verify.",
     "Akuna 24 in 12 typed: 30 s a question; guess and move after about 40 s (tradermath). in the newer 60-question trading test, finish the 30 sequences in 12–13 minutes so the bets get 15+.",
     "Maven 20 in 4 typed, with wrong-term and odd-one-out questions: 12 s each; if no rule shows in about 15 s, guess and move (tradermath).",

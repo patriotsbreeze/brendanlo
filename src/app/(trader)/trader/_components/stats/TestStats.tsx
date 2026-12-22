@@ -6,6 +6,7 @@ import { drillById } from "../../_lib/drills";
 import {
   AIM,
   drillSeries,
+  EST_AIM,
   inSpan,
   median,
   MIN_ANSWERS,
@@ -70,7 +71,7 @@ export function TestStats({ id, firm }: { id: string; firm: string | null }) {
             ? "couldn't load your attempts. reload to try again."
             : left > 0
               ? "every attempt at this is left out, and left-out attempts don't count here."
-              : `no attempts yet. take it once and this fills in: your score over time, the skills and kinds of question in it you get wrong or slow, where its points go, and how you hold up from the first ${market ? "round" : "question"} to the last.`}
+              : `no attempts yet. take it once and this fills in: your score over time, the skills ${market ? "in it you get wrong or slow" : "and kinds of question in it you get wrong or slow, where its points go"}, and how you hold up from the first ${market ? "round" : "question"} to the last.`}
         </p>
         <p>
           <TLink className="button" href={`/trader/drills/${id}`}>
@@ -146,14 +147,20 @@ export function TestStats({ id, firm }: { id: string; firm: string | null }) {
                 <WeakSpotList rows={rows} today={today} kinds={kinds} />
               </>
             )}
-            {several && <h3 className="tsSub">by kind of question</h3>}
-            <WeakKindList rows={kinds} today={today} />
+            {/* A market round has no kinds of question, only its three skills. */}
+            {!market && (
+              <>
+                {several && <h3 className="tsSub">by kind of question</h3>}
+                <WeakKindList rows={kinds} today={today} />
+              </>
+            )}
             <p className="caption">
-              {several ? "skills, and under them kinds, " : "kinds of question "}worst first, by a weakness score out of
+              {market ? "skills, " : several ? "skills, and under them kinds, " : "kinds of question "}worst first, by a weakness score out of
               5: three times the share missed, plus how slow the right answers are against the pace this test needs,
               plus how long since it came up (1 at {STALE_DAYS} days). {MIN_ANSWERS} answers are needed to be judged,
-              and only those under {pct(AIM)} right or more than 10% slow are listed. answers from before kinds were
-              kept count for skills only.
+              and only those under {pct(AIM)} right or more than 10% slow
+              {rows.some((r) => r.credit !== null) && `, or estimates worth under ${pct(EST_AIM)} of full marks,`} are
+              listed.{!market && " answers from before kinds were kept count for skills only."}
             </p>
           </section>
 
@@ -182,8 +189,8 @@ export function TestStats({ id, firm }: { id: string; firm: string | null }) {
             <p className="caption">
               right counts skips and timeouts as misses; red is under {pct(AIM)} with {MIN_ANSWERS} or more answers.
               pace is each right answer’s time against the pace that keeps up on this test: 1.40× is 40% slower,
-              red once it is more than 10% slower. a skill’s last column is its last 14 days on this test, and
-              a kind’s is how many points it is above or below the rest of its skill.
+              red once it is more than 10% slower. a skill’s last column is its last 14 days on this test
+              {!market && ", and a kind’s is how many points it is above or below the rest of its skill"}.
             </p>
           </section>
 

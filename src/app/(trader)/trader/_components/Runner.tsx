@@ -4,6 +4,7 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react"
 import { stamp, type Attempt, type Item } from "../_lib/attempts";
 import type { DrillSpec, Scoring } from "../_lib/drills";
 import { ENGINES } from "../_lib/engines";
+import { guardProgress } from "../_lib/inProgress";
 import {
   checkArbitrage,
   grade,
@@ -107,15 +108,33 @@ function makeOne(engine: Engine, r: Rng, i: number, options: EngineOptions): Que
   return null;
 }
 
+/** What makes two questions the same one. Some kinds ask in the same words every
+ * time, so what they show counts too. The choices and the answer do not: the
+ * same question can come back with its answer rounded another way. */
+function sameness(q: Question): string {
+  const shown =
+    q.kind === "recall" ? q.show : q.kind === "rank" ? [...q.items].sort() : q.kind === "orderbook" ? q.cards : "";
+  return JSON.stringify([q.kind, q.prompt, shown]);
+}
+
 /** Makes a test's questions in order from one seed, a slice at a time. */
 function maker(spec: DrillSpec, engineId: EngineId, seed: number) {
   const engine = ENGINES[engineId];
   const r = rng(seed);
   const made: Question[] = [];
+  const seen = new Set<string>();
   let i = 0;
   const one = () => {
-    const q = makeOne(engine, r, i, spec.options);
-    if (q) made.push(q);
+    let q = makeOne(engine, r, i, spec.options);
+    // One asked already is a free point or a doubled miss, so draw again. A
+    // repeat still beats a short test, so not for ever.
+    for (let tries = 0; q && seen.has(sameness(q)) && tries < 20; tries++) {
+      q = makeOne(engine, r, i, spec.options) ?? q;
+    }
+    if (q) {
+      seen.add(sameness(q));
+      made.push(q);
+    }
     i++;
   };
   return {
@@ -686,7 +705,11 @@ function Test({
     <>
       <RunningBar label={label} clock={clock} shownAt={view.shownAt} />
       <div ref={stage} className="runStage" tabIndex={-1} role="group" aria-labelledby={promptId}>
-        <p id={promptId} className={`runPrompt ${promptSize(slot.q.prompt)}`}>
+        <p
+          id={promptId}
+          // A code to match is in the choices' font, or its O and 0 look alike.
+          className={`runPrompt ${promptSize(slot.q.prompt)}${slot.q.skill === "cog.speed" ? " runChoiceMono" : ""}`}
+        >
           {slot.q.prompt}
         </p>
         <div ref={shaker} className="runInput">
@@ -713,11 +736,11 @@ function Test({
             hand in now
           </button>
         )}
-        <button type="button" className="link quit" onClick={onQuit}>
-          quit
+        <button type="button" className="link quit" onClick={() => (quitting ? onQuit() : setQuitting(true))}>
+          {quitting ? "quit? nothing is kept" : "quit"}
         </button>
         <span className="note" role="status">
-          {quitting ? "esc again to quit. nothing is kept." : ""}
+          {quitting ? "esc or quit again to quit. nothing is kept." : ""}
         </span>
       </div>
     </>
@@ -831,13 +854,13 @@ export function Runner({ spec }: { spec: DrillSpec }) {
     return () => window.removeEventListener("keydown", onKey);
   }, [at, start]);
 
-  // A test in progress is lost if the tab closes, so ask first.
+  // A test in progress is lost if the tab closes or a link is followed, so ask
+  // first. One guard for both: a new one could start while the last is still on
+  // its way back from a cancelled leave, and take that for where the test is.
+  const running = at === "countdown" || at === "test";
   useEffect(() => {
-    if (at !== "countdown" && at !== "test") return;
-    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [at]);
+    if (running) return guardProgress();
+  }, [running]);
 
   if (engine === null) {
     return <p className="note">this one is a game of its own, not a set of questions.</p>;
@@ -848,7 +871,7 @@ export function Runner({ spec }: { spec: DrillSpec }) {
       ref={box}
       className={`runner ${phase.at}`}
       tabIndex={-1}
-      aria-label={phase.at === "test" || phase.at === "countdown" ? `${spec.name}, in progress` : spec.name}
+      aria-label={running ? `${spec.name}, in progress` : spec.name}
     >
       {phase.at === "intro" && <Intro spec={spec} engine={engine} onStart={start} />}
       {phase.at === "countdown" && (

@@ -163,6 +163,10 @@ function num(a: Frac): string {
   return exactDec(a, 3) ?? (a.d <= BigInt(100) ? fq(a) : approx(a));
 }
 
+/** The same for a probability, with its sign: "= 23/80", or "≈ 0.2461" where
+ * num() had to round it. */
+const eqNum = (p: Frac) => `${exactDec(p, 4) !== null || p.d <= BigInt(100) ? "=" : "≈"} ${num(p)}`;
+
 /** A probability as a prompt shows it: 0.6, 0.15, or 1/3. */
 const pShow = (p: Frac) => exactDec(p, 2) ?? fq(p);
 /** The same, as a base of a power: (1/3), 0.6. */
@@ -1018,7 +1022,7 @@ const condBreakdown: Family = {
     const head = `a ${fw.thing} ${fw.rule} exactly when ${list}. ${fw.when}, ${each}, independently. the ${fw.thing} ${fw.did} ${fw.when}.`;
     const params: Params = { a: pParam(a), b: pParam(b) };
     if (n === 3) params.c = pParam(ps[2]);
-    const broke = `P(the ${fw.thing} ${fw.did}) = 1 − ${ps.map((p) => pShow(comp(p))).join(" × ")} = ${num(P)}`;
+    const broke = `P(the ${fw.thing} ${fw.did}) = 1 − ${ps.map((p) => pShow(comp(p))).join(" × ")} ${eqNum(P)}`;
     const meta = { thing: fw.thing };
     if (variant === "given" || variant === "three") {
       const v = div(b, P);
@@ -1029,7 +1033,7 @@ const condBreakdown: Family = {
         params,
         meta,
         prompt: `${head} what is the probability that ${fw.past[1]}?`,
-        explain: `${broke}, and that covers every case where ${fw.past[1]}: ${pShow(b)}/${num(P)} = ${ans(v)}. the causes can overlap, so not ${pShow(b)}/(${ps.map(pShow).join(" + ")}).`,
+        explain: `${broke}, and that covers every case where ${fw.past[1]}: ${pShow(b)} ÷ ${num(P)} = ${ans(v)}. the causes can overlap, so not ${pShow(b)}/(${ps.map(pShow).join(" + ")}).`,
         value: v,
         traps,
       };
@@ -1592,7 +1596,7 @@ const binomSame: Family = {
         variant,
         params: { n },
         prompt: `ann and bo each flip a fair coin ${n} times. what is the probability that ann gets more heads than bo?`,
-        explain: `by symmetry P(more) = P(fewer) = (1 − P(same))/2, and P(same) = C(${2 * n}, ${n})/2${sup(2 * n)} = ${num(same)}: ${ans(v)}.`,
+        explain: `by symmetry P(more) = P(fewer) = (1 − P(same))/2, and P(same) = C(${2 * n}, ${n})/2${sup(2 * n)} ${eqNum(same)}: ${ans(v)}.`,
         value: v,
         traps: [half, comp(same), same, fr(n, 2 * n + 1)],
         frac: true,
@@ -2665,6 +2669,14 @@ function typed(p: Problem): Question {
   return { ...base, kind: "number", prompt: `${p.prompt}\nanswer to ${dp} d.p., or as an exact fraction.`, answer: x, tolerance };
 }
 
+/** How many choices to put under the answer and how many over it. They are shown
+ * in order, and the classic mistakes tend to fall on both sides, so without
+ * this the answer would nearly always be a middle one. */
+function sides(r: Rng, n: number): { under: number; over: number } {
+  const under = r.int(0, n - 1);
+  return { under, over: n - 1 - under };
+}
+
 function decimalChoices(p: Problem, r: Rng, n: number): { choices: string[]; answer: number } {
   const v = p.value;
   const x = toNumber(v);
@@ -2683,6 +2695,8 @@ function decimalChoices(p: Problem, r: Rng, n: number): { choices: string[]; ans
   const ok = (y: number) => Number.isFinite(y) && (kind === "prob" ? y > 0 && y <= 1 : kind === "real" ? true : y >= 0);
   const picked: { s: string; y: number }[] = [{ s: fmtScaled(m, dp), y: cx }];
   const mine = Math.abs(cx - x);
+  const room = sides(r, n);
+  let balanced = true;
   const offer = (raw: number, tight = false) => {
     if (picked.length >= n || !Number.isFinite(raw)) return;
     const k = Math.round(raw * scale);
@@ -2696,21 +2710,31 @@ function decimalChoices(p: Problem, r: Rng, n: number): { choices: string[]; ans
       const need = tight && i === 0 ? step / 2 : sep;
       if (Math.abs(picked[i].y - y) < need - 1e-12) return;
     }
+    const side = y < cx ? "under" : "over";
+    if (balanced && room[side] === 0) return;
+    room[side]--;
     picked.push({ s, y });
   };
-  if (p.tight) {
-    offer(cx + step, true);
-    offer(cx - step, true);
-  }
-  const traps = p.traps.length > 0 ? [p.traps[0], ...r.shuffle(p.traps.slice(1))] : [];
-  for (const t of traps) offer(toNumber(t));
-  for (const f of r.shuffle([0.5, 0.6, 0.75, 1.25, 1.4, 1.5, 2, 0.4, 1.75, 2.5, 0.3, 3])) offer(x * f);
-  if (kind === "prob") for (const y of r.shuffle([1 - x, x + 0.1, x - 0.1, x + 0.2, x - 0.2])) offer(y);
-  if (whole) for (const dx of r.shuffle([1, -1, 2, -2, 3, -3])) offer(x + dx * sep);
-  for (let k = 1; picked.length < n && k < 80; k++) {
-    offer(cx + k * sep * 1.25);
-    offer(cx - k * sep * 1.25);
-  }
+  const fill = () => {
+    if (p.tight) {
+      offer(cx + step, true);
+      offer(cx - step, true);
+    }
+    const traps = p.traps.length > 0 ? [p.traps[0], ...r.shuffle(p.traps.slice(1))] : [];
+    for (const t of traps) offer(toNumber(t));
+    for (const f of r.shuffle([0.5, 0.6, 0.75, 1.25, 1.4, 1.5, 2, 0.4, 1.75, 2.5, 0.3, 3])) offer(x * f);
+    if (kind === "prob") for (const y of r.shuffle([1 - x, x + 0.1, x - 0.1, x + 0.2, x - 0.2])) offer(y);
+    if (whole) for (const dx of r.shuffle([1, -1, 2, -2, 3, -3])) offer(x + dx * sep);
+    for (let k = 1; picked.length < n && k < 80; k++) {
+      offer(cx + k * sep * 1.25);
+      offer(cx - k * sep * 1.25);
+    }
+  };
+  fill();
+  // One side can be too narrow for its share (over an answer near 1), so the
+  // rest go wherever they fit.
+  balanced = false;
+  if (picked.length < n) fill();
   const order = [...picked].sort((a, b) => a.y - b.y);
   return { choices: order.map((c) => c.s), answer: order.indexOf(picked[0]) };
 }
@@ -2719,16 +2743,24 @@ function fractionChoices(p: Problem, r: Rng, n: number): { choices: string[]; an
   const v = p.value;
   if (v.d <= B2) return null;
   const picked: Frac[] = [v];
+  const room = sides(r, n);
+  let balanced = true;
   const offer = (f: Frac) => {
     if (picked.length >= n) return;
     if (f.n <= B0 || cmp(f, one) > 0 || f.d > BigInt(2000)) return;
     if (picked.some((g) => eq(g, f))) return;
+    const side = cmp(f, v) < 0 ? "under" : "over";
+    if (balanced && room[side] === 0) return;
+    room[side]--;
     picked.push(f);
   };
   const traps = p.traps.length > 0 ? [p.traps[0], ...r.shuffle(p.traps.slice(1))] : [];
-  for (const t of traps) offer(t);
   const near = [comp(v), mul(v, fr(2)), mul(v, half), fr(v.n + B1, v.d), fr(v.n - B1, v.d), mul(v, fr(3, 2)), mul(v, fr(2, 3)), fr(v.n, v.d + B1), fr(v.n, v.d - B1)];
-  for (const f of r.shuffle(near)) offer(f);
+  const all = [...traps, ...r.shuffle(near)];
+  for (const f of all) offer(f);
+  // A side without enough to offer leaves its share to the other.
+  balanced = false;
+  for (const f of all) offer(f);
   if (picked.length < n) return null;
   const order = [...picked].sort(cmp);
   return { choices: order.map(fq), answer: order.indexOf(v) };

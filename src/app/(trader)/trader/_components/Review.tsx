@@ -199,17 +199,20 @@ export function Review({
         {pct(spec.target)} ({pts(goal)} of {pts(attempt.max)}).{" "}
         {attempt.score >= goal - 1e-9 ? "this clears it." : `${pts(goal - attempt.score)} short of it.`}
       </p>
-      <p className="lede">
-        {best === null
-          ? "your first go at this one."
-          : `your best before this was ${pts(best)} (${pct(share({ score: best, max: attempt.max }))}), over ${plural(before.length, "go", "goes")}. ${
-              attempt.score > best + 1e-9
-                ? "a new best."
-                : attempt.score >= best - 1e-9
-                  ? "level with it."
-                  : `${pts(best - attempt.score)} short of it.`
-            }`}
-      </p>
+      {/* With no earlier go loaded, "your first" may only mean they did not load. */}
+      {(best !== null || status === "ready") && (
+        <p className="lede">
+          {best === null
+            ? "your first go at this one."
+            : `your best before this was ${pts(best)} (${pct(share({ score: best, max: attempt.max }))}), over ${plural(before.length, "go", "goes")}. ${
+                attempt.score > best + 1e-9
+                  ? "a new best."
+                  : attempt.score >= best - 1e-9
+                    ? "level with it."
+                    : `${pts(best - attempt.score)} short of it.`
+              }`}
+        </p>
+      )}
 
       <div className="startRow runActions">
         <button type="button" className="button" onClick={onAgain}>
@@ -242,6 +245,8 @@ export function Review({
             {list.map((a) => {
               const kind = a.outcome === 1 ? "right" : a.outcome === 0 ? "miss" : "skipped";
               const partial = a.end === "right" && a.credit < 1;
+              // The font the test had it in, where O and 0 differ.
+              const mono = a.q.skill === "cog.speed" ? " runChoiceMono" : "";
               return (
                 <li key={a.n} className={kind}>
                   <div className="runListHead">
@@ -249,9 +254,9 @@ export function Review({
                     <span className="runVerdict">{verdict(a)}</span>
                     <span className="runTime">{secs(a.ms)}</span>
                   </div>
-                  <p className="runListPrompt">{a.q.prompt}</p>
+                  <p className={`runListPrompt${mono}`}>{a.q.prompt}</p>
                   {a.q.kind === "recall" && <p className="runListPrompt runShown">{a.q.show}</p>}
-                  <dl className="runAnswers">
+                  <dl className={`runAnswers${mono}`}>
                     {/* A full-credit answer is the answer: one line will do. */}
                     {(a.outcome !== 1 || partial) && (
                       <>
@@ -265,7 +270,7 @@ export function Review({
                     <dt>answer</dt>
                     <dd>{rightAnswer(a.q)}</dd>
                   </dl>
-                  {a.q.explain && <p className="note runExplain">{a.q.explain}</p>}
+                  {a.q.explain && <p className={`note runExplain${mono}`}>{a.q.explain}</p>}
                 </li>
               );
             })}

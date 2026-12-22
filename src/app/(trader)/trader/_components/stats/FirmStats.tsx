@@ -4,13 +4,16 @@ import { useMemo } from "react";
 import { share } from "../../_lib/attempts";
 import { kindRows, onlySkills, type FirmPrep } from "../../_lib/breakdown";
 import { drillById, type DrillSpec } from "../../_lib/drills";
+import { MARKET_DRILLS } from "../../_lib/market";
 import {
   AIM,
   counted,
   drillSeries,
+  EST_AIM,
   inSpan,
   MIN_ANSWERS,
   pct,
+  pctUnder,
   readiness,
   READY_DAYS,
   skillRows,
@@ -74,7 +77,8 @@ export function FirmStats({ prep }: { prep: FirmPrep }) {
             ? "couldn't load your attempts. reload to try again."
             : `nothing on ${prep.name}'s skills yet. do ${own.length ? "one of its tests" : "a drill its guide names"} and this fills in: how ready you are, your weak spots on what it tests, down to the kind of question, and each test over time.`}
         </p>
-        <PrepTable own={own} others={others} attempts={all} />
+        {/* Not loaded, its zero tries would be wrong. */}
+        {status !== "error" && <PrepTable own={own} others={others} attempts={all} />}
         {whose}
       </div>
     );
@@ -127,7 +131,7 @@ export function FirmStats({ prep }: { prep: FirmPrep }) {
             />
             <Stat
               label="weakest"
-              value={worst ? pct(worst.row.accuracy) : "–"}
+              value={worst ? pctUnder(worst.row.accuracy) : "–"}
               note={worst ? worst.row.skill.name : "nothing stands out"}
             />
           </dl>
@@ -141,7 +145,8 @@ export function FirmStats({ prep }: { prep: FirmPrep }) {
               from every answer on the {prep.skills.length} skills {prep.name}’s tests and named drills ask,
               wherever you gave it. worst first, by a weakness score out of 5: three times the share missed, plus how
               slow the right answers are, plus how long since it came up (1 at {STALE_DAYS} days). {MIN_ANSWERS}{" "}
-              answers are needed to be judged; only those under {pct(AIM)} right or more than 10% slow are listed.
+              answers are needed to be judged; only those under {pct(AIM)} right or more than 10% slow, or
+              estimates worth under {pct(EST_AIM)} of full marks, are listed.
             </p>
           </section>
 
@@ -169,7 +174,8 @@ export function FirmStats({ prep }: { prep: FirmPrep }) {
             <PrepTable own={own} others={others} attempts={mineAll} />
             <p className="caption">
               every attempt, whatever the period above. aim is the share of the best possible that is a strong score:
-              on a firm’s test, as near as is known for the real one; on a drill, {pct(AIM)}.
+              on a firm’s test, as near as is known for the real one; on a one-skill drill,{" "}
+              {pct(AIM)}, or {pct(EST_AIM)} in estimation; on a market game, {pct(MARKET_DRILLS[0].target)}.
             </p>
           </section>
 

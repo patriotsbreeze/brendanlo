@@ -69,8 +69,8 @@ const PARTS: Record<string, Recipe> = {
       { engine: "probability", share: 23, options: { choices: 5 } },
     ],
   },
-  // CCAT-shaped: number series, word arithmetic, quick matching. No verbal or
-  // spatial questions, which this site cannot make well.
+  // CCAT-shaped: number series, plain arithmetic, quick matching. No word
+  // problems, verbal or spatial questions, which this site cannot make well.
   "ctc-ccat": {
     order: "rotate",
     total: 50,
