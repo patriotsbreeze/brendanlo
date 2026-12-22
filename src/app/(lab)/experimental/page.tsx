@@ -305,7 +305,7 @@ export default function ExperimentalPage() {
           </Link>
         </p>
         <p className={styles.small}>
-          brendanlo.xyz (2025) → brendanlo.com → brendanlo.dev. this is the one where i let myself go.
+          brendanlo.xyz (2025) → brendanlo.dev. this is the one where i let myself go.
         </p>
         <p className={styles.small}>
           every pin comes from a function in this site&apos;s code; no 3d files are downloaded. type: big shoulders (chicago&apos;s

@@ -89,15 +89,14 @@ export function Bed({ bed, label, idle, previewIdle }: Props) {
     if (mapper.current) return mapper.current(clientX, clientY);
     const svg = slotRef.current?.querySelector("svg");
     if (!svg) return null;
-    const r = svg.getBoundingClientRect();
+    // The svg's own matrix, which knows about its CSS padding. The viewBox
+    // starts at -POSTER_PAD, so the grid starts at 0.
+    const m = svg.getScreenCTM();
+    if (!m) return null;
     const vb = svg.viewBox.baseVal;
-    const s = Math.min(r.width / vb.width, r.height / vb.height);
-    const ox = r.left + (r.width - vb.width * s) / 2;
-    const oy = r.top + (r.height - vb.height * s) / 2;
-    const w = vb.width - POSTER_PAD * 2;
-    const h = vb.height - POSTER_PAD * 2;
-    const u = ((clientX - ox) / s - POSTER_PAD) / w;
-    const v = ((clientY - oy) / s - POSTER_PAD) / h;
+    const p = new DOMPoint(clientX, clientY).matrixTransform(m.inverse());
+    const u = p.x / (vb.width - POSTER_PAD * 2);
+    const v = p.y / (vb.height - POSTER_PAD * 2);
     return u >= 0 && u <= 1 && v >= 0 && v <= 1 ? { u, v } : null;
   };
 

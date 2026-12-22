@@ -61,11 +61,13 @@ export function nightTensor(cols: number, rows: number, commits: NightCommit[]):
   const tags: string[] = new Array(cols * rows).fill("");
   const left = 0.06;
   const right = 0.94;
-  for (let c = 0; c < cols; c++) {
-    const u = (c + 0.5) / cols;
-    const f = (u - left) / (right - left);
-    if (f < 0 || f > 1) continue;
-    const minute = f * span;
+  // The columns whose centre is on the skyline share out the night exactly, so
+  // the last one ends at the last commit.
+  const c0 = Math.ceil(left * cols - 0.5);
+  const n = Math.floor(right * cols - 0.5) - c0 + 1;
+  for (let c = c0; c < c0 + n; c++) {
+    const from = ((c - c0) / n) * span;
+    const minute = ((c - c0 + 1) / n) * span;
     let count = 0;
     let last: NightCommit | null = null;
     for (const cm of commits) {
@@ -74,7 +76,8 @@ export function nightTensor(cols: number, rows: number, commits: NightCommit[]):
         last = cm;
       }
     }
-    const hourTick = Math.abs(((minute + 19) % 60) - 30) > 28; // first commit was :41
+    // An hour struck in this column; the first commit was at :41.
+    const hourTick = Math.floor((minute + 41) / 60) > Math.floor((from + 41) / 60);
     for (let r = 0; r < rows; r++) {
       const v = (r + 0.5) / rows;
       const i = r * cols + c;

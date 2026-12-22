@@ -85,6 +85,11 @@ check("bfs walks the shortest path and resolves the rule's faces", () => {
     const green = (p: number) => sidewalkTensor(64, 48, { rule: k, progress: p }).dye.filter((d) => d === DYE_CHECK).length;
     assert.equal(green(0.5), 0, "nothing resolved mid-flood");
     assert.ok(green(1) > 0, "faces resolve at the end");
+    for (const [cols, rows] of [[64, 48], [48, 36], [32, 24]]) {
+      const t = sidewalkTensor(cols, rows, { rule: k, progress: 1 });
+      const shown = new Set(Array.from(t.dye, (d, i) => (d === DYE_CHECK ? t.describe(i) : "")).filter(Boolean));
+      assert.equal(shown.size, w.faces.length, `every resolved face shows at ${cols}x${rows}`);
+    }
   });
 });
 

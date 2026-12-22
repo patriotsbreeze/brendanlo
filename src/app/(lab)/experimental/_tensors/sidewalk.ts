@@ -199,7 +199,11 @@ export function sidewalkTensor(cols: number, rows: number, view: SidewalkView = 
       const dN = z - sz(bj) - hwS;
       const dS = sz(bj + 1) - hwS - z;
       const m = Math.min(dW, dE, dN, dS);
-      const side = m === dN ? "n" : m === dS ? "s" : m === dW ? "w" : "e";
+      // At a corner a pin is near two faces. A resolved one wins, or a short
+      // block at a low resolution could hide its whole east or west side.
+      const near = ([["n", dN], ["s", dS], ["w", dW], ["e", dE]] as const).filter(([, d]) => d < faceW);
+      const side =
+        near.find(([k]) => faceSet.has(`${bi},${bj},${k}`))?.[0] ?? (m === dN ? "n" : m === dS ? "s" : m === dW ? "w" : "e");
       const blockName = `${AVENUES[bi]} to ${AVENUES[bi + 1]}, ${STREETS[bj]} to ${STREETS[bj + 1]}`;
       if (m < faceW) {
         const label = faceSet.get(`${bi},${bj},${side}`);
