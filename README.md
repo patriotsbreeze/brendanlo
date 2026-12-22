@@ -79,8 +79,7 @@ domains means editing each of these by hand:
 | `public/robots.txt` | the `Sitemap:` line |
 
 DNS and the domain binding itself live in Vercel, outside this repo. The build
-passes either way, so a missed record only shows up as a dead link. `brendanlo.com`
-is the previous domain and should stay pointed here so old links survive.
+passes either way, so a missed record only shows up as a dead link.
 
 ## /zetamath
 
@@ -161,8 +160,9 @@ deleted through the site.
   thrown away and its login ended, so logging out stays logged out.
 - **Local.** `npm run dev` runs the same migrations in a Postgres inside the
   process and keeps it in `.data/` (gitignored). The owner there is `blo` /
-  `localhost`. Preview deployments have no database; `ZETAMATH_DB_URL` and
-  `ZETAMATH_DB_KEY` would give them one.
+  `localhost`, which is public, so the dev server answers this machine only. To
+  try a phone on the same network, `npx next dev -H 0.0.0.0`. Preview deployments
+  have no database; `ZETAMATH_DB_URL` and `ZETAMATH_DB_KEY` would give them one.
 - Runs on different settings are never graphed together; `settingsKey()` is what
   decides "different".
 - `npm run test:zetamath` checks the database functions as a stranger would call
@@ -194,6 +194,7 @@ and graphed, and can be handed over from the browser after logging in.
 | `_lib/breakdown.ts` | One test's, one firm's and one kind's stats: kind rows and weak kinds, where a test's points go, how it holds up from the first question to the last. |
 | `_lib/firmPrep.ts` | What each firm's stats cover, worked out at build: its tests, the drills its guide names, the skills they ask. |
 | `_lib/hosts.ts` | trader.brendanlo.dev and trading.brendanlo.dev, which `next.config.ts` rewrites to these pages. brendanlo.dev/trading redirects here. |
+| `_lib/inProgress.ts` | Asks before a link, the back button or closing the tab loses a test half done. Back needs the script in `layout.tsx`, which has to run before Next. |
 | `api/attempts/` | Read and record attempts, through `zetamath_trader_read` and `zetamath_trader_save`. |
 | `_components/` | The runner (any engine's test, exactly as timed and scored), inputs per kind of question, the review, the market game, stats, firm progress. |
 
@@ -229,7 +230,13 @@ answers nobody else.
   `node scripts/build-opportunities.mts`, and put in the `zetamath.owner_docs`
   table by `ZETAMATH_DB_SECRET=sb_secret_... node scripts/upload-opportunities.mts`.
   `next dev` reads `.data/opportunities/dist` instead. Statuses live in
-  `zetamath.owner_marks`. See `supabase/migrations/20261221000000_owner.sql`;
+  `zetamath.owner_marks`, by id, so the build keeps every id already in `dist`:
+  don't delete it between builds. It names rows that may be one posting listed
+  twice; `.data/opportunities/aliases.json` (`{"duplicate id": "id to keep"}`)
+  makes them one. `raw/letters/*.json` holds cover letter drafts
+  (`{"id", "coverLetter"}`) and what to check before sending each
+  (`{"id", "checks"}`). Notes that call the owner by name are turned into "you"
+  (`scripts/you.ts`). See `supabase/migrations/20261221000000_owner.sql`;
   `scripts/test-owner-db.mts` checks it.
 - **Names.** `src/app/_owner/hosts.ts`; each needs to be a domain on the Vercel
   project.

@@ -67,14 +67,10 @@ export async function ownerList<T>(name: string): Promise<T[]> {
 
 export type Mark = { tab: string; item: string; status: string; note: string; updated_at: string };
 
+/** Throws if they can't be read. Shown as unmarked instead, the next status picked
+ * would save over a note the page never had. */
 export async function ownerMarks(): Promise<Mark[]> {
-  const t = await token();
-  try {
-    return (await call<{ marks: Mark[] }>("owner_marks", { p_token: t })).marks;
-  } catch (e) {
-    console.error("owner marks:", e);
-    return [];
-  }
+  return (await call<{ marks: Mark[] }>("owner_marks", { p_token: await token() })).marks;
 }
 
 export async function setMark(tab: string, item: string, status: string, note: string): Promise<void> {

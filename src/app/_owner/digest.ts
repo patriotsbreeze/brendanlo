@@ -22,6 +22,9 @@ export type Digest = {
   marks: Mark[];
 };
 
+/** Marks that mean it has been sent in, or won't be: nothing left to be due. */
+const DONE = new Set(["skip", "applied", "oa", "interview", "offer", "rejected", "accepted", "going"]);
+
 export async function digest(withinDays = 45): Promise<Digest> {
   const [professors, handshake, internships, quant, yc, startups, events, programs, nasa, marks] = await Promise.all([
     ownerList<Professor>(DOCS.professors),
@@ -41,10 +44,10 @@ export async function digest(withinDays = 45): Promise<Digest> {
     const days = daysUntil(deadline);
     if (days === null || days < 0 || days > withinDays) return;
     const mark = markOf.get(`${tab}/${id}`) ?? null;
-    if (mark === "skip" || mark === "applied" || mark === "rejected") return;
+    if (mark && DONE.has(mark)) return;
     due.push({ tab, id, title, org, deadline: deadline as string, days, url, mark });
   };
-  for (const j of handshake) add("handshake", j.id, j.title, j.company, j.deadline, j.url);
+  for (const j of handshake) if (!j.applied) add("handshake", j.id, j.title, j.company, j.deadline, j.url);
   for (const [tab, list] of [
     ["internships", internships],
     ["quant", quant],

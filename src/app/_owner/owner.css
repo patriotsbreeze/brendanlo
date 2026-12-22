@@ -168,8 +168,9 @@
 
 .toolbar {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 10px;
-  margin: 0 0 16px;
+  margin: 12px 0 16px;
   padding: 12px 14px;
   border: 1px solid var(--rule);
   border-radius: 8px;
@@ -193,7 +194,12 @@
   font: inherit;
 }
 
+.toolbar label {
+  min-width: 0;
+}
+
 .toolbar select {
+  max-width: 100%;
   padding: 6px 8px;
   border: 1px solid var(--rule);
   border-radius: 6px;
@@ -483,4 +489,14 @@
   border-top: 1px dashed var(--rule);
   border-radius: 0;
   background: none;
+}
+
+/* iOS zooms the page in on any field under 16px. */
+@media (pointer: coarse) {
+  .toolbar input[type="search"],
+  .toolbar select,
+  .markRow select,
+  .markRow input {
+    font-size: 1rem;
+  }
 }

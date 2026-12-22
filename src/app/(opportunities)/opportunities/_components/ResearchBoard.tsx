@@ -37,14 +37,14 @@ export function ResearchBoard({ items, marks }: { items: Professor[]; marks: Mar
           names: UNI_NAME,
         },
         { key: "field", label: "field", values: (t) => t.fields, order: ["ai", "ml", "cs", "math", "stats"], names: FIELD_NAMES },
-        { key: "dept", label: "department", values: (t) => t.department.split(/;|,| and /).map((d) => d.trim()).filter(Boolean) },
+        { key: "subject", label: "department", values: (t) => departments(t.department) },
         { key: "title", label: "rank", values: (t) => [rankOf(t.title)], order: ["professor", "associate", "assistant", "research", "other"] },
         { key: "cites", label: "citations", values: (t) => [citationBand(t.citations)], order: ["100k+", "25k–100k", "5k–25k", "1k–5k", "< 1k", "unknown"] },
         {
           key: "has",
           label: "has",
           values: (t) =>
-            [t.email && "email", t.scholar && "scholar", t.lab?.url && "lab page", t.undergrads && "takes undergrads"].filter(
+            [t.email && "email", t.scholar && "scholar", t.lab?.url && "lab page", t.undergrads && "undergrad info"].filter(
               (x): x is string => Boolean(x),
             ),
         },
@@ -59,7 +59,7 @@ export function ResearchBoard({ items, marks }: { items: Professor[]; marks: Mar
       head={(t) => (
         <>
           <div className="cardTitle">
-            {t.name} <span className="org">· {t.title}, {t.department}</span>
+            {t.name} <span className="org">· {rankAndPlace(t.title, t.department)}</span>
           </div>
           <div className="cardMeta">
             <span>{t.summary}</span>
@@ -116,11 +116,47 @@ export function ResearchBoard({ items, marks }: { items: Professor[]; marks: Mar
   );
 }
 
+/** Five schools name the same department many ways ("Computer Science
+ * Department", "EECS [CS]", "CSAIL PI"), so the filter goes by subject. One person
+ * can be in several. */
+const SUBJECTS: [string, RegExp][] = [
+  ["computer science", /computer science|\bcs\b|csail|informatics institute|ttic|toyota technological/i],
+  ["machine learning & AI", /machine learning|artificial intelligence|\bai\b|ai\+d/i],
+  ["robotics", /robotics/i],
+  ["language technologies", /language technologies/i],
+  ["human-computer interaction & media", /human-computer|media lab|media arts/i],
+  ["software & society", /software and societal/i],
+  ["electrical engineering", /electrical|\bece\b|\bee\b|\beecs\b/i],
+  ["math", /math|ccam|\bicme\b/i],
+  ["statistics & data science", /statistic|data science|\bdsi\b|\bidss\b|\bsdsc\b/i],
+  ["operations research", /operations|management science|\bieor\b/i],
+  ["biology & medicine", /bio|medic|health|genetic|neuro|radiolog|nursing|psychiatr|epidemiolog|patholog|cardiolog|oncolog|physiolog|surgery|cognitive|pediatric|ophthalm|ecology/i],
+  ["physics & chemistry", /(?<!geo)physics|chemist|astronom|molecular engineering|material/i],
+  ["other engineering & earth science", /mechanical|civil|aeronautic|aerospace|environmental|energy|chemical eng|industrial|geophys|planetary|nuclear/i],
+  ["business & economics", /business|econom|finance|sloan|booth|tepper|marketing|^management \(|technology and management/i],
+  ["social science & policy", /politic|psycholog|policy|sociolog|law\b|urban|education|teachers college|philosoph|linguist|heinz|decision sciences|journalism|comparative media/i],
+];
+
+function departments(department: string): string[] {
+  const found = SUBJECTS.filter(([, words]) => words.test(department)).map(([name]) => name);
+  return found.length > 0 ? found : ["other"];
+}
+
+/** "Professor of Statistics", not "Professor of Statistics, Statistics". */
+function rankAndPlace(title: string, department: string): string {
+  const plain = (s: string) => ` ${s.toLowerCase().replace(/\([^)]*\)|\[[^\]]*\]|—.*$/g, " ").replace(/&/g, " and ").replace(/\bdepartment( of)?\b/g, " ").replace(/[^a-z0-9]+/g, " ").trim()} `;
+  const said = plain(title);
+  const rest = department.split(";").map((d) => d.trim()).filter((d) => d && !said.includes(plain(d)));
+  return [title, rest.join("; ")].filter(Boolean).join(", ");
+}
+
+/** By the whole rank, not a word of it: a professor of operations research is not
+ * research staff, nor is one who is also an associate dean an associate professor. */
 function rankOf(title: string): string {
   const t = title.toLowerCase();
-  if (/research/.test(t)) return "research";
-  if (/assistant/.test(t)) return "assistant";
-  if (/associate/.test(t)) return "associate";
+  if (/research (assistant |associate )?prof|research (scientist|faculty|associate)|professor \(research/.test(t)) return "research";
+  if (/associate (teaching )?professor/.test(t)) return "associate";
+  if (/assistant (teaching )?professor/.test(t)) return "assistant";
   if (/professor|chair/.test(t)) return "professor";
   return "other";
 }

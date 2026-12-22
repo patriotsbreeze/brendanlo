@@ -16,6 +16,11 @@ export function Deadline({ iso, text }: { iso: string | null; text?: string | nu
   );
 }
 
+/** "2026-12-17" → "Dec 17". */
+export function monthDay(iso: string): string {
+  return new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+}
+
 export function payText(pay: Pay | null, hourly: number | null): string | null {
   if (pay?.text) return pay.text;
   if (hourly !== null) return `$${Math.round(hourly)}/hr`;

@@ -23,11 +23,15 @@ function Inner({ state, name }: { state: State; name: string }) {
   const router = useRouter();
   const { status, account, logOut } = useRuns();
   const [problem, setProblem] = useState<string | null>(null);
-  const seen = useRef<string | null | undefined>(undefined);
+  // Who the server last decided about. Coming from another site's link the browser
+  // holds back the cookie (SameSite=Strict), so "nobody" may be the owner after all:
+  // finding an account then is news too.
+  const seen = useRef<string | null | undefined>(state === "nobody" ? null : undefined);
 
-  // Logged in (or out) here or in another tab: let the server decide again.
+  // Logged in (or out) here or in another tab: let the server decide again. Only
+  // once it is known who that is, not going by last time.
   useEffect(() => {
-    if (status === "loading") return;
+    if (status !== "ready") return;
     const now = account?.username ?? null;
     if (seen.current !== undefined && seen.current !== now) router.refresh();
     seen.current = now;

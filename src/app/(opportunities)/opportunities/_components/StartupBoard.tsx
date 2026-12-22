@@ -4,7 +4,7 @@ import type { Startup } from "../../../_owner/types";
 import { Copy, Explorer, type Marks } from "./Explorer";
 import { Ext, Sources } from "./kit";
 
-const STAGES = ["pre-seed", "seed", "series-a", "series-b", "series-c", "growth", "unknown"];
+const STAGES = ["pre-seed", "seed", "early", "series-a", "series-b", "series-c", "growth", "unknown"];
 
 export function StartupBoard({ items, marks }: { items: Startup[]; marks: Marks }) {
   return (

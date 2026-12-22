@@ -67,6 +67,22 @@ function store(tab: string, s: Saved) {
   }
 }
 
+/** Marks saved since this page was loaded, by tab/item; null once cleared. Going
+ * Back shows a tab with the marks it first came with, and editing one of those
+ * would save its old note over the new one. */
+const saved = new Map<string, Marks[string] | null>();
+
+function withSaved(tab: string, marks: Marks): Marks {
+  const next = { ...marks };
+  for (const [key, mark] of saved) {
+    if (!key.startsWith(`${tab}/`)) continue;
+    const item = key.slice(tab.length + 1);
+    if (mark) next[item] = mark;
+    else delete next[item];
+  }
+  return next;
+}
+
 function compare(a: number | string | null | undefined, b: number | string | null | undefined, desc: boolean) {
   const na = a === null || a === undefined || a === "";
   const nb = b === null || b === undefined || b === "";
@@ -84,7 +100,7 @@ export function Explorer<T>(p: Props<T>) {
   const [desc, setDesc] = useState(p.sorts[0]?.desc ?? false);
   const [hideSkip, setHideSkip] = useState(true);
   const [shown, setShown] = useState(PAGE);
-  const [marks, setMarks] = useState<Marks>(p.marks);
+  const [marks, setMarks] = useState<Marks>(() => withSaved(p.tab, p.marks));
   const [ready, setReady] = useState(false);
   const [wide, setWide] = useState<Record<string, boolean>>({});
 
@@ -164,19 +180,24 @@ export function Explorer<T>(p: Props<T>) {
 
   const saveMark = async (item: string, status: string, note: string) => {
     const before = marks[item];
-    setMarks((m) => {
-      const next = { ...m };
-      if (status === "none" && !note) delete next[item];
-      else next[item] = { status, note };
-      return next;
-    });
+    const after = status === "none" && !note ? null : { status, note };
+    const show = (mark: Marks[string] | null | undefined) =>
+      setMarks((m) => {
+        const next = { ...m };
+        if (mark) next[item] = mark;
+        else delete next[item];
+        return next;
+      });
+    show(after);
     const res = await fetch("/opportunities/api/marks", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ tab: p.tab, item, status, note }),
     }).catch(() => null);
-    if (!res?.ok) {
-      setMarks((m) => ({ ...m, ...(before ? { [item]: before } : {}) }));
+    if (res?.ok) {
+      saved.set(`${p.tab}/${item}`, after);
+    } else {
+      show(before);
       alert("couldn't save that mark. try again.");
     }
   };

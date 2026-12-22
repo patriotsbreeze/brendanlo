@@ -2,7 +2,7 @@
 
 import type { HandshakeJob, Job, Program } from "../../../_owner/types";
 import { Copy, Explorer, type Filter, type Marks, type Sort } from "./Explorer";
-import { cityOf, Deadline, deadlineKey, Ext, host, needKeys, needs, payText, Q, Sources, Tags } from "./kit";
+import { cityOf, Deadline, deadlineKey, Ext, host, monthDay, needKeys, needs, payText, Q, Sources, Tags } from "./kit";
 
 /* Internships, quant, YC, programs, NASA & labs and Handshake: all jobs, with a
  * few extra columns where a tab has them. */
@@ -34,14 +34,25 @@ const NOUN: Record<Variant, string> = {
   handshake: "Handshake roles",
 };
 
+/** From what the posting asks for only: qualifiedReason talks about him, and he is
+ * a first-year whether or not the role takes them. */
 function yearOf(t: Any): string[] {
-  const g = `${t.gradYears ?? ""} ${t.qualifiedReason ?? ""}`.toLowerCase();
+  const g = (t.gradYears ?? "").toLowerCase();
   const out: string[] = [];
-  if (/first[- ]year|freshm|2030/.test(g)) out.push("first-years");
-  if (/sophomore|second[- ]year|2029/.test(g)) out.push("sophomores");
+  if (/first[- ]year|\b1st\b|freshm|frosh|2030/.test(g)) out.push("first-years");
+  if (/sophomore|second[- ]year|\b2nd\b|2029/.test(g)) out.push("sophomores");
   if (/all (class )?years|any year|no (class|year) restriction|all undergrad/.test(g)) out.push("all years");
   if (/junior|senior|2027|2028|penultimate|final[- ]year/.test(g)) out.push("juniors/seniors");
   return out.length ? out : ["unstated"];
+}
+
+/** Open first, but only where it says so: "legally authorized" has "all" in it. */
+function citizenshipOf(c: string | null | undefined): string {
+  if (!c) return "unstated";
+  const open = /^open|domestic and international|foreign nationals|non-citizens (at|may)|international students (at|enrolled|may)|no citizenship/i;
+  if (open.test(c) && !/not eligible/i.test(c)) return "open to all";
+  if (/resident|\bL?PRs?\b/i.test(c)) return "citizens + PR";
+  return /citizen/i.test(c) ? "US citizens only" : "other";
 }
 
 export function JobBoard({ variant, items, marks }: { variant: Variant; items: Any[]; marks: Marks }) {
@@ -64,13 +75,7 @@ export function JobBoard({ variant, items, marks }: { variant: Variant; items: A
   ];
   if (variant === "programs" || variant === "nasa") {
     filters.push({ key: "type", label: "program type", values: (t) => [t.programType ?? "other"] });
-    filters.push({
-      key: "citizenship",
-      label: "citizenship",
-      values: (t) => [
-        !t.citizenship ? "unstated" : /open|any|international|all/i.test(t.citizenship) ? "open to all" : /resident/i.test(t.citizenship) ? "citizens + PR" : /citizen/i.test(t.citizenship) ? "US citizens only" : "other",
-      ],
-    });
+    filters.push({ key: "citizenship", label: "citizenship", values: (t) => [citizenshipOf(t.citizenship)] });
     filters.push({ key: "topics", label: "topics", values: (t) => (t.topics ?? []).map((x) => x.toLowerCase()).slice(0, 6) });
   } else {
     filters.push({ key: "category", label: "kind", values: (t) => [t.category], names: CATEGORY_NAMES });
@@ -81,18 +86,25 @@ export function JobBoard({ variant, items, marks }: { variant: Variant; items: A
     { key: "needs", label: "asks for", values: (t) => needKeys(t.requirements) },
   );
   if (variant === "yc") filters.push({ key: "batch", label: "batch", values: (t) => [t.batch ?? "unknown"] });
-  if (variant === "handshake")
+  if (items.some((t) => t.coverLetter))
     filters.push({
       key: "letter",
       label: "cover letter",
       values: (t) => [t.coverLetter ? "drafted" : t.requirements.coverLetter ? "needed, not drafted" : "not needed"],
+    });
+  if (variant === "handshake")
+    filters.push({
+      key: "applied",
+      label: "handshake says",
+      values: (t) => [t.applied ? "applied" : "not applied"],
+      order: ["applied", "not applied"],
     });
 
   const sorts: Sort<Any>[] = [
     { key: "deadline", label: "deadline (soonest)", value: (t) => deadlineKey(t.deadline) },
     { key: "pay", label: "pay", value: (t) => t.hourly, desc: true },
     { key: "company", label: variant === "programs" || variant === "nasa" ? "host" : "company", value: (t) => (t.host ?? t.company).toLowerCase() },
-    { key: "posted", label: "newest posted", value: (t) => t.posted, desc: true },
+    { key: "posted", label: "newest posted", value: (t) => t.postedOn, desc: true },
     { key: "qualified", label: "best fit first", value: (t) => ({ yes: 0, maybe: 1, no: 2 })[t.qualified] },
   ];
 
@@ -126,6 +138,7 @@ export function JobBoard({ variant, items, marks }: { variant: Variant; items: A
       )}
       side={(t) => (
         <>
+          {t.applied && <span className="badge ink">applied {monthDay(t.applied)}</span>}
           <Q q={t.qualified} why={t.qualifiedReason} />
           <span>{payText(t.pay, t.hourly) ?? <span className="muted">pay n/a</span>}</span>
           <Deadline iso={t.deadline} text={t.deadlineText} />
@@ -171,6 +184,12 @@ export function JobBoard({ variant, items, marks }: { variant: Variant; items: A
             </dd>
             <dt>application</dt>
             <dd>{needs(t.requirements).join(" · ") || "not listed"}</dd>
+            {t.applied && (
+              <>
+                <dt>handshake says</dt>
+                <dd>you applied on {t.applied}</dd>
+              </>
+            )}
             {t.documentsRequired && t.documentsRequired.length > 0 && (
               <>
                 <dt>handshake asks for</dt>
@@ -198,16 +217,32 @@ export function JobBoard({ variant, items, marks }: { variant: Variant; items: A
               </>
             )}
           </dl>
-          {variant === "handshake" && t.coverLetter && (
+          {t.coverLetter && (
             <div>
               <div className="letterHead">
                 <b>cover letter draft</b>
                 <Copy text={t.coverLetter} label="copy letter" />
               </div>
+              {t.letterChecks && t.letterChecks.length > 0 && (
+                <>
+                  <p className="tiny">before sending:</p>
+                  <ul className="tiny">
+                    {t.letterChecks.map((x) => (
+                      <li key={x}>{x}</li>
+                    ))}
+                  </ul>
+                </>
+              )}
               <pre className="letter">{t.coverLetter}</pre>
               <p className="tiny muted">
-                nothing has been submitted. set your status to &ldquo;approved&rdquo; and tell claude to submit it, or
-                submit it yourself on handshake.
+                {variant === "handshake" ? (
+                  <>
+                    nothing has been submitted. set your status to &ldquo;approved&rdquo; and tell claude to submit it,
+                    or submit it yourself on handshake.
+                  </>
+                ) : (
+                  "a draft: read it through before sending it. nothing has been submitted."
+                )}
               </p>
             </div>
           )}

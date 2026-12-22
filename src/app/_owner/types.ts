@@ -69,8 +69,14 @@ export type Job = {
   notes: string | null;
   status: string;
   posted: string | null;
+  /** The day that was, for sorting: posted is often words, "~6 months before ...". */
+  postedOn: string | null;
   batch: string | null;
   companyInfo: string | null;
+  /** A draft, where one is asked for. */
+  coverLetter?: string | null;
+  /** What to confirm, add or attach before sending it. */
+  letterChecks?: string[];
   sources: string[];
 };
 
@@ -89,7 +95,8 @@ export type HandshakeJob = Job & {
   handshakeId: string | null;
   documentsRequired: string[];
   description: string | null;
-  coverLetter: string | null;
+  /** The day Handshake says he applied, if he already has. */
+  applied: string | null;
 };
 
 export type Startup = {
@@ -181,18 +188,22 @@ export function hourlyOf(pay: Pay | null): number | null {
   }
 }
 
+/** Kept, since making one is slow and sorting by deadline asks for thousands. */
+const CHICAGO = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Chicago" });
+
 /** Whole days from today (in Chicago) to an ISO date; negative once past. */
 export function daysUntil(iso: string | null, today = new Date()): number | null {
   if (!iso || !/^\d{4}-\d{2}-\d{2}/.test(iso)) return null;
-  const here = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Chicago" }).format(today);
+  const here = CHICAGO.format(today);
   const a = Date.parse(`${here}T00:00:00Z`);
   const b = Date.parse(`${iso.slice(0, 10)}T00:00:00Z`);
   return Number.isFinite(b) ? Math.round((b - a) / 86_400_000) : null;
 }
 
+/** Every tab has "interested": it is what a note saved on its own is marked. */
 export const MARKS = {
   default: ["interested", "applying", "applied", "oa", "interview", "offer", "rejected", "skip"],
-  handshake: ["approved", "applying", "applied", "oa", "interview", "offer", "rejected", "skip"],
+  handshake: ["interested", "approved", "applying", "applied", "oa", "interview", "offer", "rejected", "skip"],
   professors: ["interested", "emailed", "replied", "meeting", "joined", "skip"],
   startups: ["interested", "building", "emailed", "replied", "interview", "offer", "skip"],
   events: ["interested", "applied", "accepted", "going", "rejected", "skip"],
