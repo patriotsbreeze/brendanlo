@@ -91,6 +91,7 @@ export function GoogleButton({ words, onSignIn }: { words: Words; onSignIn: (goo
     start().then(
       (gis) => {
         if (!live || !box.current) return;
+        setFailed(false);
         box.current.replaceChildren();
         gis.renderButton(box.current, {
           type: "standard",
@@ -112,8 +113,13 @@ export function GoogleButton({ words, onSignIn }: { words: Words; onSignIn: (goo
   }, [words]);
 
   if (!GOOGLE_CLIENT_ID) return null;
-  if (failed) return <p className="note">couldn&rsquo;t load google sign-in.</p>;
-  return <div ref={box} className="googleButton" />;
+  // The box stays when it failed, for the next try to draw in.
+  return (
+    <>
+      {failed && <p className="note">couldn&rsquo;t load google sign-in.</p>}
+      <div ref={box} className="googleButton" />
+    </>
+  );
 }
 
 export const googleOn = GOOGLE_CLIENT_ID !== "";

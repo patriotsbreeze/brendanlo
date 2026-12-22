@@ -102,6 +102,10 @@ async function ask(url: string, method: string, body?: unknown): Promise<Reply> 
 const parseRuns = (v: unknown): Run[] =>
   (Array.isArray(v) ? v : []).map(parseRun).filter((r) => r !== null);
 
+/** After a failed save, doubled each time it fails again. */
+const FIRST_WAIT = 15_000;
+const LONGEST_WAIT = 300_000;
+
 const byId = (runs: readonly Run[]) => Object.fromEntries(runs.map((r) => [r.id, r]));
 
 export function RunsProvider({ children }: { children: React.ReactNode }) {
@@ -121,6 +125,8 @@ export function RunsProvider({ children }: { children: React.ReactNode }) {
   /** Saved while the current load is out, so its answer may predate them. */
   const confirmed = useRef<Record<string, Run>>({});
   const reload = useRef<() => Promise<void>>(async () => {});
+  /** How long until a failed save is tried again. */
+  const wait = useRef(FIRST_WAIT);
 
   const become = useCallback((next: Account | null) => {
     who.current = next?.username ?? null;
@@ -181,6 +187,8 @@ export function RunsProvider({ children }: { children: React.ReactNode }) {
       setStatus(reply.error === "no_database" ? "ready" : "error");
     } else {
       const next = parseAccount(reply.account);
+      // What was saved meanwhile went to the account before, if they differ.
+      const same = next !== null && next.username === who.current;
       become(next);
       // Newest word last: the queue, read now rather than before the request,
       // holds whatever the server has not heard about yet.
@@ -188,7 +196,7 @@ export function RunsProvider({ children }: { children: React.ReactNode }) {
         next
           ? byId([
               ...parseRuns(reply.runs),
-              ...Object.values(confirmed.current),
+              ...(same ? Object.values(confirmed.current) : []),
               ...unsynced.of(next.username),
             ])
           : {},
@@ -206,19 +214,56 @@ export function RunsProvider({ children }: { children: React.ReactNode }) {
   }, [load]);
 
   useEffect(() => {
-    if (!account && status !== "error") return;
+    if (status === "loading") return;
+    let live = true;
+    let checking = false;
+    // Every address of this site shares the login, but only tabs on this one
+    // hear of a change through accountHint, so look again on coming back. Loads
+    // only if it did change: one that failed would spoil a good page.
+    const check = async () => {
+      if (checking) return;
+      checking = true;
+      const reply = await ask(RUNS_API, "GET");
+      checking = false;
+      if (!live || reply.error) return;
+      if ((parseAccount(reply.account)?.username ?? null) !== who.current) void load();
+    };
     const retry = () => {
       if (document.visibilityState !== "visible") return;
-      if (status === "error") void load();
-      else if (account && unsynced.of(account.username).length > 0) void flush();
+      if (status === "error") {
+        void load();
+        return;
+      }
+      if (account && unsynced.of(account.username).length > 0) void flush();
+      void check();
     };
     window.addEventListener("online", retry);
+    window.addEventListener("pageshow", retry);
     document.addEventListener("visibilitychange", retry);
     return () => {
+      live = false;
       window.removeEventListener("online", retry);
+      window.removeEventListener("pageshow", retry);
       document.removeEventListener("visibilitychange", retry);
     };
   }, [account, status, load, flush]);
+
+  // A page left open in front gets none of those events, so it also tries again
+  // by itself. "saving" clears the timer, and the next failure sets a new one. It
+  // also sets the next itself, for when the tries never show as "saving".
+  useEffect(() => {
+    if (sync === "idle") wait.current = FIRST_WAIT;
+    if (sync !== "offline" || !account) return;
+    let timer: ReturnType<typeof setTimeout>;
+    const again = () => {
+      wait.current = Math.min(wait.current * 2, LONGEST_WAIT);
+      if (unsynced.of(account.username).length === 0) return;
+      void flush();
+      timer = setTimeout(again, wait.current);
+    };
+    timer = setTimeout(again, wait.current);
+    return () => clearTimeout(timer);
+  }, [sync, account, flush]);
 
   /** Logged in now, as `next`: the run that was waiting goes to it. */
   const entered = useCallback(

@@ -433,26 +433,35 @@ await test("ten wrong passwords, then a wait", async () => {
   const { token } = await signUp("target", "password1");
   for (let i = 0; i < 10; i++) assert.equal((await logIn("target", `guess ${i}`)).error, "wrong");
   assert.equal((await logIn("target", "password1")).error, "slow_down");
-  assert.equal(
-    (
-      await call("change_password", {
-        p_token: token,
-        p_username: "target",
-        p_current: "password1",
-        p_next: "password2",
-      })
-    ).error,
-    "slow_down",
-  );
-  assert.equal(
-    (await call("delete_account", { p_token: token, p_username: "target", p_password: "password1" })).error,
-    "slow_down",
-  );
   assert.ok((await read(token)).account, "still logged in where they already were");
   assert.equal(await one("select count(*)::int from zetamath.attempts"), 10);
   await db.exec("update zetamath.attempts set at = at - interval '16 minutes'");
   assert.ok((await logIn("target", "password1")).token);
   assert.equal(await one("select count(*)::int from zetamath.attempts where not ok"), 0);
+});
+
+await test("a stranger's wrong passwords don't stop a browser already logged in", async () => {
+  await db.exec("delete from zetamath.attempts");
+  const { token } = await signUp("insider", "password1");
+  const change = (current: string, next: string) =>
+    call("change_password", { p_token: token, p_username: "insider", p_current: current, p_next: next });
+  const remove = (password: string) =>
+    call("delete_account", { p_token: token, p_username: "insider", p_password: password });
+  for (let i = 0; i < 10; i++) assert.equal((await logIn("insider", `guess ${i}`)).error, "wrong");
+  assert.equal((await logIn("insider", "password1")).error, "slow_down");
+  assert.equal((await change("password1", "password2")).ok, true);
+  assert.equal((await logIn("insider", "password2")).error, "slow_down", "which doesn't clear the log-in count");
+
+  // Guessing from inside waits too, on a count of its own.
+  await db.exec("delete from zetamath.attempts");
+  for (let i = 0; i < 10; i++) assert.equal((await change(`guess ${i}`, "password3")).error, "wrong");
+  assert.equal((await change("password2", "password3")).error, "slow_down");
+  assert.equal((await remove("password2")).error, "slow_down");
+  assert.ok((await logIn("insider", "password2")).token);
+  assert.equal((await remove("password2")).error, "slow_down", "which a log-in doesn't clear");
+  await db.exec("update zetamath.attempts set at = at - interval '16 minutes'");
+  for (let i = 0; i < 10; i++) assert.equal((await logIn("insider", `guess ${i}`)).error, "wrong");
+  assert.equal((await remove("password2")).ok, true);
 });
 
 await test("one account's log-ins do nothing for another's", async () => {
@@ -476,6 +485,7 @@ await test("a right password clears the wrong ones, but not the total", async ()
 });
 
 await test("deleting an account takes everything with it", async () => {
+  const before = Number(await one("select count(*) from zetamath.sign_ups"));
   const { token } = await signUp("leaving", "password1");
   await save(token, "leaving", [run()]);
   const del = (t: unknown, p: unknown, u = "leaving") =>
@@ -489,7 +499,7 @@ await test("deleting an account takes everything with it", async () => {
   assert.ok((await signUp("leaving", "password9")).token, "the name is free again");
   assert.equal(
     await one("select count(*)::int from zetamath.sign_ups"),
-    Number(await one("select count(*) from zetamath.accounts where not owner")) + 1,
+    before + 2,
     "and the sign-up still counts",
   );
   const owner = await logIn("blo", "owner pass");
@@ -671,13 +681,21 @@ await test("linking google needs the password, and one google account each", asy
   assert.deepEqual((await googleEnter(FRIEND_GOOGLE, "not_friend")).account, both);
   assert.ok((await logIn("friend", "password2")).token);
 
-  // Wrong passwords here count like any others.
+  // Wrong passwords here count, apart from those at the log-in form.
   const { token: mine } = await signUp("linker", "password1");
   for (let i = 0; i < 10; i++) {
     assert.equal((await googleLink(mine, "linker", `guess ${i}`, "104729000000000000005")).error, "wrong");
   }
   assert.equal((await googleLink(mine, "linker", "password1", "104729000000000000005")).error, "slow_down");
+  assert.equal((await googleUnlink(mine, "linker", "password1")).error, "slow_down");
+  assert.ok((await logIn("linker", "password1")).token);
+
+  // And a stranger's there don't stop linking or unlinking.
+  await db.exec("delete from zetamath.attempts");
+  for (let i = 0; i < 10; i++) assert.equal((await logIn("linker", `guess ${i}`)).error, "wrong");
   assert.equal((await logIn("linker", "password1")).error, "slow_down");
+  assert.ok((await googleLink(mine, "linker", "password1", "104729000000000000005")).account?.google);
+  assert.equal((await googleUnlink(mine, "linker", "password1")).account?.google, false);
 });
 
 await test("unlinking google needs the password, and logs out everywhere else", async () => {

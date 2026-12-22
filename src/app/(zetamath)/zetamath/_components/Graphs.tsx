@@ -44,7 +44,12 @@ export function Graphs() {
       a === STANDARD_KEY ? -1 : b === STANDARD_KEY ? 1 : m - n,
     );
   }, [runs]);
-  const fallback = kinds[0][1] > 0 ? STANDARD_KEY : (kinds[1]?.[0] ?? STANDARD_KEY);
+  // Start on settings with a run to graph, not ones where all are left out.
+  const live = new Set(runs.filter((r) => !r.excluded).map((r) => r.settings));
+  const fallback = live.has(STANDARD_KEY)
+    ? STANDARD_KEY
+    : (kinds.find(([key]) => live.has(key))?.[0] ??
+      (kinds[0][1] > 0 ? STANDARD_KEY : (kinds[1]?.[0] ?? STANDARD_KEY)));
   const kind = picked !== null && kinds.some(([key]) => key === picked) ? picked : fallback;
 
   if (status === "loading") return <p className="lede holding">loading runs…</p>;
@@ -147,7 +152,8 @@ export function Graphs() {
         />
       )}
 
-      <RunTable key={`${kind} ${range}`} runs={inView} />
+      {/* Leaving out the last run here must not move the page to other settings. */}
+      <RunTable key={`${kind} ${range}`} runs={inView} onToggle={() => setPicked(kind)} />
     </>
   );
 }
@@ -296,7 +302,7 @@ export function Stat({ label, value, note }: { label: string; value: string; not
   );
 }
 
-function RunTable({ runs }: { runs: readonly Run[] }) {
+function RunTable({ runs, onToggle }: { runs: readonly Run[]; onToggle: () => void }) {
   const { setExcluded } = useRuns();
   const [limit, setLimit] = useState(PAGE);
   const newest = [...runs].reverse();
@@ -332,7 +338,10 @@ function RunTable({ runs }: { runs: readonly Run[] }) {
                   type="checkbox"
                   aria-label={`leave out the ${r.score} from ${shortDay(r.day)}, ${clock(r)}`}
                   checked={r.excluded}
-                  onChange={(e) => setExcluded(r.id, e.target.checked)}
+                  onChange={(e) => {
+                    onToggle();
+                    setExcluded(r.id, e.target.checked);
+                  }}
                 />
               </td>
             </tr>

@@ -144,7 +144,8 @@ export const unsynced = {
     Object.values(load()).flatMap((q) => (q.username === username ? [q.run] : [])),
   /** Who has runs waiting here, and how many. */
   counts(): Record<string, number> {
-    const out: Record<string, number> = {};
+    // No prototype: "constructor" is a username someone can have.
+    const out: Record<string, number> = Object.create(null);
     for (const q of Object.values(load())) out[q.username] = (out[q.username] ?? 0) + 1;
     return out;
   },
