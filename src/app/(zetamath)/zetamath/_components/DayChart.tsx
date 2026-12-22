@@ -16,8 +16,8 @@ const SCORE_H = 240;
 const COUNT_H = 56;
 const GAP = 40;
 
-/** Two panels on one calendar: every try with the best of each day joined up,
- * and underneath, how many tries that day had. */
+/** Two panels on one calendar: every try, with a line through the best of each day
+ * and one through its average, and underneath, how many tries that day had. */
 export function DayChart({
   days,
   excluded,
@@ -77,7 +77,7 @@ export function DayChart({
           width={width}
           height={height}
           role="img"
-          aria-label={`Scores by day, ${days.length} days. Best ${record.run.score}. Use the arrow keys to read each day.`}
+          aria-label={`Scores by day, ${days.length} days. Best ${record.run.score}, average ${days[days.length - 1].average.toFixed(1)} on the last day. Use the arrow keys to read each day.`}
           {...handlers}
         >
           {ticks(lo, hi, 5).map((t) => (
@@ -93,6 +93,11 @@ export function DayChart({
             <line className="crosshair" x1={mid(hover.day.day)} x2={mid(hover.day.day)} y1={PAD.top} y2={countBase} />
           )}
 
+          {/* Under the best, which it meets on a day with one try. */}
+          <polyline
+            className="meanLine"
+            points={days.map((d) => `${mid(d.day)},${y(d.average)}`).join(" ")}
+          />
           <polyline className="bestLine" points={bests.map((b) => `${b.x},${y(b.run.score)}`).join(" ")} />
           {excluded.map((run) => (
             <circle key={run.id} className="dot excluded" cx={mid(run.day)} cy={y(run.score)} r={r - 0.5} />
@@ -104,6 +109,11 @@ export function DayChart({
                 <circle key={t.run.id} className="dot try" cx={t.x} cy={y(t.run.score)} r={r} />
               )),
           )}
+          {days
+            .filter((d) => d.runs.length > 1)
+            .map((d) => (
+              <circle key={d.day} className="dot mean" cx={mid(d.day)} cy={y(d.average)} r={r - 0.5} />
+            ))}
           {bests.map((b) => (
             <circle key={b.run.id} className="dot best" cx={b.x} cy={y(b.run.score)} r={r + 0.5} />
           ))}
@@ -168,10 +178,7 @@ export function DayChart({
           title={longDay(hover.day.day)}
           rows={[
             { key: "best", value: String(hover.day.best.score), label: "best" },
-            {
-              value: mean(hover.day.runs).toFixed(1),
-              label: "average",
-            },
+            { key: "mean", value: hover.day.average.toFixed(1), label: "average" },
             {
               key: "try",
               value: String(hover.day.runs.length),
@@ -183,5 +190,3 @@ export function DayChart({
     </div>
   );
 }
-
-const mean = (runs: readonly Run[]) => runs.reduce((sum, r) => sum + r.score, 0) / runs.length;

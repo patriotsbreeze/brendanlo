@@ -20,6 +20,7 @@ import {
 } from "../src/app/(zetamath)/zetamath/_lib/problems.ts";
 import {
   answersOf,
+  byDay,
   opTotals,
   type Answer,
   type Run,
@@ -326,6 +327,21 @@ test("trend lines have a point per run, day, week or month", () => {
   assert.equal(weeks.reduce((n, p) => n + p.runs.length, 0), 30);
   assert.deepEqual(trend([], periodOf("all", "2026-11-26")), []);
   assert.deepEqual(bare(sum(Object.values(opTally(runs)))), { ...bare(tally(runs).total), missed: 0, checked: 0 });
+});
+
+test("a day has its first top score and the average of all its runs", () => {
+  const rng = () => 0.5;
+  const [a, b, c, d] = play(4, rng);
+  const runs = [
+    { ...a, day: "2026-11-02", score: 40 },
+    { ...b, day: "2026-11-01", score: 31 },
+    { ...c, day: "2026-11-02", score: 53 },
+    { ...d, day: "2026-11-02", score: 53 },
+  ];
+  const [first, second] = byDay(runs);
+  assert.deepEqual([first.day, first.best.score, first.average], ["2026-11-01", 31, 31]);
+  assert.equal(second.best, runs[2]);
+  assert.equal(second.average, (40 + 53 + 53) / 3);
 });
 
 console.log(`${count} stats checks passed.`);

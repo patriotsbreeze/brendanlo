@@ -231,6 +231,9 @@ function Figures({
               <span className="swatch best" /> best of the day
             </li>
             <li>
+              <span className="swatch mean" /> average of the day
+            </li>
+            <li>
               <span className="swatch try" /> every other try
             </li>
             {excluded.length > 0 && (

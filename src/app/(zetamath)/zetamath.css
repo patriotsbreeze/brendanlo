@@ -774,6 +774,10 @@ figcaption h2 {
   fill: var(--red);
 }
 
+.dot.mean {
+  fill: var(--ink);
+}
+
 .dot.excluded {
   fill: var(--bg);
   stroke: var(--try);

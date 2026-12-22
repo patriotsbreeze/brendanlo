@@ -144,7 +144,7 @@ export function parseRun(v: unknown): Run | null {
   };
 }
 
-export type Day = { day: string; runs: Run[]; best: Run };
+export type Day = { day: string; runs: Run[]; best: Run; average: number };
 
 /** Runs grouped by day, oldest first. The earliest top score wins a tie. */
 export function byDay(runs: readonly Run[]): Day[] {
@@ -160,6 +160,7 @@ export function byDay(runs: readonly Run[]): Day[] {
       day,
       runs: list,
       best: list.reduce((top, r) => (r.score > top.score ? r : top)),
+      average: list.reduce((sum, r) => sum + r.score, 0) / list.length,
     }));
 }
 
