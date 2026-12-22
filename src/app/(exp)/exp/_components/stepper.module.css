@@ -1,0 +1,104 @@
+/* The stepper's frame swap is pure CSS: one rule per index, 1 to 6
+ * (resource has 6, force network 2). Colors come from the stage's --f / --i. One layout,
+ * .wide (resource), at the bottom. */
+
+.stepper {
+  position: relative;
+}
+
+.frame {
+  display: none;
+  cursor: pointer;
+}
+
+.stepper:has(input:nth-of-type(1):checked) .frame:nth-of-type(1),
+.stepper:has(input:nth-of-type(2):checked) .frame:nth-of-type(2),
+.stepper:has(input:nth-of-type(3):checked) .frame:nth-of-type(3),
+.stepper:has(input:nth-of-type(4):checked) .frame:nth-of-type(4),
+.stepper:has(input:nth-of-type(5):checked) .frame:nth-of-type(5),
+.stepper:has(input:nth-of-type(6):checked) .frame:nth-of-type(6) {
+  display: block;
+}
+
+.frame img {
+  display: block;
+}
+
+.steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+}
+
+.step {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 12px;
+  cursor: pointer;
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: 22px;
+  line-height: 26px;
+}
+
+.step:hover {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.18em;
+}
+
+/* The checked screen's label: the stage's colors swapped. */
+.stepper:has(input:nth-of-type(1):checked) .step:nth-of-type(1),
+.stepper:has(input:nth-of-type(2):checked) .step:nth-of-type(2),
+.stepper:has(input:nth-of-type(3):checked) .step:nth-of-type(3),
+.stepper:has(input:nth-of-type(4):checked) .step:nth-of-type(4),
+.stepper:has(input:nth-of-type(5):checked) .step:nth-of-type(5),
+.stepper:has(input:nth-of-type(6):checked) .step:nth-of-type(6) {
+  background: var(--i);
+  color: var(--f);
+}
+
+.stepper:has(input:nth-of-type(1):focus-visible) .step:nth-of-type(1),
+.stepper:has(input:nth-of-type(2):focus-visible) .step:nth-of-type(2),
+.stepper:has(input:nth-of-type(3):focus-visible) .step:nth-of-type(3),
+.stepper:has(input:nth-of-type(4):focus-visible) .step:nth-of-type(4),
+.stepper:has(input:nth-of-type(5):focus-visible) .step:nth-of-type(5),
+.stepper:has(input:nth-of-type(6):focus-visible) .step:nth-of-type(6) {
+  /* The focused radio is the checked one, whose label is ink on field
+   * swapped: currentColor would be the field, invisible on it. The ink is. */
+  outline: 3px solid var(--i);
+  outline-offset: 3px;
+}
+
+.side {
+  display: grid;
+  gap: 24px;
+  align-content: start;
+}
+
+.side {
+  margin-top: 16px;
+}
+
+/* ---- .wide: a desktop capture over a row of labels, then the bar. The
+ * full stage width on a phone; on desktop no taller than the stage leaves
+ * once labels and bar are under it (1440x900: about 800 wide). The video
+ * box (the demo's facade) takes the same width, so the iframe lines up. ---- */
+
+.wide .frame img {
+  width: 100%;
+  height: auto;
+}
+
+@media (min-width: 960px) {
+  .wide .frames,
+  .wide .video {
+    width: min(100%, calc((100svh - 340px) * var(--ar)));
+  }
+}
+
+/* A step's crop (under 600px wide) sits in a <picture>: block, like the img. */
+.frame picture {
+  display: block;
+}

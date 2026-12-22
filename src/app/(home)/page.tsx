@@ -7,7 +7,7 @@ export default function Page() {
       </div>
 
       <p className="links">
-        <a href="/BrendanLo_Resume.pdf" target="_blank" rel="noopener noreferrer">
+        <a href="/exp/brendan-lo-resume.pdf" target="_blank" rel="noopener noreferrer">
           resume
         </a>
         <span className="sep">|</span>

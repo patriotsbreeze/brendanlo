@@ -1,0 +1,147 @@
+/* /exp, global layer. Each project's colors (--f field, --i ink) are set
+ * inline from exp/_data/index.ts, which names the file each was sampled from;
+ * this file is the white page they sit on.
+ *
+ * White sections take their ink and link colors from VizWeight's own site
+ * (VizWeight docs/css/site.css: --text #121821, --link #0057C2), the same
+ * place the body face comes from. On #fff: ink 17.82:1, link 6.68:1,
+ * the muted #4a5262 7.85:1. */
+
+:root {
+  --ink: #121821;
+  --link: #0057c2;
+  --muted: #4a5262;
+  --paper: #ffffff;
+
+  --display: var(--exp-display), "Arial Narrow", Arial, sans-serif;
+  --body: var(--exp-body), Verdana, sans-serif;
+  --mono: var(--exp-mono), ui-monospace, Menlo, Consolas, monospace;
+
+  --gutter: clamp(20px, 3.4vw, 48px);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--body);
+  font-size: 17px;
+  line-height: 1.5;
+  font-kerning: normal;
+}
+
+body {
+  line-height: 25px;
+}
+
+@media (min-width: 960px) {
+  body {
+    font-size: 18px;
+    line-height: 26px;
+  }
+}
+
+img,
+svg {
+  display: block;
+  max-width: 100%;
+}
+
+img {
+  height: auto;
+}
+
+h1,
+h2,
+h3,
+p,
+ul,
+ol,
+figure,
+dl,
+dd {
+  margin: 0;
+}
+
+ul,
+ol {
+  padding: 0;
+  list-style: none;
+}
+
+/* Lowercase is typed into every string; nothing here transforms case. */
+h1,
+h2,
+h3 {
+  font-family: var(--display);
+  font-weight: 600;
+  text-wrap: balance;
+}
+
+p,
+li,
+figcaption {
+  text-wrap: pretty;
+}
+
+a {
+  color: inherit;
+  text-decoration-line: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.18em;
+}
+
+a:hover {
+  text-decoration-thickness: 2px;
+}
+
+/* One focus ring everywhere, in whatever ink the section uses, so it is
+ * never a blue that only works on white. */
+:focus-visible {
+  outline: 3px solid currentColor;
+  outline-offset: 3px;
+}
+
+::selection {
+  background: var(--ink);
+  color: #ffffff;
+}
+
+code,
+kbd,
+samp {
+  font-family: var(--mono);
+  font-size: max(1rem, 0.94em);
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* The lift (exp/_components/Lift.tsx): a same-document view transition from
+ * the clicked still to the dialog. The page's only transition; 200 ms on the
+ * ease-out-quart curve. */
+::view-transition-group(lift),
+::view-transition-group(root) {
+  animation-duration: 200ms;
+  animation-timing-function: cubic-bezier(0.25, 1, 0.5, 1);
+}

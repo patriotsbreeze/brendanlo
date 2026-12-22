@@ -1,0 +1,215 @@
+/* sidewalk's spot check (SpotCheck.tsx). The card is street rules' report
+ * panel, rebuilt from yogendrarau/Sidewalk src/marketplace.css:880-899
+ * (.rules-report and its parts), in the site's face and sizes:
+ * - #fffefa, --mp-paper (:9): the panel's ground
+ * - #d9ded9, --mp-line (:12): its edge
+ * - #17241e, --mp-ink (:10): its text
+ * - #65736c, --mp-muted (:11): the street's span and cite, the side note,
+ *   the caveats (4.9:1 on the paper)
+ * - #0f563d, --mp-forest (:2): the constant line (:898), the buttons
+ * - #fdf6ec and #e8d58e: the off-list panel (.rules-report.off-list, :889)
+ * Radius 14 as the app's (:885), no shadow. */
+
+.spot {
+  display: grid;
+  gap: 16px;
+  align-content: start;
+}
+
+.prompt {
+  max-width: 46ch;
+}
+
+/* underlined text, as the stage's other buttons (street.module.css) */
+.next,
+.back {
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  min-height: 44px;
+  cursor: pointer;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.18em;
+}
+
+.next {
+  display: inline-flex;
+  align-items: center;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+.next:hover,
+.back:hover {
+  text-decoration-thickness: 2px;
+}
+
+.wrap {
+  display: grid;
+  animation: in 150ms cubic-bezier(0.25, 1, 0.5, 1);
+}
+
+@keyframes in {
+  from {
+    opacity: 0;
+  }
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  padding: 16px;
+  border: 1px solid #d9ded9; /* --mp-line, marketplace.css:12 */
+  border-radius: 14px;
+  background: #fffefa; /* --mp-paper, marketplace.css:9 */
+  color: #17241e; /* --mp-ink, marketplace.css:10 */
+  font-size: 16px;
+  line-height: 22px;
+}
+
+.card[data-off] {
+  background: #fdf6ec; /* .rules-report.off-list, marketplace.css:889 */
+  border-color: #e8d58e; /* same line */
+}
+
+.card p,
+.card h2 {
+  margin: 0;
+}
+
+.small {
+  font-size: 14px;
+  line-height: 20px;
+  color: #65736c; /* --mp-muted, marketplace.css:11 */
+}
+
+.cart,
+.street {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.title {
+  font-size: 18px;
+  line-height: 24px;
+  font-weight: 700;
+}
+
+.side {
+  color: #65736c; /* --mp-muted, marketplace.css:11 */
+  font-style: italic;
+}
+
+.constant {
+  font-weight: 700;
+  color: #0f563d; /* --mp-forest, marketplace.css:2 */
+}
+
+/* the caveats, collapsed so the card fits the box, and the way back */
+.foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: start;
+  justify-content: space-between;
+  gap: 0 16px;
+}
+
+.more {
+  flex: 1 1 auto;
+}
+
+.more[open] {
+  flex-basis: 100%;
+}
+
+.more summary {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  cursor: pointer;
+  color: #0f563d; /* --mp-forest, marketplace.css:2 */
+  width: fit-content;
+}
+
+.more ul {
+  display: grid;
+  gap: 5px;
+  margin: 0;
+  padding-inline-start: 17px;
+  list-style: disc;
+  font-size: 14px;
+  line-height: 20px;
+  color: #65736c; /* --mp-muted, marketplace.css:11 */
+}
+
+.back {
+  color: #0f563d; /* --mp-forest, marketplace.css:2 */
+}
+
+.next:focus-visible,
+.back:focus-visible,
+.more summary:focus-visible {
+  outline: 3px solid currentColor;
+  outline-offset: 3px;
+}
+
+.caption {
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+
+/* Desktop with the map over the strip: the card over the map's right, in
+ * the water the dive leaves there (the scene keeps the spot in the box's
+ * left part), at most the box's height less 24 px top and bottom. */
+@media (min-width: 960px) {
+  @container (min-width: 600px) {
+    .wrap {
+      position: absolute;
+      z-index: 4;
+      top: 24px;
+      right: 24px;
+      width: 360px;
+      max-height: var(--mh, none);
+      animation-name: rise;
+      animation-duration: 200ms;
+    }
+
+    /* a size down from the phone's, so a cart's whole report fits */
+    .card {
+      min-height: 0;
+      overflow: auto;
+      gap: 8px;
+      padding: 14px 16px;
+      font-size: 15px;
+      line-height: 20px;
+    }
+
+    .small,
+    .more ul {
+      line-height: 18px;
+    }
+
+    .title {
+      font-size: 17px;
+      line-height: 22px;
+    }
+  }
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wrap {
+    animation: none;
+  }
+}

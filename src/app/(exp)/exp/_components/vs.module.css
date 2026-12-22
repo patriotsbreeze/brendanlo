@@ -1,0 +1,59 @@
+/* The cal ai bars (Versus.tsx). Flat: one ink, no radius, no fill animation. */
+
+.vs {
+  margin: 0 0 12px;
+  max-width: 46ch;
+}
+
+.label {
+  font-size: 16px;
+  line-height: 22px;
+}
+
+.rows {
+  display: grid;
+  gap: 6px;
+  margin: 6px 0 4px;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 10ch minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+}
+
+.row dt {
+  font-size: 16px;
+  line-height: 22px;
+}
+
+.row dd {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  min-width: 0;
+}
+
+.bar {
+  display: block;
+  /* --f of the room the number leaves (Versus.tsx), so the lengths keep
+     their ratio */
+  width: calc((100% - 5ch) * var(--f));
+  height: 14px;
+  background: currentColor;
+}
+
+/* the figure face the pins use (Archivo 800) */
+.fig {
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: 24px;
+  line-height: 28px;
+}
+
+.note {
+  font-size: 14px;
+  line-height: 20px;
+}

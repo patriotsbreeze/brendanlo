@@ -1,0 +1,172 @@
+/* /exp outside the switchboard: the header, "everything else" and the
+ * footer. Ink on white (exp.css tokens); the rows and stages are in
+ * _components/index.module.css. */
+
+.skip {
+  position: absolute;
+  left: 8px;
+  top: -100px;
+  z-index: 10;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 14px;
+  background: var(--ink);
+  color: #ffffff;
+}
+
+.skip:focus {
+  top: 8px;
+}
+
+/* ---------- header ---------- */
+
+.head {
+  display: grid;
+  gap: 10px;
+  padding: 28px 20px 16px;
+  max-width: 60ch;
+}
+
+.name {
+  font-weight: 800;
+  font-stretch: 112%;
+  font-size: 44px;
+  line-height: 46px;
+  letter-spacing: -0.02em;
+}
+
+.headLinks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 20px;
+}
+
+.headLinks a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-size: 16px;
+}
+
+@media (min-width: 960px) {
+  .head {
+    grid-column: 1;
+    padding: 32px 32px 16px;
+  }
+
+  .name {
+    font-size: 56px;
+    line-height: 56px;
+  }
+}
+
+/* ---------- everything else ---------- */
+
+.everything {
+  padding: 56px 20px 0;
+}
+
+.h2 {
+  font-size: 28px;
+  line-height: 32px;
+  margin-bottom: 8px;
+}
+
+.cols {
+  columns: 1;
+}
+
+@media (min-width: 960px) {
+  .everything {
+    padding: 64px 32px 0;
+  }
+
+  .h2 {
+    font-size: 32px;
+    line-height: 36px;
+  }
+
+  .cols {
+    columns: 2;
+    column-gap: 48px;
+  }
+}
+
+@media (min-width: 1280px) {
+  .cols {
+    columns: 3 18rem;
+  }
+}
+
+.h3 {
+  padding-top: 16px;
+  color: var(--muted);
+  font-size: 22px;
+  line-height: 26px;
+  break-after: avoid;
+}
+
+@media (min-width: 960px) {
+  .h3 {
+    font-size: 23px;
+    line-height: 28px;
+  }
+}
+
+.t3 {
+  max-width: 60ch;
+  min-height: 44px;
+  padding-block: 10px;
+  break-inside: avoid;
+}
+
+.t3 a {
+  display: inline-block;
+  min-height: 44px;
+  margin-block: -10px;
+  padding-block: 10px;
+}
+
+.t3 code {
+  font-size: 16px;
+}
+
+/* ping (Index.tsx): the bot's line takes the band's colors for one beat.
+ * Its side padding sits in a negative margin, so nothing moves. */
+.t3[data-ping] {
+  margin-inline: -8px;
+  padding-inline: 8px;
+}
+
+.t3[data-pong] {
+  background: var(--pf);
+  color: var(--pi);
+}
+
+.t3[data-pong] a {
+  color: inherit;
+}
+
+/* ---------- footer ---------- */
+
+.footer {
+  max-width: 60ch;
+  margin-top: 96px;
+  padding: 0 20px 64px;
+  display: grid;
+  gap: 4px;
+}
+
+.footer a {
+  display: inline-block;
+  min-height: 44px;
+  margin-block: -9px;
+  padding-block: 9px;
+}
+
+@media (min-width: 960px) {
+  .footer {
+    padding: 0 32px 64px;
+  }
+}

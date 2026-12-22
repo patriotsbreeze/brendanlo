@@ -1,0 +1,196 @@
+/* Plain document. Ink and links are VizWeight's site colors (exp.css).
+ * Headings are Archivo at its normal width; the wide cuts stay on /exp. */
+
+.page {
+  max-width: 50rem;
+  margin: 0 auto;
+  padding: clamp(32px, 6vw, 72px) var(--gutter) 96px;
+  display: grid;
+  gap: 36px;
+}
+
+.head {
+  display: grid;
+  gap: 12px;
+}
+
+.head h1 {
+  font-size: clamp(2.5rem, 1.8rem + 2.4vw, 3.5rem);
+  font-stretch: 100%;
+}
+
+.contact,
+.tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 22px;
+}
+
+.contact a,
+.tools a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+.contact li:first-child {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+.page h2 {
+  font-size: 1.6rem;
+  font-stretch: 100%;
+  font-weight: 700;
+  margin-bottom: 14px;
+}
+
+.page section > ul,
+.page section > ol {
+  display: grid;
+  gap: 18px;
+}
+
+.item {
+  display: grid;
+  gap: 4px;
+}
+
+.line {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 24px;
+}
+
+.line h3 {
+  font-family: var(--body);
+  font-size: 1em;
+  font-weight: 700;
+  letter-spacing: 0;
+  line-height: 1.5;
+}
+
+.where {
+  font-weight: 400;
+}
+
+.when {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.pubs li {
+  padding-left: 1.5em;
+  text-indent: -1.5em;
+}
+
+.pubs a {
+  overflow-wrap: anywhere;
+}
+
+.skills {
+  margin: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.skills dt {
+  font-weight: 700;
+  display: inline;
+}
+
+.skills dt::after {
+  content: ": ";
+  font-weight: 400;
+}
+
+.skills dd {
+  display: inline;
+  margin: 0;
+}
+
+.awards {
+  display: grid;
+  gap: 6px;
+}
+
+@media print {
+  @page {
+    size: Letter;
+    margin: 0.35in 0.45in;
+  }
+
+  .page {
+    max-width: none;
+    padding: 0;
+    gap: 5px;
+    font-size: 8.8pt;
+    line-height: 1.19;
+  }
+
+  .head {
+    gap: 2px;
+  }
+
+  .head h1 {
+    font-size: 16pt;
+  }
+
+  .tools {
+    display: none;
+  }
+
+  .contact a,
+  .tools a,
+  .contact li:first-child {
+    min-height: 0;
+  }
+
+  /* one line on paper */
+  .contact {
+    gap: 0 14px;
+  }
+
+  .page h2 {
+    font-size: 10.5pt;
+    margin-bottom: 2px;
+    break-after: avoid;
+  }
+
+  .page section > ul,
+  .page section > ol {
+    gap: 3px;
+  }
+
+  .item {
+    gap: 0;
+  }
+
+  .skills,
+  .awards {
+    gap: 1px;
+  }
+
+  .item,
+  .pubs li {
+    break-inside: avoid;
+  }
+
+  .page .awards {
+    display: block;
+  }
+
+  .page .awards li {
+    display: inline;
+  }
+
+  .page .awards li:not(:last-child)::after {
+    content: "; ";
+  }
+
+  .page a {
+    text-decoration: none;
+  }
+}
