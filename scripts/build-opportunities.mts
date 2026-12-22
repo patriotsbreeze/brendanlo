@@ -476,8 +476,12 @@ async function main() {
     if (gone.length > 0) console.warn(`${name}: published before and gone now (a mark on one has to be moved by hand): ${gone.join(", ")}`);
     const sharing = new Map<string, string[]>();
     for (const t of out) {
-      const u = str((t as R).url);
-      if (u) sharing.set(u, [...(sharing.get(u) ?? []), t.id]);
+      // An NSF program is often filed under its own site once and its listing
+      // the next time, so that listing counts wherever it is cited.
+      const nsf = JSON.stringify(t).match(/etap\.nsf\.gov\/award\/\d+\/opportunity\/\d+/g) ?? [];
+      for (const u of new Set([str((t as R).url), ...nsf])) {
+        if (u) sharing.set(u, [...(sharing.get(u) ?? []), t.id]);
+      }
     }
     // More than a few on one URL is a page that lists them all.
     for (const [u, same] of sharing) {
