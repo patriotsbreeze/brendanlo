@@ -1,0 +1,126 @@
+/* /exp2's words: his name over the board, and each project's panel. */
+
+.me {
+  font-size: clamp(44px, 13vw, 76px);
+  line-height: 0.88;
+  font-weight: 800;
+  font-stretch: 116%;
+  letter-spacing: -0.03em;
+}
+
+.about {
+  margin-top: 8px;
+  font-size: 15px;
+  line-height: 20px;
+}
+
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 18px;
+}
+
+.links a {
+  padding: 5px 0;
+}
+
+.name {
+  font-size: 44px;
+  line-height: 0.95;
+  font-weight: 800;
+  font-stretch: 116%;
+  letter-spacing: -0.03em;
+}
+
+.label {
+  font-weight: 600;
+}
+
+.fig {
+  display: grid;
+}
+
+.fig b {
+  font-family: var(--display);
+  font-size: 40px;
+  line-height: 44px;
+  font-weight: 800;
+  font-stretch: 112%;
+  letter-spacing: -0.02em;
+}
+
+.fig b span {
+  font-size: 22px;
+  letter-spacing: 0;
+}
+
+.map {
+  width: 100%;
+}
+
+.sources summary {
+  width: max-content;
+  cursor: pointer;
+}
+
+.push {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.push button {
+  flex: none;
+  min-width: 96px;
+  padding: 12px 20px;
+  border: 0;
+  border-radius: 0;
+  background: #3cd3fe;
+  color: #121821;
+  font: 700 20px/24px var(--display);
+  cursor: pointer;
+  touch-action: manipulation;
+  user-select: none;
+}
+
+.clock {
+  display: grid;
+  gap: 4px;
+}
+
+.clock input {
+  width: 100%;
+  height: 32px;
+  accent-color: #ff6a57;
+}
+
+@media (scripting: none) {
+  .push,
+  .clock {
+    display: none;
+  }
+}
+
+.note {
+  padding: 18px var(--gutter);
+  background: var(--ink);
+  color: #ffffff;
+}
+
+@media (min-width: 960px) {
+  .name,
+  .fig b {
+    font-size: 58px;
+    line-height: 58px;
+  }
+  .top {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    column-gap: 36px;
+    align-items: start;
+  }
+  .about {
+    max-width: 800px;
+    margin: 0;
+  }
+}

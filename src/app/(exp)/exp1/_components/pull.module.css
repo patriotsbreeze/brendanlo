@@ -1,0 +1,174 @@
+/* /exp1's scroll: a pinned canvas with the sections running over it.
+ *
+ * Three states of .pull. Scripts on and no verdict yet, or data-live: the
+ * tall layout, so the page doesn't jump when the scene arrives. data-flat
+ * (no WebGL), or scripts off: an ordinary page of colored sections. */
+
+.pull {
+  position: relative;
+  --vh: 100vh;
+  --vh: 100svh;
+}
+
+.stage {
+  display: none;
+}
+
+.stop {
+  position: relative;
+  background: var(--f);
+  color: var(--i);
+}
+
+.pin {
+  display: grid;
+  gap: 28px;
+  padding: 56px var(--gutter);
+}
+
+.still {
+  align-self: center;
+  justify-self: center;
+}
+
+.still img {
+  width: auto;
+  height: auto;
+  max-height: 78vh;
+  border-radius: 34px;
+}
+
+.still[data-map] {
+  position: relative;
+  width: min(100%, 420px);
+}
+
+@media (min-width: 960px) {
+  .pin {
+    grid-template-columns: minmax(0, 480px) 1fr;
+    align-items: center;
+    padding-block: 80px;
+  }
+}
+
+@media (scripting: enabled) {
+  .pull:not([data-flat]) {
+    .stage {
+      display: block;
+      position: sticky;
+      top: 0;
+      height: var(--vh);
+      margin-bottom: calc(var(--vh) * -1);
+      background: #f29900;
+      overflow: clip;
+    }
+    .canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      opacity: 0;
+      transition: opacity 0.5s;
+    }
+    .stop {
+      background: none;
+      /* the placard scrolls clear over one screen, then a little more road */
+      height: calc(var(--vh) * (2.5 + var(--hold)));
+      pointer-events: none;
+    }
+    .stop[data-intro] {
+      height: calc(var(--vh) * 1.05);
+    }
+    .stop#city {
+      height: calc(var(--vh) * (1 + var(--hold)));
+    }
+    .pin {
+      display: block;
+      height: calc(var(--vh) * (1 + var(--hold)));
+      padding: 0;
+    }
+    .stop[data-intro] .pin {
+      height: var(--vh);
+    }
+    .hold {
+      position: sticky;
+      top: 0;
+      display: flex;
+      align-items: flex-end;
+      height: var(--vh);
+      pointer-events: none;
+    }
+    .hold > * {
+      pointer-events: auto;
+    }
+    .still {
+      display: none;
+    }
+  }
+  .pull[data-live] .canvas {
+    opacity: 1;
+  }
+}
+
+/* The ruler: how much is in the picture, and the stops by size. */
+.ruler {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: flex;
+  align-items: stretch;
+  font-family: var(--display);
+}
+
+.across {
+  padding: 8px 12px;
+  background: #ffffff;
+  color: var(--ink);
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.ruler ol {
+  display: none;
+}
+
+@media (min-width: 960px) {
+  .ruler {
+    top: 0;
+    right: 0;
+    left: auto;
+    flex-direction: row-reverse;
+    background: #ffffff;
+    color: var(--ink);
+  }
+  .across {
+    min-width: 128px;
+    padding: 12px 18px;
+    background: var(--ink);
+    color: #ffffff;
+    text-align: right;
+  }
+  .ruler ol {
+    display: flex;
+  }
+  .ruler a {
+    display: block;
+    padding: 12px 14px;
+    font-size: 16px;
+    line-height: 20px;
+    font-weight: 600;
+    text-decoration: none;
+  }
+  .ruler a:hover {
+    text-decoration: underline;
+    text-decoration-thickness: 2px;
+  }
+  .ruler a[aria-current] {
+    background: var(--ink);
+    color: #ffffff;
+  }
+  .ruler li[data-small] a {
+    font-weight: 400;
+  }
+}

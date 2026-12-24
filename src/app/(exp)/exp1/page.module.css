@@ -1,0 +1,173 @@
+/* /exp1's placards: a flat block in the project's own color and ink, so its
+ * words keep their contrast over whatever the camera is looking at. */
+
+.placard,
+.intro {
+  display: grid;
+  align-content: start;
+  gap: 10px;
+  color: var(--i);
+}
+
+.placard {
+  background: var(--f);
+}
+
+.name,
+.me {
+  font-weight: 800;
+  font-stretch: 116%;
+  letter-spacing: -0.03em;
+}
+
+.name {
+  font-size: clamp(38px, 11vw, 52px);
+  line-height: 0.95;
+}
+
+.me {
+  font-size: clamp(56px, 16.5vw, 150px);
+  line-height: 0.84;
+}
+
+.label {
+  font-weight: 600;
+}
+
+.fig {
+  display: grid;
+  gap: 2px;
+}
+
+.fig b {
+  font-family: var(--display);
+  font-size: 44px;
+  line-height: 46px;
+  font-weight: 800;
+  font-stretch: 112%;
+  letter-spacing: -0.02em;
+}
+
+.fig b span {
+  font-size: 22px;
+  letter-spacing: 0;
+}
+
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 18px;
+}
+
+.links a {
+  padding: 5px 0;
+}
+
+.map {
+  width: 100%;
+}
+
+.sources summary {
+  width: max-content;
+  cursor: pointer;
+}
+
+.push {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.push button {
+  flex: none;
+  min-width: 96px;
+  padding: 12px 20px;
+  border: 0;
+  border-radius: 0;
+  background: #3cd3fe;
+  color: #121821;
+  font: 700 20px/24px var(--display);
+  cursor: pointer;
+  touch-action: manipulation;
+  user-select: none;
+}
+
+.push button:active {
+  transform: translateY(2px);
+}
+
+.clock {
+  display: grid;
+  gap: 6px;
+}
+
+.clock input {
+  width: 100%;
+  height: 32px;
+  accent-color: #ff6a57;
+}
+
+.clock p {
+  font-variant-numeric: tabular-nums;
+}
+
+/* both need scripts */
+@media (scripting: none) {
+  .clock,
+  .push {
+    display: none;
+  }
+}
+
+.hint {
+  font-weight: 600;
+}
+
+.note {
+  position: relative;
+  padding: 18px var(--gutter);
+  background: #17241e;
+  color: #e2ebe3;
+}
+
+@media (scripting: enabled) {
+  /* on a phone the placard is the bottom of the screen */
+  :not([data-flat]) > section .placard {
+    width: 100%;
+    max-height: 56svh;
+    padding: 18px var(--gutter);
+    overflow: auto;
+  }
+  :not([data-flat]) > header .intro {
+    width: 100%;
+    height: 100%;
+    grid-template-rows: auto 1fr auto auto;
+    padding: 56px var(--gutter) 24px;
+  }
+  :not([data-flat]) > header .intro > :nth-child(2) {
+    align-self: end;
+  }
+}
+
+@media (min-width: 960px) {
+  .name {
+    font-size: 60px;
+  }
+  .fig b {
+    font-size: 60px;
+    line-height: 60px;
+  }
+  @media (scripting: enabled) {
+    :not([data-flat]) > section .placard {
+      width: 416px;
+      max-height: calc(100svh - 60px);
+      padding: 26px 28px 24px;
+    }
+    :not([data-flat]) > header .intro {
+      padding-bottom: 40px;
+    }
+    :not([data-flat]) > header .intro > p {
+      max-width: 400px;
+    }
+  }
+}

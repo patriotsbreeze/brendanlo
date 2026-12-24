@@ -1,0 +1,121 @@
+/* The smaller projects under /exp1 and /exp2, on the page's own paper. */
+
+.rest {
+  position: relative;
+  padding: clamp(56px, 9vw, 120px) var(--gutter) 40px;
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.h2 {
+  margin-bottom: 28px;
+  font-size: clamp(34px, 5vw, 60px);
+  line-height: 1;
+  font-weight: 800;
+  font-stretch: 112%;
+  letter-spacing: -0.02em;
+}
+
+.rows {
+  border-top: 2px solid var(--ink);
+  margin-bottom: clamp(56px, 8vw, 104px);
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 34% 1fr;
+  gap: 16px;
+  padding: 18px 0;
+  border-bottom: 1px solid #c9cdd4;
+}
+
+.pic img {
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  object-fit: cover;
+  object-position: top;
+  background: #e8ebef;
+}
+
+.h3 {
+  font-size: 24px;
+  line-height: 28px;
+  font-weight: 700;
+}
+
+.label {
+  color: var(--muted);
+}
+
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  color: var(--link);
+}
+
+.links a {
+  padding: 4px 0;
+}
+
+.sources summary {
+  width: max-content;
+  cursor: pointer;
+  color: var(--muted);
+}
+
+.cols {
+  columns: 2 380px;
+  column-gap: clamp(28px, 5vw, 80px);
+}
+
+.t3 {
+  break-inside: avoid;
+  padding-bottom: 14px;
+}
+
+.t3 a {
+  color: var(--link);
+}
+
+.year {
+  color: var(--muted);
+}
+
+.footer {
+  display: grid;
+  gap: 12px;
+  margin-top: 56px;
+  padding-top: 24px;
+  border-top: 2px solid var(--ink);
+}
+
+.footer p:last-child a {
+  color: var(--link);
+}
+
+@media (min-width: 960px) {
+  .row {
+    grid-template-columns: 240px 1fr;
+    gap: 32px;
+    padding: 22px 0;
+  }
+  .words {
+    display: grid;
+    grid-template-columns: minmax(0, 300px) minmax(0, 1fr);
+    column-gap: 32px;
+    align-content: start;
+  }
+  .words > :nth-child(n + 3) {
+    grid-column: 2;
+  }
+  .h3 {
+    grid-row: 1;
+  }
+  .label {
+    grid-row: 2 / span 3;
+  }
+  .words > :nth-child(3) {
+    grid-row: 1 / span 2;
+  }
+}
