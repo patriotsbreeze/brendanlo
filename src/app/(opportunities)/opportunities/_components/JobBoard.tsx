@@ -1,6 +1,6 @@
 "use client";
 
-import type { HandshakeJob, Job, Program } from "../../../_owner/types";
+import { FORMS, type ApplySteps, type HandshakeJob, type Job, type Program } from "../../../_owner/types";
 import { Copy, Explorer, type Filter, type Marks, type Sort } from "./Explorer";
 import { cityOf, Deadline, deadlineKey, Ext, host, monthDay, needKeys, needs, payText, Q, Sources, Tags } from "./kit";
 
@@ -34,6 +34,23 @@ const NOUN: Record<Variant, string> = {
   handshake: "Handshake roles",
 };
 
+const FORM_NAMES: Record<ApplySteps["form"], string> = {
+  resume: "resume only",
+  extras: "resume + extras",
+  short: "short answers",
+  essay: "essays",
+  account: "account, no resume",
+  unknown: "form not seen",
+  "not-open": "not open yet",
+  closed: "closed",
+};
+const OA_NAMES: Record<ApplySteps["oa"]["status"], string> = {
+  yes: "OA",
+  reported: "OA likely",
+  no: "no OA found",
+  unknown: "OA unknown",
+};
+
 /** From what the posting asks for only: qualifiedReason talks about him, and he is
  * a first-year whether or not the role takes them. */
 function yearOf(t: Any): string[] {
@@ -56,7 +73,25 @@ function citizenshipOf(c: string | null | undefined): string {
 }
 
 export function JobBoard({ variant, items, marks }: { variant: Variant; items: Any[]; marks: Marks }) {
-  const filters: Filter<Any>[] = [
+  const filters: Filter<Any>[] = [];
+  if (items.some((t) => t.apply))
+    filters.push(
+      {
+        key: "form",
+        label: "application",
+        values: (t) => (t.apply ? [t.apply.form] : ["unchecked"]),
+        order: FORMS,
+        names: FORM_NAMES,
+      },
+      {
+        key: "oa",
+        label: "OA",
+        values: (t) => (t.apply ? [t.apply.oa.status] : ["unchecked"]),
+        order: ["no", "reported", "yes", "unknown"],
+        names: OA_NAMES,
+      },
+    );
+  filters.push(
     {
       key: "qualified",
       label: "eligible",
@@ -72,7 +107,7 @@ export function JobBoard({ variant, items, marks }: { variant: Variant; items: A
       values: (t) => [t.status],
       order: ["open", "not-yet-open", "unknown", "closed"],
     },
-  ];
+  );
   if (variant === "programs" || variant === "nasa") {
     filters.push({ key: "type", label: "program type", values: (t) => [t.programType ?? "other"] });
     filters.push({ key: "citizenship", label: "citizenship", values: (t) => [citizenshipOf(t.citizenship)] });
@@ -140,6 +175,14 @@ export function JobBoard({ variant, items, marks }: { variant: Variant; items: A
         <>
           {t.applied && <span className="badge ink">applied {monthDay(t.applied)}</span>}
           <Q q={t.qualified} why={t.qualifiedReason} />
+          {t.apply && (
+            <span>
+              <span className="badge">{FORM_NAMES[t.apply.form]}</span>{" "}
+              {t.apply.form !== "closed" && t.apply.form !== "not-open" && (
+                <span className="badge">{OA_NAMES[t.apply.oa.status]}</span>
+              )}
+            </span>
+          )}
           <span>{payText(t.pay, t.hourly) ?? <span className="muted">pay n/a</span>}</span>
           <Deadline iso={t.deadline} text={t.deadlineText} />
         </>
@@ -182,6 +225,27 @@ export function JobBoard({ variant, items, marks }: { variant: Variant; items: A
             <dd>
               {t.locations.join(" · ") || "not listed"} ({t.remote})
             </dd>
+            {t.apply && (
+              <>
+                <dt>to apply</dt>
+                <dd>
+                  {FORM_NAMES[t.apply.form]}
+                  {t.apply.checked && <span className="muted"> · checked {monthDay(t.apply.checked)}</span>}
+                  {t.apply.todo.length > 0 && (
+                    <ul>
+                      {t.apply.todo.map((x) => (
+                        <li key={x}>{x}</li>
+                      ))}
+                    </ul>
+                  )}
+                </dd>
+                <dt>after you apply</dt>
+                <dd>
+                  {[OA_NAMES[t.apply.oa.status], t.apply.oa.what].filter(Boolean).join(": ")}
+                  {t.apply.oa.source && <span className="muted"> · from: {t.apply.oa.source}</span>}
+                </dd>
+              </>
+            )}
             <dt>application</dt>
             <dd>{needs(t.requirements).join(" · ") || "not listed"}</dd>
             {t.applied && (
