@@ -1,0 +1,17 @@
+{
+  "by": "scripts/exp-commits.mjs",
+  "commits": {
+    "vizweight": {
+      "repo": "patriotsbreeze/VizWeight",
+      "sha": "830c268b7366fd16a3877a933ffe6021014d523f",
+      "time": "2026-08-25T01:54:46-04:00",
+      "subject": "new logo!"
+    },
+    "resource": {
+      "repo": "patriotsbreeze/hoohacksv2",
+      "sha": "bceee88b315375d55f96b3221e95437754f54edf",
+      "time": "2026-03-22T05:08:24-04:00",
+      "subject": "fixed pin drop (hopefully)"
+    }
+  }
+}

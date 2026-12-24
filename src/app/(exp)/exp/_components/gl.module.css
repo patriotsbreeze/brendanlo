@@ -1,0 +1,241 @@
+/* A 3d stage's box (GlBox), the one canvas the page shares (Theater moves it
+ * into whichever box is shown), and the pins.
+ *
+ * Stacking inside the box: canvas 1; the hit target over the 3d screen and
+ * the leader lines 2; pins, step labels and notes 3. The canvas never takes
+ * pointer events and is aria-hidden; all meaning stays in the DOM under it.
+ *
+ * No opacity on any poster ancestor: once the canvas has faded in, the
+ * drawn parts of the poster go visibility: hidden one by one
+ * (device.module.css, data-gl-flat), so the hit target and its focus ring,
+ * which live inside the poster, still show. */
+
+.box {
+  position: relative;
+  min-height: 0;
+  min-width: 0;
+  container-name: glbox;
+  /* the picture's height: all of the box on desktop */
+  --vis: 100%;
+}
+
+@media (min-width: 960px) {
+  .box {
+    container-type: size;
+  }
+}
+
+/* Phone: full bleed, the picture a 3:4 block at the top (at most 82% of the
+ * screen's height), everything else in flow under it. */
+@media (max-width: 959px) {
+  .box {
+    container-type: inline-size;
+    margin-inline: -20px;
+    /* 390 x 452 at 390: the scene fills it, and the step chips sit right
+     * under it (a 3:4 block left bands of bare field above and below) */
+    --vis: min(116vw, 82svh);
+    padding-top: var(--vis);
+  }
+}
+
+/* The phones' scroll turn (device.module.css) runs on this box's view. */
+@supports (animation-timeline: view()) {
+  @media (max-width: 959px) and (prefers-reduced-motion: no-preference) {
+    .box {
+      view-timeline: --dev block;
+    }
+  }
+}
+
+/* The canvas covers the picture, plus the bleed show.ts sets on desktop phone
+ * stages (--bl --bt --br --bb: out to the stage's edges). */
+.canvas {
+  position: absolute;
+  left: calc(-1 * var(--bl, 0px));
+  top: calc(-1 * var(--bt, 0px));
+  width: calc(100% + var(--bl, 0px) + var(--br, 0px));
+  height: calc(var(--vis, 100%) + var(--bt, 0px) + var(--bb, 0px));
+  display: block;
+  z-index: 1;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 250ms ease-out;
+}
+
+[data-gl-live] > .canvas {
+  opacity: 1;
+}
+
+/* A phone box the canvas has moved on from keeps a copy of its last frame
+ * (Theater), so scrolling back shows its own 3d at rest. */
+.canvas.still {
+  opacity: 1;
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .canvas {
+    transition: none;
+  }
+}
+
+/* sidewalk's box: the street map's own size, no bleed. */
+.mapBox {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  --vis: 100%;
+}
+
+@media (min-width: 960px) {
+  .mapBox {
+    height: 100%;
+  }
+}
+
+/* The street under the pointer (desktop), over the water at the bottom
+ * left. aria-hidden; the map, the legend and the sentence carry the same. */
+.readout {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  z-index: 3;
+  max-width: min(40ch, 60%);
+  margin: 0;
+  font-size: 16px;
+  line-height: 22px;
+  color: var(--i);
+  pointer-events: none;
+}
+
+.readout:empty {
+  display: none;
+}
+
+/* ---------- pins ---------- */
+
+/* Without the scene (and on phones), a stack: in flow under the labels on a
+ * phone, under the plate on desktop. */
+.pins {
+  position: relative;
+  z-index: 3;
+  display: grid;
+  gap: 6px;
+  justify-items: start;
+}
+
+@media (max-width: 959px) {
+  .pins {
+    padding: 12px 32px 0;
+  }
+
+  /* nothing to show without the scene (pickle-ai's one pin is GL-only) */
+  .box:not([data-gl-live], [data-gl-still]) .pins:not(:has(.pin:not([data-gl-only]))) {
+    padding: 0;
+  }
+}
+
+@media (min-width: 960px) {
+  .pins {
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    max-width: min(46cqi, 400px);
+  }
+}
+
+.pin {
+  display: none;
+  max-width: 24ch;
+  font-size: 16px;
+  line-height: 22px;
+  color: var(--i);
+  text-wrap: pretty;
+}
+
+.pin b {
+  font-family: var(--display);
+  font-weight: 800;
+  font-stretch: 118%;
+  font-size: 30px;
+  line-height: 32px;
+}
+
+/* each pin on its steps */
+.box:has(input[type="radio"]:nth-of-type(1):checked) .pin[data-s0],
+.box:has(input[type="radio"]:nth-of-type(2):checked) .pin[data-s1],
+.box:has(input[type="radio"]:nth-of-type(3):checked) .pin[data-s2],
+.box:has(input[type="radio"]:nth-of-type(4):checked) .pin[data-s3],
+.box:has(input[type="radio"]:nth-of-type(5):checked) .pin[data-s4] {
+  display: block;
+}
+
+/* a pin that points at something only the 3d scene draws */
+.pin[data-gl-only] {
+  display: none !important;
+}
+
+.box:is([data-gl-live], [data-gl-still]):has(input[type="radio"]:nth-of-type(1):checked) .pin[data-gl-only][data-s0],
+.box:is([data-gl-live], [data-gl-still]):has(input[type="radio"]:nth-of-type(2):checked) .pin[data-gl-only][data-s1],
+.box:is([data-gl-live], [data-gl-still]):has(input[type="radio"]:nth-of-type(3):checked) .pin[data-gl-only][data-s2],
+.box:is([data-gl-live], [data-gl-still]):has(input[type="radio"]:nth-of-type(4):checked) .pin[data-gl-only][data-s3],
+.box:is([data-gl-live], [data-gl-still]):has(input[type="radio"]:nth-of-type(5):checked) .pin[data-gl-only][data-s4] {
+  display: block !important;
+}
+
+.leaders {
+  display: none;
+}
+
+/* A narrow desktop box (under 600 wide, 960 to about 1100 px windows) keeps
+ * its pins stacked at its bottom left: the scene composes above them
+ * (--kb, read by the engine) and only its ground runs on under them. */
+@media (min-width: 960px) {
+  @container glbox (max-width: 599px) {
+    [data-gl-box="vizweight"] > .canvas {
+      --kb: 150px;
+    }
+
+    [data-gl-box="pickle-ai"] > .canvas {
+      --kb: 44px;
+    }
+
+    [data-gl-live] .pin {
+      background: var(--f);
+    }
+  }
+}
+
+/* Desktop with the scene live and room for it: each pin beside its point,
+ * placed by _gl/pins.ts (--lx --ly, the label's top left), with a leader line. */
+@media (min-width: 960px) {
+  @container glbox (min-width: 600px) {
+    [data-gl-live] .pins {
+      inset: 0;
+      max-width: none;
+      pointer-events: none;
+    }
+
+    [data-gl-live] .pin {
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: max-content;
+      transform: translate(var(--lx, -9999px), var(--ly, 0px));
+    }
+
+    [data-gl-live] .leaders {
+      display: block;
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: -1;
+      pointer-events: none;
+      overflow: visible;
+      stroke: var(--i);
+      stroke-width: 1.5;
+      fill: var(--i);
+    }
+  }
+}

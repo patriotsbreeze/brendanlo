@@ -1,0 +1,130 @@
+import { BoxGeometry, Color, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, Vector3, BufferGeometry, type Texture } from "three";
+import { extrude, flat, merge, squircle } from "./poly";
+
+export { merge, squircle };
+
+/* The phone, in units of its own width (W = 1). Proportions as the CSS phone
+ * (Device.tsx): bezel 2.24% of the width and outer corner 13.7% (pickle-ai
+ * scripts/build-store-screenshots.mjs:145-148), depth 11.5% (iPhone 16 Pro,
+ * 8.25 / 71.5 mm). Corners are superellipses (n = 5), not arcs, so the
+ * outline reads as an iphone's.
+ *
+ * Four draw calls: the titanium body, the glass, the screen and the buttons
+ * (merged). No glare layer: on a phone leaning back it washed the screen
+ * white. The screen is unlit and not tone mapped, so the capture's pixels
+ * are the capture's.
+ *
+ * Screen textures are uploaded unflipped (row 0 is the capture's top), so
+ * screen v runs from the top: v = 0.5 - y / sh. */
+
+export const BEZEL = 0.0224;
+export const R_OUT = 0.137;
+export const DEPTH = 0.115;
+const BEVEL = 0.018;
+
+export type Phone = {
+  group: Group;
+  W: number;
+  H: number;
+  /** screen width and height */
+  sw: number;
+  sh: number;
+  setScreen(tex: Texture | null): void;
+  /** A point on the screen, in the group's space; u, v from the capture's top left. */
+  screenPoint(u: number, v: number, out?: Vector3): Vector3;
+  /** The phone's outline corners, in the group's space. */
+  corners(): Vector3[];
+  dispose(): void;
+};
+
+// frame: black titanium, the feasibility prototype's (redesign3d proto/device.js)
+export function makePhone({ aspect, frame = "#2e2e30" }: { aspect: number; frame?: string }): Phone {
+  const sw = 1 - 2 * BEZEL;
+  const sh = sw / aspect;
+  const W = 1;
+  const H = sh + 2 * BEZEL;
+
+  const bodyGeo = extrude([squircle(W - 2 * BEVEL, H - 2 * BEVEL, R_OUT - BEVEL)], DEPTH - 2 * BEVEL, {
+    size: BEVEL,
+    thick: BEVEL,
+    segs: 5,
+  });
+  bodyGeo.translate(0, 0, -(DEPTH - 2 * BEVEL) / 2);
+  // black titanium, lit only by the room environment. Standard, not
+  // physical: the clearcoat that was here cost the engine chunk about 1 KB
+  // gzip, and a lower roughness gives back most of its sheen.
+  const metal = new MeshStandardMaterial({
+    color: new Color(frame),
+    metalness: 1,
+    roughness: 0.2,
+    envMapIntensity: 1.25,
+  });
+
+  // the glass, inset to leave a hairline of metal round it; #050506 is the
+  // screen black of proto/device.js (and the CSS phone's front,
+  // device.module.css)
+  const RIM = 0.006;
+  const glassGeo = flat(squircle(W - 2 * RIM, H - 2 * RIM, R_OUT - RIM));
+  const glassMat = new MeshStandardMaterial({
+    color: 0x050506,
+    roughness: 0.04,
+    envMapIntensity: 1.2,
+  });
+  const glass = new Mesh(glassGeo, glassMat);
+  glass.position.z = DEPTH / 2 + 0.0004;
+
+  const screenGeo = flat(squircle(sw, sh, R_OUT - BEZEL, 5, 18));
+  {
+    const p = screenGeo.attributes.position;
+    const uv = screenGeo.attributes.uv;
+    for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) / sw + 0.5, 0.5 - p.getY(i) / sh);
+    uv.needsUpdate = true;
+  }
+  const screenMat = new MeshBasicMaterial({ color: 0xffffff, toneMapped: false });
+  const screen = new Mesh(screenGeo, screenMat);
+  screen.position.z = DEPTH / 2 + 0.0008;
+  screen.visible = false;
+
+  // action, volume up and down on the left; power and camera control on the right
+  const btn = (len: number, y: number, side: number): BufferGeometry => {
+    const b = new BoxGeometry(0.012, len, DEPTH * 0.42);
+    b.translate(side * (W / 2 + 0.002), y, 0);
+    return b;
+  };
+  const parts = [btn(0.07, H * 0.3, -1), btn(0.13, H * 0.19, -1), btn(0.13, H * 0.06, -1), btn(0.2, H * 0.14, 1), btn(0.12, -H * 0.12, 1)];
+  const buttonsGeo = merge(parts);
+  parts.forEach((p) => p.dispose());
+  const buttons = new Mesh(buttonsGeo, metal);
+
+  const group = new Group();
+  group.add(new Mesh(bodyGeo, metal), glass, screen, buttons);
+
+  return {
+    group,
+    W,
+    H,
+    sw,
+    sh,
+    setScreen(tex) {
+      screenMat.map = tex;
+      screenMat.needsUpdate = true;
+      screen.visible = Boolean(tex);
+    },
+    screenPoint(u, v, out = new Vector3()) {
+      return out.set((u - 0.5) * sw, (0.5 - v) * sh, DEPTH / 2 + 0.001);
+    },
+    corners() {
+      const z = DEPTH / 2;
+      return [new Vector3(-W / 2, -H / 2, z), new Vector3(W / 2, -H / 2, z), new Vector3(W / 2, H / 2, z), new Vector3(-W / 2, H / 2, z)];
+    },
+    dispose() {
+      bodyGeo.dispose();
+      glassGeo.dispose();
+      screenGeo.dispose();
+      buttonsGeo.dispose();
+      metal.dispose();
+      glassMat.dispose();
+      screenMat.dispose();
+    },
+  };
+}
