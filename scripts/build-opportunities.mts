@@ -15,8 +15,7 @@
  *
  * .data/opportunities/apply.json, if there is one, says what applying to a job
  * takes, by published id: {"<id>": {"form", "todo", "oa", "checked"}} (ApplySteps
- * in types.ts), and optionally "deadline" and "deadlineText" for a job whose own
- * notes have none. */
+ * in types.ts). */
 
 import { copyFile, mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
@@ -462,23 +461,17 @@ async function lettersById(): Promise<Map<string, Letter>> {
   return letters;
 }
 
-type Applying = { apply: ApplySteps; deadline: string | null; deadlineText: string | null };
-
 /** apply.json: what applying takes, by published id. */
-async function applyingById(): Promise<Map<string, Applying>> {
-  const out = new Map<string, Applying>();
+async function applyingById(): Promise<Map<string, ApplySteps>> {
+  const out = new Map<string, ApplySteps>();
   for (const [id, v] of Object.entries(obj(await json(path.join(ROOT, "apply.json"))))) {
     const o = obj(v);
     const oa = obj(o.oa);
     out.set(id, {
-      apply: {
-        form: FORMS.find((f) => f === o.form) ?? "unknown",
-        todo: list(o.todo),
-        oa: { status: OAS.find((x) => x === oa.status) ?? "unknown", what: str(oa.what), source: str(oa.source) },
-        checked: iso(o.checked),
-      },
-      deadline: iso(o.deadline),
-      deadlineText: str(o.deadlineText),
+      form: FORMS.find((f) => f === o.form) ?? "unknown",
+      todo: list(o.todo),
+      oa: { status: OAS.find((x) => x === oa.status) ?? "unknown", what: str(oa.what), source: str(oa.source) },
+      checked: iso(o.checked),
     });
   }
   return out;
@@ -520,11 +513,9 @@ async function main() {
   const applying = await applyingById();
   const unused = new Set(applying.keys());
   const steps = <T extends Job>(t: T): T => {
-    const a = applying.get(t.id);
-    if (!a) return t;
+    const apply = applying.get(t.id);
     unused.delete(t.id);
-    const later = !t.deadline && a.deadline ? { deadline: a.deadline, deadlineText: a.deadlineText ?? t.deadlineText } : {};
-    return { ...t, ...later, apply: a.apply };
+    return apply ? { ...t, apply } : t;
   };
   const writeJobs = <T extends Job>(name: string, items: T[], key: (t: T) => string) =>
     write(name, items.map((t) => ({ ...t, coverLetter: letters.get(t.id)?.body ?? t.coverLetter, letterChecks: letters.get(t.id)?.checks ?? [] })), key, steps);
