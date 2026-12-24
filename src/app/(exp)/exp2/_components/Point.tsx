@@ -35,6 +35,7 @@ export default function Point({
   const root = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const handle = useRef<HTMLDivElement>(null);
+  const top = useRef<HTMLDivElement>(null);
   const board = useRef<Board | null>(null);
   const cap = useCapability();
   const reduced = useReducedMotion();
@@ -99,6 +100,7 @@ export default function Point({
           face,
           figs,
           card,
+          head: top.current!,
           onOver: setOver,
           onPhone(r) {
             const s = handle.current?.style;
@@ -245,7 +247,7 @@ export default function Point({
           }}
           onPointerCancel={() => (drag.current = null)}
         />
-        <div className={x.head}>
+        <div ref={top} className={x.head}>
           {head}
           <nav aria-label="main projects" className={x.nav}>
             {main.map((i) => (

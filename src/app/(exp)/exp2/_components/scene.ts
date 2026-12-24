@@ -96,6 +96,8 @@ export function createBoard(
     face: string;
     figs: string[];
     card: string;
+    /** the page's head, which the board leaves room for */
+    head: HTMLElement;
     onOver(id: Id): void;
     /** The phone's place on the canvas, px. */
     onPhone(r: { x: number; y: number; w: number; h: number }): void;
@@ -370,6 +372,8 @@ void main(){
   let w = 0;
   let h = 0;
   let wide = true;
+  let headPx = 146; // the page's head, above the board
+  let dpr = 0; // lowered by pace when frames are slow
   let over: Id = "vizweight";
   let opened: Id | null = null;
   let shut: Id = "vizweight"; // the last one opened, for the way back out
@@ -428,7 +432,6 @@ void main(){
     const xs = tiles.flatMap((t) => [t.x - t.w / 2, t.x + t.w / 2]);
     const zs = tiles.flatMap((t) => [t.z - t.d / 2, t.z + t.d / 2]);
     const b = [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)];
-    const headPx = wide ? 146 : 252;
     const footPx = wide ? 20 : 18;
     const sidePx = wide ? 28 : 14;
     all.pitch = wide ? 55 : 64;
@@ -464,11 +467,16 @@ void main(){
   function layout() {
     const r = canvas.getBoundingClientRect();
     if (r.width < 2 || r.height < 2) return;
+    // sizing clears the canvas, so not for a head that moves nothing (a phone's, as a project opens)
+    const top = r.width >= 960 ? Math.max(146, o.head.offsetHeight + 4) : 252;
+    const ratio = renderer.getPixelRatio();
+    if (r.width === w && r.height === h && top === headPx && ratio === dpr) return;
+    dpr = ratio;
+    headPx = top;
     w = r.width;
     h = r.height;
     wide = w >= 960;
     renderer.setSize(w, h, false);
-    const ratio = renderer.getPixelRatio();
     seen.setSize(Math.round(w * ratio), Math.round(h * ratio));
     glass.uniforms.res.value.set(w * ratio, h * ratio);
     camera.aspect = lens.aspect = w / h;
@@ -576,11 +584,11 @@ void main(){
     P.vx = mix(P.vx, (P.x - was) / Math.max(dt, 0.004), 0.2);
     if (Math.abs(P.vx) > 3) moving = true;
     const tallFree = wide ? Math.min(400, h * 0.46) : Math.min(236, h * 0.29);
-    const tallDock = wide ? Math.min(h * 0.72, w * 0.235 * phone.H) : h * 0.34;
+    const tallDock = wide ? Math.min(h * 0.72, w * 0.235 * phone.H, h - headPx - 24) : h * 0.34;
     const tall = mix(tallFree, tallDock, dock);
     const wpx = tall / phone.H;
     const px = mix(P.x, wide ? w - wpx / 2 - Math.max(56, w * 0.075) : w - wpx / 2 - 18, dock);
-    const py = mix(P.y, wide ? h * 0.52 : 64 + tall / 2, dock);
+    const py = mix(P.y, wide ? Math.max(h * 0.52, headPx + 10 + tall / 2) : 64 + tall / 2, dock);
     const z = 10;
     const vh = 2 * z * Math.tan((lens.fov / 2) * D);
     rig.scale.setScalar((vh * wpx) / h);
@@ -669,6 +677,7 @@ void main(){
 
   const ro = new ResizeObserver(layout);
   ro.observe(canvas);
+  ro.observe(o.head);
   const vis = () => {
     last = 0;
     wake();

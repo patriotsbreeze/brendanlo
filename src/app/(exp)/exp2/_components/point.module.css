@@ -55,11 +55,10 @@
   .head {
     padding: 26px 44px 0;
   }
+  /* under the intro however many lines that takes; the board starts below it */
   .point:not([data-flat]) .nav {
-    position: absolute;
-    right: 36px;
-    top: 104px;
-    margin: 0;
+    width: max-content;
+    margin: 8px -8px 0 auto;
   }
   .nav a {
     padding: 8px 10px;
@@ -255,7 +254,7 @@
 
 @media (scripting: none) {
   .nav.nav.nav {
-    position: static;
-    margin-top: 8px;
+    width: auto;
+    margin: 8px 0 0;
   }
 }
