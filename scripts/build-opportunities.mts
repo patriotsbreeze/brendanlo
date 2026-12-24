@@ -11,11 +11,15 @@
  * Marks are kept by id, so an id that has been published has to stay: the build
  * takes the ones already in dist/ as published. Don't delete dist/ between builds.
  * .data/opportunities/aliases.json, if there is one, says which ids are the same
- * thing under another title: {"<duplicate id>": "<id to keep>"}. */
+ * thing under another title: {"<duplicate id>": "<id to keep>"}.
+ *
+ * .data/opportunities/apply.json, if there is one, says what applying to a job
+ * takes, by published id: {"<id>": {"form", "todo", "oa", "checked"}} (ApplySteps
+ * in types.ts). */
 
 import { copyFile, mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { hourlyOf, type Event, type HandshakeJob, type Job, type Professor, type Program, type Startup } from "../src/app/_owner/types.ts";
+import { FORMS, hourlyOf, OAS, type ApplySteps, type Event, type HandshakeJob, type Job, type Professor, type Program, type Startup } from "../src/app/_owner/types.ts";
 import { toYou } from "./you.ts";
 
 const ROOT = path.join(process.cwd(), ".data", "opportunities");
@@ -457,17 +461,33 @@ async function lettersById(): Promise<Map<string, Letter>> {
   return letters;
 }
 
+/** apply.json: what applying takes, by published id. */
+async function applyingById(): Promise<Map<string, ApplySteps>> {
+  const out = new Map<string, ApplySteps>();
+  for (const [id, v] of Object.entries(obj(await json(path.join(ROOT, "apply.json"))))) {
+    const o = obj(v);
+    const oa = obj(o.oa);
+    out.set(id, {
+      form: FORMS.find((f) => f === o.form) ?? "unknown",
+      todo: list(o.todo),
+      oa: { status: OAS.find((x) => x === oa.status) ?? "unknown", what: str(oa.what), source: str(oa.source) },
+      checked: iso(o.checked),
+    });
+  }
+  return out;
+}
+
 async function main() {
   await mkdir(DIST, { recursive: true });
   const written: Record<string, number> = {};
   const aliases = new Map(
     Object.entries(obj(await json(path.join(ROOT, "aliases.json")))).flatMap(([from, to]) => (str(to) ? [[from, str(to) as string]] : [])),
   );
-  const write = async <T extends { id: string }>(name: string, items: T[], key: (t: T) => string) => {
+  const write = async <T extends { id: string }>(name: string, items: T[], key: (t: T) => string, finish: (t: T) => T = (t) => t) => {
     const file = path.join(DIST, name);
     const before = await json(file);
     const published = new Set((Array.isArray(before) ? before : []).map((t) => text(obj(t).id)));
-    const out = dedupe(items, key, published, aliases);
+    const out = dedupe(items, key, published, aliases).map(finish);
     await writeFile(file, JSON.stringify(out));
     written[name] = out.length;
 
@@ -490,8 +510,15 @@ async function main() {
   };
 
   const letters = await lettersById();
+  const applying = await applyingById();
+  const unused = new Set(applying.keys());
+  const steps = <T extends Job>(t: T): T => {
+    const apply = applying.get(t.id);
+    unused.delete(t.id);
+    return apply ? { ...t, apply } : t;
+  };
   const writeJobs = <T extends Job>(name: string, items: T[], key: (t: T) => string) =>
-    write(name, items.map((t) => ({ ...t, coverLetter: letters.get(t.id)?.body ?? t.coverLetter, letterChecks: letters.get(t.id)?.checks ?? [] })), key);
+    write(name, items.map((t) => ({ ...t, coverLetter: letters.get(t.id)?.body ?? t.coverLetter, letterChecks: letters.get(t.id)?.checks ?? [] })), key, steps);
 
   // Professors: every enriched record, then anyone a roster has and enrichment
   // missed. "current": false is someone who has left, retired or only teaches:
@@ -566,6 +593,7 @@ async function main() {
       console.warn(`no ${pdf} in .data/opportunities`);
     }
   }
+  if (unused.size > 0) console.warn(`apply.json: no job has these ids: ${[...unused].join(", ")}`);
   console.table(written);
 }
 

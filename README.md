@@ -301,7 +301,9 @@ answers nobody else.
   twice; `.data/opportunities/aliases.json` (`{"duplicate id": "id to keep"}`)
   makes them one. `raw/letters/*.json` holds cover letter drafts
   (`{"id", "coverLetter"}`) and what to check before sending each
-  (`{"id", "checks"}`). Notes that call the owner by name are turned into "you"
+  (`{"id", "checks"}`). `apply.json` says what applying to each role takes
+  (resume only, short answers, essays, an OA), by id, and shows as badges and
+  filters. Notes that call the owner by name are turned into "you"
   (`scripts/you.ts`). See `supabase/migrations/20261221000000_owner.sql`;
   `scripts/test-owner-db.mts` checks it.
 - **Names.** `src/app/_owner/hosts.ts`; each needs to be a domain on the Vercel

@@ -46,6 +46,22 @@ export type Requirements = {
   other: string[];
 };
 
+/** What applying takes, read off the form itself. "unknown" is a form nobody
+ * could open (a login, a CAPTCHA), not one that asks for nothing; "extras" is a transcript,
+ * test scores or a cover letter, with nothing to write on the form. */
+export const FORMS = ["resume", "extras", "short", "essay", "account", "unknown", "not-open", "closed"] as const;
+/** Whether an online assessment follows: the firm says so, candidates say so,
+ * there isn't one, or nobody could tell. */
+export const OAS = ["yes", "reported", "no", "unknown"] as const;
+export type ApplySteps = {
+  form: (typeof FORMS)[number];
+  /** Everything past the resume and the basic fields. */
+  todo: string[];
+  oa: { status: (typeof OAS)[number]; what: string | null; source: string | null };
+  /** The day this was read. */
+  checked: string | null;
+};
+
 export type Job = {
   id: string;
   company: string;
@@ -77,6 +93,7 @@ export type Job = {
   coverLetter?: string | null;
   /** What to confirm, add or attach before sending it. */
   letterChecks?: string[];
+  apply?: ApplySteps;
   sources: string[];
 };
 
