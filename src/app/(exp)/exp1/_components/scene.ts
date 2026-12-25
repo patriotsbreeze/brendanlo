@@ -210,8 +210,9 @@ export function createPull(
   let raf = 0;
   let last = 0;
   let dead = false;
+  let built = false;
   function wake() {
-    if (!raf && !dead && document.visibilityState === "visible") raf = requestAnimationFrame(tick);
+    if (!raf && !dead && built && document.visibilityState === "visible") raf = requestAnimationFrame(tick);
   }
 
   function tick(now: number) {
@@ -365,6 +366,11 @@ export function createPull(
   };
   canvas.addEventListener("webglcontextlost", lost);
   layout();
+  const start = () => {
+    built = true;
+    wake();
+  };
+  Promise.all([renderer.compileAsync(scene, camera), renderer.compileAsync(front, lens)]).then(start, start);
 
   const ray = new Raycaster();
   const chestAt = new Vector3();

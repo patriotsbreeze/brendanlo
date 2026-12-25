@@ -85,6 +85,15 @@ function brief(tab: string, r: Row, mark?: { status: string; note: string }) {
 
 const plain = (s: string) => s.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, " ").trim();
 
+/** Everything a row says, to search. Kept with the row: an edit or an upload makes a
+ * new one, so it can't go stale. */
+const said = new WeakMap<Row, string>();
+function wordsOf(row: Row): string {
+  let all = said.get(row);
+  if (all === undefined) said.set(row, (all = plain(JSON.stringify(row))));
+  return all;
+}
+
 /** One address for a page however it was copied. `site`: a bare address will do, for
  * lists where each row has a site of its own. */
 function samePage(v: unknown, site = false): string | null {
@@ -109,9 +118,17 @@ const KIN = [["internships", "handshake", "quant", "yc", "programs", "nasa", "uc
 
 async function need(lists: Lists, tab: string): Promise<Row[]> {
   const rows = await lists.rows(tab);
-  if (!rows) throw new No(`there is no list called "${tab}". there are: ${(await lists.tabs()).map((t) => t.tab).join(", ")}`);
+  if (!rows) throw await noList(lists, tab);
   return rows;
 }
+
+/** The same refusal, where what is on the list doesn't matter. */
+async function known(lists: Lists, tab: string): Promise<void> {
+  if (!(await lists.has(tab))) throw await noList(lists, tab);
+}
+
+const noList = async (lists: Lists, tab: string) =>
+  new No(`there is no list called "${tab}". there are: ${(await lists.tabs()).map((t) => t.tab).join(", ")}`);
 
 /** A few at a time: quick, without fifty calls at once. */
 async function each<T, U>(items: readonly T[], f: (t: T, i: number) => Promise<U>): Promise<U[]> {
@@ -236,8 +253,9 @@ function listTools(server: McpServer, lists: Lists) {
         const [tabs, marks] = await Promise.all([q.tab ? [{ tab: q.tab }] : lists.tabs(), lists.marks()]);
         const words = plain(q.query).split(" ").filter(Boolean);
         const hits: { tab: string; row: Row; score: number }[] = [];
-        for (const { tab } of tabs) {
-          for (const row of await need(lists, tab)) {
+        const read = await Promise.all(tabs.map(({ tab }) => need(lists, tab)));
+        for (const [i, { tab }] of tabs.entries()) {
+          for (const row of read[i]) {
             const mark = marks.get(`${tab}/${row.id}`)?.status;
             if (q.qualified && row.qualified !== q.qualified) continue;
             if (q.mark === "any" ? !mark : q.mark === "none" ? mark : q.mark && mark !== q.mark) continue;
@@ -251,7 +269,7 @@ function listTools(server: McpServer, lists: Lists) {
               const head = plain(`${titleOf(row)} ${orgOf(row) ?? ""}`);
               const inHead = words.filter((w) => head.includes(w)).length;
               if (inHead < words.length) {
-                const all = plain(JSON.stringify(row));
+                const all = wordsOf(row);
                 if (!words.every((w) => all.includes(w))) continue;
               }
               score = inHead;
@@ -311,7 +329,7 @@ function listTools(server: McpServer, lists: Lists) {
     },
     ({ tab }) =>
       answer(async () => {
-        await need(lists, tab);
+        await known(lists, tab);
         return { tab, fields: fieldsOf(tab), statuses: markOptions(tab) };
       }),
   );
@@ -341,7 +359,8 @@ function listTools(server: McpServer, lists: Lists) {
           const name = nameOf(t, r);
           if (!byName.has(name)) byName.set(name, `${t}/${r.id}`);
         };
-        for (const t of kin) for (const r of t === tab ? own : ((await lists.rows(t)) ?? [])) learn(t, r);
+        const others = await Promise.all(kin.map((t) => (t === tab ? own : lists.rows(t))));
+        for (const [i, t] of kin.entries()) for (const r of others[i] ?? []) learn(t, r);
 
         const ids = new Set(own.map((r) => r.id));
         const ready: { at: number; id: string; patch: R }[] = [];
@@ -425,7 +444,7 @@ function listTools(server: McpServer, lists: Lists) {
     },
     ({ tab, ids, why }) =>
       answer(async () => {
-        await need(lists, tab);
+        await known(lists, tab);
         const gone = await lists.hidden(tab);
         if (ids.length === 0) return { tab, takenOff: [...gone] };
         const results = await each([...new Set(ids)], (id) =>

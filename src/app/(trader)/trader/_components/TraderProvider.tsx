@@ -5,6 +5,7 @@ import { useRuns } from "../../../(zetamath)/zetamath/_components/RunsProvider";
 import { parseAccount } from "../../../(zetamath)/zetamath/_lib/accounts";
 import { oldestFirst, parseAttempt, type Attempt } from "../_lib/attempts";
 import { guest, unsynced } from "../_lib/browser";
+import { accountHint } from "../../../(zetamath)/zetamath/_lib/browser";
 
 /* Every attempt of whoever is logged in, for every tab of /trader.
  *
@@ -80,6 +81,11 @@ export function TraderProvider({ children }: { children: React.ReactNode }) {
   const confirmed = useRef<Record<string, Attempt>>({});
   /** How long until a failed save is tried again. */
   const wait = useRef(FIRST_WAIT);
+  /** The first ask, sent before the account is known when this browser had one. */
+  const early = useRef<Promise<Reply> | null>(null);
+  useEffect(() => {
+    if (accountHint.get()) early.current ??= ask("GET");
+  }, []);
   // useRuns() hands out a new reload each render: kept here so it isn't a
   // dependency, or every change over there would load the attempts again.
   const reloadRef = useRef(reloadAccount);
@@ -119,6 +125,9 @@ export function TraderProvider({ children }: { children: React.ReactNode }) {
     const turn = ++asked.current;
     confirmed.current = {};
     const name = who.current;
+    // Good for the first load alone: by a later one it is out of date.
+    const ahead = early.current;
+    early.current = null;
     setGuests(guest.all());
     setSync("idle");
     setWaiting(name === null ? 0 : unsynced.count(name));
@@ -130,7 +139,8 @@ export function TraderProvider({ children }: { children: React.ReactNode }) {
     setStatus("loading");
     // What this browser has first, so the page has something while it asks.
     setMine(byId(unsynced.of(name)));
-    const reply = await ask("GET");
+    let reply = await (ahead ?? ask("GET"));
+    if (ahead && (reply.error || parseAccount(reply.account)?.username !== name)) reply = await ask("GET");
     if (turn !== asked.current) return;
     if (reply.error) {
       setStatus(reply.error === "no_database" ? "ready" : "error");

@@ -1,6 +1,7 @@
 import { Gate } from "../../_owner/Gate";
 import { LogOut } from "../../_owner/LogOut";
 import { ownerMade, siteBase, whoami } from "../../_owner/server";
+import { token } from "../../(zetamath)/zetamath/_server/session";
 import { OppTabs } from "./_components/OppTabs";
 
 /* Only the owner gets past here. Each page also checks (pages render alongside
@@ -8,6 +9,7 @@ import { OppTabs } from "./_components/OppTabs";
  * the database answers for nobody else. */
 
 export default async function OpportunitiesLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+  const asked = (await token()) ? ownerMade().catch(() => []) : [];
   const who = await whoami();
   if (who.state !== "owner") {
     return (
@@ -16,7 +18,7 @@ export default async function OpportunitiesLayout({ children }: Readonly<{ child
       </div>
     );
   }
-  const [base, made] = await Promise.all([siteBase(), ownerMade().catch(() => [])]);
+  const [base, made] = await Promise.all([siteBase(), asked]);
   return (
     <div className="page wide">
       <header className="top">

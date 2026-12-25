@@ -7,6 +7,8 @@
  */
 
 import assert from "node:assert/strict";
+import { FIRMS } from "../src/app/(trader)/trader/_content/firms/index.ts";
+import { FIRM_NAMES } from "../src/app/(trader)/trader/_content/firms/names.ts";
 import { parseAttempt, type Attempt, type Item } from "../src/app/(trader)/trader/_lib/attempts.ts";
 import { drillById, FIRM_DRILLS, FOCUS_DRILLS, type DrillSpec } from "../src/app/(trader)/trader/_lib/drills.ts";
 import { MARKET_DRILLS } from "../src/app/(trader)/trader/_lib/market.ts";
@@ -537,5 +539,9 @@ assert.equal(trendOf([0.5]), null);
     assert.equal(next?.kind === "test" && next.reason, "untried");
   }
 }
+
+// The names the stats pages show, kept apart from the guides so those stay out of
+// their JavaScript.
+assert.deepEqual(FIRM_NAMES, FIRMS.map((f) => ({ slug: f.slug, name: f.name })));
 
 console.log("trader stats: all checks pass");

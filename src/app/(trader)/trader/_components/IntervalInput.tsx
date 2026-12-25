@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
-import { parseAmount } from "../_lib/engines/interval";
+import { parseAmount } from "../_lib/amount";
 import { intervalPoints, type Given, type IntervalQ } from "../_lib/questions";
 
 /* A lower and an upper bound. Takes "1.2k", "3e5", "2.5m", "1,200", "1/3",

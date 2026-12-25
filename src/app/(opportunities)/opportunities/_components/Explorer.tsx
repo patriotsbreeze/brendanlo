@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { markOptions, newIn } from "../../../_owner/types";
+import { memo, useCallback, useDeferredValue, useEffect, useMemo, useState, type ReactNode } from "react";
+import { dayNow, markOptions, newIn } from "../../../_owner/types";
 
 /* One list with search, filters, sorting and the owner's marks: every tab is one
  * of these with its own columns. Filters are chips: any of a group's chips
@@ -126,11 +126,6 @@ export function Explorer<T extends Dated>(p: Props<T>) {
     addEventListener("hashchange", read);
     return () => removeEventListener("hashchange", read);
   }, []);
-  const target = linked === null ? undefined : p.items.find((t) => p.id(t) === linked);
-  useEffect(() => {
-    if (linked !== null) document.getElementById(linked)?.scrollIntoView({ block: "center" });
-  }, [linked]);
-
   useEffect(() => {
     if (ready) store(p.tab, { q, on, sort, desc, hideSkip });
   }, [ready, p.tab, q, on, sort, desc, hideSkip]);
@@ -156,48 +151,85 @@ export function Explorer<T extends Dated>(p: Props<T>) {
     [p.sorts, someNew],
   );
 
-  const words = q.toLowerCase().split(/\s+/).filter(Boolean);
-  const passes = (t: T, except?: string) => {
-    if (hideSkip && marks[p.id(t)]?.status === "skip" && !(on._mark ?? []).includes("skip")) return false;
-    for (const f of filters) {
-      if (f.key === except) continue;
-      const want = on[f.key];
-      if (!want || want.length === 0) continue;
-      const have = f.values(t);
-      if (!want.some((w) => have.includes(w))) return false;
-    }
-    if (words.length) {
-      const hay = p.text(t).toLowerCase();
-      if (!words.every((w) => hay.includes(w))) return false;
-    }
-    return true;
+  // What the list is drawn from. It lags the controls when a redraw is slow, so
+  // typing and chips never wait for it.
+  const now = useMemo(() => ({ q, on, sort, desc, hideSkip, linked, shown }), [q, on, sort, desc, hideSkip, linked, shown]);
+  const view = useDeferredValue(now);
+  useEffect(() => {
+    if (view.linked !== null) document.getElementById(view.linked)?.scrollIntoView({ block: "center" });
+  }, [view.linked]);
+
+  // Everything a filter, a search or a sort asks of a row, worked out once a day:
+  // "due in 3 days" is one of them.
+  const day = useDay();
+  const values = useMemo(() => {
+    void day;
+    return filters.map((f) => p.items.map((t) => f.values(t)));
+  }, [filters, p.items, day]);
+  const words = useMemo(() => view.q.toLowerCase().split(/\s+/).filter(Boolean), [view.q]);
+  const searching = words.length > 0;
+  const { items, text, id: idOf } = p;
+  const hays = useMemo(() => (searching ? items.map((t) => text(t).toLowerCase()) : null), [searching, items, text]);
+
+  const pick = (key: string, d: boolean) => {
+    const found = sorts.find((x) => x.key === key);
+    const s = found ?? sorts[0];
+    return { s, down: found ? d : (s?.desc ?? false) };
   };
+  const { s, down } = pick(sort, desc);
+  const { s: by, down: byDown } = pick(view.sort, view.desc);
+  const order = useMemo(() => {
+    void day;
+    const keys = by ? items.map((t) => by.value(t)) : [];
+    const at = items.map((_, i) => i);
+    return by ? at.sort((a, b) => compare(keys[a], keys[b], byDown)) : at;
+  }, [items, by, byDown, day]);
 
-  const list = p.items.filter((t) => t !== target && passes(t));
-  // "newest here" can be saved and then not offered: the first sort instead, its own
-  // way round.
-  const found = sorts.find((x) => x.key === sort);
-  const s = found ?? sorts[0];
-  const down = found ? desc : (s?.desc ?? false);
-  if (s) list.sort((a, b) => compare(s.value(a), s.value(b), down));
-  if (target) list.unshift(target);
-
-  const chips = filters.map((f) => {
-    const counts = new Map<string, number>();
-    for (const t of p.items) {
-      if (!passes(t, f.key)) continue;
-      for (const v of new Set(f.values(t))) counts.set(v, (counts.get(v) ?? 0) + 1);
+  // One pass: a row that fails no group is listed and counts in every group; one
+  // that fails a single group counts in that group only, which is what its chips
+  // would give if pressed.
+  const { list, chips } = useMemo(() => {
+    const { on, hideSkip, linked } = view;
+    const target = linked === null ? -1 : items.findIndex((t) => idOf(t) === linked);
+    const wants = filters.map((f) => (on[f.key]?.length ? on[f.key] : null));
+    const counts = filters.map(() => new Map<string, number>());
+    const add = (f: number, i: number) => {
+      for (const v of new Set(values[f][i])) counts[f].set(v, (counts[f].get(v) ?? 0) + 1);
+    };
+    const skips = hideSkip && !(on._mark ?? []).includes("skip");
+    const list: T[] = [];
+    for (const i of order) {
+      if (skips && marks[idOf(items[i])]?.status === "skip") continue;
+      if (hays && !words.every((w) => hays[i].includes(w))) continue;
+      let failed = -1;
+      let fails = 0;
+      for (let f = 0; f < filters.length && fails < 2; f++) {
+        const want = wants[f];
+        if (want && !want.some((w) => values[f][i].includes(w))) {
+          failed = f;
+          fails++;
+        }
+      }
+      if (fails === 0) {
+        if (i !== target) list.push(items[i]);
+        for (let f = 0; f < filters.length; f++) add(f, i);
+      } else if (fails === 1) add(failed, i);
     }
-    for (const v of on[f.key] ?? []) if (!counts.has(v)) counts.set(v, 0);
-    const order = f.order ?? [];
-    const values = [...counts.keys()].sort((a, b) => {
-      const ia = order.indexOf(a);
-      const ib = order.indexOf(b);
-      if (ia !== -1 || ib !== -1) return (ia === -1 ? 1e9 : ia) - (ib === -1 ? 1e9 : ib);
-      return (counts.get(b) ?? 0) - (counts.get(a) ?? 0) || a.localeCompare(b);
+    if (target !== -1) list.unshift(items[target]);
+    const chips = filters.map((f, at) => {
+      const c = counts[at];
+      for (const v of on[f.key] ?? []) if (!c.has(v)) c.set(v, 0);
+      const order = f.order ?? [];
+      const vals = [...c.keys()].sort((a, b) => {
+        const ia = order.indexOf(a);
+        const ib = order.indexOf(b);
+        if (ia !== -1 || ib !== -1) return (ia === -1 ? 1e9 : ia) - (ib === -1 ? 1e9 : ib);
+        return (c.get(b) ?? 0) - (c.get(a) ?? 0) || a.localeCompare(b);
+      });
+      return { f, values: vals, counts: c };
     });
-    return { f, values, counts };
-  });
+    return { list, chips };
+  }, [view, items, idOf, filters, values, hays, words, order, marks]);
 
   /** Looking for something else now: the row it was opened at goes back in line. */
   const moveOn = () => {
@@ -213,8 +245,8 @@ export function Explorer<T extends Dated>(p: Props<T>) {
     });
   };
 
-  const saveMark = async (item: string, status: string, note: string) => {
-    const before = marks[item];
+  const tab = p.tab;
+  const saveMark = useCallback(async (item: string, before: Marks[string] | undefined, status: string, note: string) => {
     const after = status === "none" && !note ? null : { status, note };
     const show = (mark: Marks[string] | null | undefined) =>
       setMarks((m) => {
@@ -227,15 +259,15 @@ export function Explorer<T extends Dated>(p: Props<T>) {
     const res = await fetch("/opportunities/api/marks", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ tab: p.tab, item, status, note }),
+      body: JSON.stringify({ tab, item, status, note }),
     }).catch(() => null);
     if (res?.ok) {
-      saved.set(`${p.tab}/${item}`, after);
+      saved.set(`${tab}/${item}`, after);
     } else {
       show(before);
       alert("couldn't save that mark. try again.");
     }
-  };
+  }, [tab]);
 
   const active = Object.values(on).some((v) => v.length > 0) || q !== "";
 
@@ -336,38 +368,83 @@ export function Explorer<T extends Dated>(p: Props<T>) {
         <div className="empty">{p.empty ?? "nothing here yet."}</div>
       ) : (
         <ul className="cards">
-          {list.slice(0, shown).map((t) => {
-            const id = p.id(t);
+          {list.slice(0, view.shown).map((t) => {
+            const id = idOf(t);
             return (
-              <li className={t === target ? "card linked" : "card"} key={id} id={id}>
-                <details open={t === target ? true : undefined}>
-                  <summary>
-                    <div>{p.head(t)}</div>
-                    <div className="cardSide">
-                      {someNew && isNew(t) && <span className="badge new">new</span>}
-                      {marks[id] && <span className="badge ink">{marks[id].status}</span>}
-                      {p.side(t)}
-                    </div>
-                  </summary>
-                  <div className="cardBody">
-                    {p.body(t)}
-                    <MarkEditor tab={p.tab} mark={marks[id]} onSave={(st, note) => saveMark(id, st, note)} />
-                  </div>
-                </details>
-              </li>
+              <Row key={id} day={day} tab={tab} t={t} id={id} linked={id === view.linked} fresh={someNew && isNew(t)} mark={marks[id]} head={p.head} side={p.side} body={p.body} onSave={saveMark} />
             );
           })}
         </ul>
       )}
-      {list.length > shown && (
+      {list.length > view.shown && (
         <p>
           <button type="button" className="button small" onClick={() => setShown((n) => n + PAGE * 2)}>
-            show more ({list.length - shown} left)
+            show more ({list.length - view.shown} left)
           </button>
         </p>
       )}
     </>
   );
+}
+
+type RowProps<T> = {
+  /** Not shown: a new one draws the row again, with its deadline counted anew. */
+  day: string;
+  tab: string;
+  t: T;
+  id: string;
+  linked: boolean;
+  fresh: boolean;
+  mark: Marks[string] | undefined;
+  head: (t: T) => ReactNode;
+  side: (t: T) => ReactNode;
+  body: (t: T) => ReactNode;
+  onSave: (item: string, before: Marks[string] | undefined, status: string, note: string) => void;
+};
+
+/** One row. Drawn again only when something about it changes. */
+const Row = memo(function Row<T>({ tab, t, id, linked, fresh, mark, head, side, body, onSave }: RowProps<T>) {
+  const full = useDeferredValue(true, false) || linked;
+  return (
+    <li className={linked ? "card linked" : "card"} id={id}>
+      <details open={linked ? true : undefined}>
+        <summary>
+          <div>{head(t)}</div>
+          <div className="cardSide">
+            {fresh && <span className="badge new">new</span>}
+            {mark && <span className="badge ink">{mark.status}</span>}
+            {side(t)}
+          </div>
+        </summary>
+        <div className="cardBody">
+          {full && (
+            <>
+              {body(t)}
+              <MarkEditor tab={tab} mark={mark} onSave={(st, note) => onSave(id, mark, st, note)} />
+            </>
+          )}
+        </div>
+      </details>
+    </li>
+  );
+}) as <T>(p: RowProps<T>) => ReactNode;
+
+/** Today, noticed within a minute of midnight. */
+function useDay(): string {
+  const [day, setDay] = useState(() => dayNow());
+  useEffect(() => {
+    const look = () => setDay(dayNow());
+    // And while it stays in front.
+    const every = setInterval(look, 60_000);
+    addEventListener("focus", look);
+    document.addEventListener("visibilitychange", look);
+    return () => {
+      clearInterval(every);
+      removeEventListener("focus", look);
+      document.removeEventListener("visibilitychange", look);
+    };
+  }, []);
+  return day;
 }
 
 function MarkEditor({

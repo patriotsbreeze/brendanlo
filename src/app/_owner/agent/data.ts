@@ -1,17 +1,13 @@
 import { call } from "../../(zetamath)/zetamath/_server/db";
 import type { R } from "../coerce";
 import { madeLists, overlay, type Edit } from "../edits";
-import { docsFor, fileFor, type Change, type Mark } from "../server";
+import { docsFor, rowsFor, type Change, type Mark } from "../server";
 import { DOCS, isTab, TABS, type MadeList, type Tab } from "../types";
 
 /* The lists as one agent sees them, for one request. Every read asks the database
  * with the agent's own token, so what it may not see it never gets here. */
 
 export type Row = R & { id: string };
-
-/** Lists already read, by file. They change only when a new one is uploaded, which
- * the database says each time it is asked, and it is asked first. */
-const kept = new Map<string, { at: string; rows: Row[] }>();
 
 export class Lists {
   readonly #token: string;
@@ -36,22 +32,21 @@ export class Lists {
   }
 
   async #file(tab: Tab): Promise<Row[]> {
-    this.#docs ??= docsFor(this.#token);
-    const doc = (await this.#docs).find((d) => d.name === DOCS[tab]);
-    if (!doc) return [];
-    const old = kept.get(doc.name);
-    if (old?.at === doc.updated_at) return old.rows;
-    const file = await fileFor(this.#token, doc.name);
-    const read: unknown = file ? JSON.parse(file.bytes.toString("utf8")) : [];
-    const rows = Array.isArray(read) ? (read as Row[]) : [];
-    kept.set(doc.name, { at: doc.updated_at, rows });
-    return rows;
+    return (await rowsFor(this.#token, DOCS[tab], (this.#docs ??= docsFor(this.#token)))) as Row[];
+  }
+
+  /** Whether there is such a tab, without reading what is on it. */
+  async has(tab: string): Promise<boolean> {
+    return isTab(tab) || (await this.made()).some((l) => l.slug === tab);
   }
 
   /** A tab's rows as the site shows them, or null if there is no such tab. */
   async rows(tab: string): Promise<Row[] | null> {
+    if (isTab(tab)) {
+      const [file, edits] = await Promise.all([this.#file(tab), this.edits()]);
+      return overlay(tab, file, edits);
+    }
     const edits = await this.edits();
-    if (isTab(tab)) return overlay(tab, await this.#file(tab), edits);
     return (await this.made()).some((l) => l.slug === tab) ? overlay<Row>(tab, [], edits) : null;
   }
 

@@ -22,6 +22,7 @@ export default function Plate() {
         // the page's largest paint at 1440 and at 390 (vizweight is the open
         // stage), so it preloads (image.md `preload`, which goes without `loading`)
         preload
+        unoptimized
       />
       <svg className={d.plateDots} viewBox="0 0 1000 1250" aria-hidden="true">
         {dots.map((p, k) => (

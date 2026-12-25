@@ -1,16 +1,16 @@
 "use client";
 
 import { useState } from "react";
-import { FIRMS, firmBySlug } from "../../_content/firms";
+import { FIRM_NAMES } from "../../_content/firms/names";
 import { stamp } from "../../_lib/attempts";
 
 /* Small parts the stats components share. */
 
 /** Each firm's slug and name, for readiness and next up. */
-export const FIRM_NAMES: readonly { slug: string; name: string }[] = FIRMS.map((f) => ({ slug: f.slug, name: f.name }));
+export { FIRM_NAMES };
 
 /** Whether a firm has a guide page to link to. */
-export const hasGuide = (slug: string) => firmBySlug(slug) !== null;
+export const hasGuide = (slug: string) => FIRM_NAMES.some((f) => f.slug === slug);
 
 /** The player's date now, as attempts are stamped. Fixed for the life of the
  * page, so the sums do not move under the reader. */

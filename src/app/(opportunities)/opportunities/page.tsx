@@ -1,59 +1,18 @@
 import type { Metadata } from "next";
 import { digest, type Due } from "../../_owner/digest";
 import { OLink } from "../../_owner/OLink";
-import { isOwner, ownerMade } from "../../_owner/server";
+import { isOwner, ownerMade, quietly } from "../../_owner/server";
+import { token } from "../../(zetamath)/zetamath/_server/session";
 import { TABS } from "../../_owner/types";
+import { DueTable } from "./_components/DueTable";
 
 export const metadata: Metadata = { title: { absolute: "opportunities" } };
 
-const HREF: Record<string, string> = Object.fromEntries(TABS.map((t) => [t.tab, t.href]));
-
-/** A row's own address, which opens it. */
-const rowHref = (tab: string, id: string) => `${HREF[tab] ?? `/opportunities/list/${tab}`}#${encodeURIComponent(id)}`;
-
-function DueTable({ due }: { due: Due[] }) {
-  return (
-    <div className="scrollX">
-      <table className="table">
-        <thead>
-          <tr>
-            <th>deadline</th>
-            <th>what</th>
-            <th>tab</th>
-            <th>my status</th>
-          </tr>
-        </thead>
-        <tbody>
-          {due.map((x) => (
-            <tr key={`${x.tab}/${x.id}`}>
-              <td className={x.days <= 7 ? "soon" : undefined}>
-                {x.deadline} ({x.days === 0 ? "today" : `${x.days}d`})
-              </td>
-              <td>
-                {x.url ? (
-                  <a href={x.url} target="_blank" rel="noopener noreferrer">
-                    {x.title}
-                  </a>
-                ) : (
-                  x.title
-                )}{" "}
-                <span className="muted">{x.org}</span>
-              </td>
-              <td>
-                <OLink href={rowHref(x.tab, x.id)}>{x.tab}</OLink>
-              </td>
-              <td>{x.mark ?? ""}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  );
-}
-
 export default async function Page() {
+  if (!(await token())) return null;
+  const asked = quietly(Promise.all([digest(45), ownerMade()]));
   if (!(await isOwner())) return null;
-  const [d, made] = await Promise.all([digest(45), ownerMade()]);
+  const [d, made] = await asked;
   // Handshake has hundreds, which would bury the rest: it has a tab for that.
   const now = (x: Due) => x.mark !== null || (x.sure && x.tab !== "handshake" && x.days <= 21);
   const first = d.due.filter(now);
@@ -120,7 +79,7 @@ export default async function Page() {
                   <a href={`/opportunities/api/file/${file}?download=1`}>download</a>
                 </span>
               </figcaption>
-              <iframe src={`/opportunities/api/file/${file}`} title={name} />
+              <iframe src={`/opportunities/api/file/${file}`} title={name} loading="lazy" />
             </figure>
           ))}
         </div>

@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
 import { unstable_rethrow } from "next/navigation";
+import { Refused } from "../../(zetamath)/zetamath/_server/db";
+import { token } from "../../(zetamath)/zetamath/_server/session";
 import { digest } from "../../_owner/digest";
 import { Gate } from "../../_owner/Gate";
 import { LogOut } from "../../_owner/LogOut";
 import { origin, resourceOf } from "../../_owner/agent/oauth";
-import { CHANGES, ownerAgents, ownerChanges, ownerDocs, siteBase, whoami } from "../../_owner/server";
+import { CHANGES, ownerAgents, ownerChanges, ownerDocs, quietly, siteBase, whoami } from "../../_owner/server";
 import { TABS } from "../../_owner/types";
 import { Agents } from "./_components/Agents";
 import { ROUTES, SECTIONS, SHORT_LINKS, SITE, type Page } from "./_lib/sitemap";
@@ -34,6 +36,8 @@ async function orNull<T>(what: string, get: Promise<T>): Promise<T | null> {
     return await get;
   } catch (e) {
     unstable_rethrow(e);
+    // Someone else's account, who is shown none of it.
+    if (e instanceof Refused && e.code === "not_owner") return null;
     console.error(`admin ${what}:`, e);
     return null;
   }
@@ -41,7 +45,18 @@ async function orNull<T>(what: string, get: Promise<T>): Promise<T | null> {
 
 const Missing = ({ what }: { what: string }) => <p className="problemNote">couldn&rsquo;t load {what}. reload to try again.</p>;
 
+const everything = () =>
+  Promise.all([
+    orNull("lists", digest(30)),
+    orNull("files", ownerDocs()),
+    siteBase(),
+    orNull("agents", ownerAgents()),
+    orNull("changes", ownerChanges()),
+  ]);
+
 export default async function AdminPage() {
+  // Asked for alongside who it is: the database gives it to nobody but the owner.
+  const asked = (await token()) ? quietly(everything()) : null;
   const who = await whoami();
   if (who.state !== "owner") {
     return (
@@ -50,13 +65,7 @@ export default async function AdminPage() {
       </div>
     );
   }
-  const [d, docs, base, agents, changes] = await Promise.all([
-    orNull("lists", digest(30)),
-    orNull("files", ownerDocs()),
-    siteBase(),
-    orNull("agents", ownerAgents()),
-    orNull("changes", ownerChanges()),
-  ]);
+  const [d, docs, base, agents, changes] = await (asked ?? everything());
   const markCounts = new Map<string, number>();
   for (const m of d?.marks ?? []) markCounts.set(m.status, (markCounts.get(m.status) ?? 0) + 1);
 

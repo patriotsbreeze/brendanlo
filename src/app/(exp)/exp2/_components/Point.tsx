@@ -218,6 +218,7 @@ export default function Point({
             addEventListener("pointercancel", up, { once: true });
           }}
           onClick={(e) => {
+            if (mode !== "live") return;
             const id = board.current?.under(e.clientX, e.clientY);
             if (id && id !== open) show(id);
           }}

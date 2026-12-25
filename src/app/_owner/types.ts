@@ -293,6 +293,9 @@ export function daysUntil(iso: string | null, today = new Date()): number | null
   return Number.isFinite(b) ? Math.round((b - a) / 86_400_000) : null;
 }
 
+/** What day it is for deadlines. */
+export const dayNow = () => CHICAGO.format(new Date());
+
 /** Which rows of a list are new: first listed this week, and after the rest of
  * it was. A list's first rows are all as old as each other, so none of those. */
 export function newIn(rows: readonly { added?: string | null }[]): (t: { added?: string | null }) => boolean {

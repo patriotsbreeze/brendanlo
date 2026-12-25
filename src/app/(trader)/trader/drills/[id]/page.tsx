@@ -1,12 +1,12 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Lesson } from "../../_components/Lesson";
-import { MarketGame } from "../../_components/MarketGame";
-import { Runner } from "../../_components/Runner";
+import { DrillRunner } from "../../_components/DrillRunner";
 import { TLink } from "../../_components/TLink";
 import { firmBySlug } from "../../_content/firms";
 import { ALL_DRILLS, drillById, type DrillSpec } from "../../_lib/drills";
 import { ENGINES } from "../../_lib/engines";
+import { asksOf } from "../../_lib/make";
 import { rng } from "../../_lib/questions";
 import { AREAS, skillOf, type Area } from "../../_lib/skills";
 
@@ -163,7 +163,7 @@ export default async function DrillPage({ params }: Props) {
         <Lesson key={area} area={area} compact />
       ))}
 
-      {market ? <MarketGame spec={drill} /> : <Runner spec={drill} />}
+      <DrillRunner spec={drill} asks={drill.engine === "market" ? null : asksOf(drill, ENGINES[drill.engine])} />
     </article>
   );
 }

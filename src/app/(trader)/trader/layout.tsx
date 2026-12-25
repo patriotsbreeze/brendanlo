@@ -7,7 +7,7 @@ import { TraderProvider } from "./_components/TraderProvider";
 export default function TraderLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     // zetamath's provider for who is logged in: one login for both.
-    <RunsProvider>
+    <RunsProvider runs={false}>
       <TraderProvider>
         <div className="page trader">
           <header className="top">

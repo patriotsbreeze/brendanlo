@@ -477,6 +477,7 @@ void main(){
     h = r.height;
     wide = w >= 960;
     renderer.setSize(w, h, false);
+    stale = true;
     seen.setSize(Math.round(w * ratio), Math.round(h * ratio));
     glass.uniforms.res.value.set(w * ratio, h * ratio);
     camera.aspect = lens.aspect = w / h;
@@ -518,8 +519,12 @@ void main(){
   let raf = 0;
   let last = 0;
   let dead = false;
+  let built = false;
+  let onScreen = true;
+  /** Sized, which clears the canvas, and not drawn since. */
+  let stale = true;
   function wake() {
-    if (!raf && !dead && document.visibilityState === "visible") raf = requestAnimationFrame(tick);
+    if (!raf && !dead && built && (onScreen || stale) && document.visibilityState === "visible") raf = requestAnimationFrame(tick);
   }
 
   function tick(now: number) {
@@ -667,6 +672,7 @@ void main(){
     renderer.render(front, lens);
 
     o.onPhone({ x: px - wpx / 2, y: py - tall / 2, w: wpx, h: tall });
+    stale = false;
     if (!ready) {
       ready = true;
       o.onReady();
@@ -689,6 +695,21 @@ void main(){
   };
   canvas.addEventListener("webglcontextlost", lost);
   layout();
+  const io = new IntersectionObserver((en) => {
+    onScreen = en[en.length - 1].isIntersecting;
+    last = 0;
+    wake();
+  });
+  io.observe(canvas);
+  const jobs = [renderer.compileAsync(scene, camera), renderer.compileAsync(front, lens)];
+  renderer.setRenderTarget(seen);
+  jobs.push(renderer.compileAsync(scene, camera));
+  renderer.setRenderTarget(null);
+  const start = () => {
+    built = true;
+    wake();
+  };
+  Promise.all(jobs).then(start, start);
 
   const local = (x: number, y: number) => {
     const r = canvas.getBoundingClientRect();
@@ -736,6 +757,7 @@ void main(){
       dead = true;
       cancelAnimationFrame(raf);
       ro.disconnect();
+      io.disconnect();
       document.removeEventListener("visibilitychange", vis);
       canvas.removeEventListener("webglcontextlost", lost);
       for (const p of props.values()) p.dispose();

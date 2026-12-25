@@ -21,7 +21,8 @@ export type Who =
   | { state: "nobody" }
   | { state: "down" };
 
-export async function whoami(): Promise<Who> {
+/** Asked once a request, however many ask it. */
+export const whoami = cache(async (): Promise<Who> => {
   // Outside the try: reading the cookie is what tells Next this page is per
   // request, and it says so by throwing, which must not be caught.
   const t = await token();
@@ -33,9 +34,17 @@ export async function whoami(): Promise<Who> {
     console.error("owner:", e);
     return { state: "down" };
   }
-}
+});
 
 export const isOwner = async () => (await whoami()).state === "owner";
+
+/** Something asked for alongside whoami() rather than after it. The database refuses
+ * it to anyone else, and then nobody waits for it: that isn't an error. Whoever does
+ * wait still gets the failure. */
+export function quietly<T>(asked: Promise<T>): Promise<T> {
+  asked.catch(() => {});
+  return asked;
+}
 
 const DEV_DIST = path.join(process.cwd(), ".data", "opportunities", "dist");
 const NAME = /^[a-z0-9][a-z0-9._-]{0,63}$/;
@@ -67,11 +76,30 @@ export const ownerEdits = cache(async (): Promise<Edit[]> => {
   return (await call<{ edits: Edit[] }>("owner_edits", { p_token: await token() })).edits;
 });
 
-/** A private JSON list with those laid over it, or [] if it has not been made yet. */
-export async function ownerList<T extends { id: string }>(name: string): Promise<T[]> {
-  const [file, edits] = await Promise.all([ownerFile(name), ownerEdits()]);
+/** Lists already read, by file, for as long as this server runs. They change only
+ * when a new one is uploaded, which the database says each time it is asked. */
+const kept = new Map<string, { at: string; rows: { id: string }[] }>();
+
+/** A list as uploaded, read again only once it has changed. `docs` must be what the
+ * database just told this same token: that is the check that it may see the list,
+ * and nothing kept is given out before it. The rows are shared between requests, so
+ * they are never changed in place. */
+export async function rowsFor(t: string | null, name: string, docs: Promise<DocInfo[]>): Promise<{ id: string }[]> {
+  const doc = (await docs).find((d) => d.name === name);
+  if (!doc && process.env.NODE_ENV !== "development") return [];
+  const old = kept.get(name);
+  if (doc && old?.at === doc.updated_at) return old.rows;
+  const file = await fileFor(t, name);
   const v: unknown = file ? JSON.parse(file.bytes.toString("utf8")) : [];
-  return overlay(name.replace(/\.json$/, ""), Array.isArray(v) ? (v as T[]) : [], edits);
+  const rows = Array.isArray(v) ? (v as { id: string }[]) : [];
+  if (doc) kept.set(name, { at: doc.updated_at, rows });
+  return rows;
+}
+
+/** A private JSON list with the edits laid over it, or [] if it has not been made yet. */
+export async function ownerList<T extends { id: string }>(name: string): Promise<T[]> {
+  const [rows, edits] = await Promise.all([rowsFor(await token(), name, ownerDocs()), ownerEdits()]);
+  return overlay(name.replace(/\.json$/, ""), rows as T[], edits);
 }
 
 /** The lists the owner's agents have made, for the tabs. */
@@ -81,8 +109,9 @@ export async function ownerMade(): Promise<MadeList[]> {
 
 /** One of those, or null if there is none by that name. */
 export async function madeList(slug: string): Promise<{ list: MadeList; items: ListItem[] } | null> {
+  const asked = quietly(ownerEdits());
   if (!(await isOwner())) return null;
-  const edits = await ownerEdits();
+  const edits = await asked;
   const list = madeLists(edits).find((l) => l.slug === slug);
   return list ? { list, items: overlay<ListItem>(slug, [], edits) } : null;
 }
@@ -91,9 +120,9 @@ export type Mark = { tab: string; item: string; status: string; note: string; up
 
 /** Throws if they can't be read. Shown as unmarked instead, the next status picked
  * would save over a note the page never had. */
-export async function ownerMarks(): Promise<Mark[]> {
+export const ownerMarks = cache(async (): Promise<Mark[]> => {
   return (await call<{ marks: Mark[] }>("owner_marks", { p_token: await token() })).marks;
-}
+});
 
 export async function setMark(tab: string, item: string, status: string, note: string): Promise<void> {
   await call("owner_mark", { p_token: await token(), p_tab: tab, p_item: item, p_status: status, p_note: note });
@@ -102,7 +131,7 @@ export async function setMark(tab: string, item: string, status: string, note: s
 export type DocInfo = { name: string; type: string; bytes: number; updated_at: string };
 
 /** What private files there are. In `next dev`, the built files on disk. */
-export const ownerDocs = async () => docsFor(await token());
+export const ownerDocs = cache(async () => docsFor(await token()));
 
 /** Throws if they can't be read: to an agent, no lists would look like empty ones to
  * fill in. */
@@ -168,15 +197,19 @@ export async function siteBase(): Promise<string> {
 
 /** The owner's marks on one tab, by item, for a list's first render. */
 export async function marksFor(tab: string): Promise<Record<string, { status: string; note: string }>> {
+  if (!(await token())) return {};
+  const asked = quietly(ownerMarks());
   if (!(await isOwner())) return {};
   const out: Record<string, { status: string; note: string }> = {};
-  for (const m of await ownerMarks()) if (m.tab === tab) out[m.item] = { status: m.status, note: m.note };
+  for (const m of await asked) if (m.tab === tab) out[m.item] = { status: m.status, note: m.note };
   return out;
 }
 
 /** A tab's list and marks, or nothing for anyone but the owner. */
 export async function tabData<T extends { id: string }>(tab: string, name: string): Promise<{ items: T[]; marks: Record<string, { status: string; note: string }> }> {
+  if (!(await token())) return { items: [], marks: {} };
+  const asked = quietly(Promise.all([ownerList<T>(name), marksFor(tab)]));
   if (!(await isOwner())) return { items: [], marks: {} };
-  const [items, marks] = await Promise.all([ownerList<T>(name), marksFor(tab)]);
+  const [items, marks] = await asked;
   return { items, marks };
 }

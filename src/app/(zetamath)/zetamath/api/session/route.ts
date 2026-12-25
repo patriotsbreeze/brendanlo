@@ -2,6 +2,11 @@ import { cleanUsername, type Account } from "../../_lib/accounts";
 import { call, readBody, respond, text } from "../../_server/db";
 import { drop, keep, token } from "../../_server/session";
 
+/** Who is logged in, without their runs. */
+export async function GET() {
+  return respond(async () => call<{ account: Account | null }>("whoami", { p_token: await token() }));
+}
+
 /** Log in, or sign up when `create` is set. */
 export async function POST(request: Request) {
   return respond(async () => {

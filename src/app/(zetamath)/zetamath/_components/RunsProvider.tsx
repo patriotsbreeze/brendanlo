@@ -108,7 +108,7 @@ const LONGEST_WAIT = 300_000;
 
 const byId = (runs: readonly Run[]) => Object.fromEntries(runs.map((r) => [r.id, r]));
 
-export function RunsProvider({ children }: { children: React.ReactNode }) {
+export function RunsProvider({ children, runs: wantRuns = true }: { children: React.ReactNode; runs?: boolean }) {
   const [status, setStatus] = useState<RunsContext["status"]>("loading");
   const [account, setAccount] = useState<Account | null>(null);
   const [mine, setMine] = useState<Record<string, Run>>({});
@@ -175,7 +175,7 @@ export function RunsProvider({ children }: { children: React.ReactNode }) {
     const turn = ++asked.current;
     confirmed.current = {};
     setWaiting(unsynced.counts());
-    const reply = await ask(RUNS_API, "GET");
+    const reply = await ask(wantRuns ? RUNS_API : SESSION_API, "GET");
     if (turn !== asked.current) return;
     if (reply.error) {
       // Could not ask, so go by last time: a run finished now still queues.
@@ -205,7 +205,7 @@ export function RunsProvider({ children }: { children: React.ReactNode }) {
       setStatus("ready");
       void flush();
     }
-  }, [become, flush]);
+  }, [become, flush, wantRuns]);
 
   useEffect(() => {
     reload.current = load;
@@ -223,7 +223,7 @@ export function RunsProvider({ children }: { children: React.ReactNode }) {
     const check = async () => {
       if (checking) return;
       checking = true;
-      const reply = await ask(RUNS_API, "GET");
+      const reply = await ask(SESSION_API, "GET");
       checking = false;
       if (!live || reply.error) return;
       if ((parseAccount(reply.account)?.username ?? null) !== who.current) void load();
