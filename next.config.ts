@@ -18,6 +18,7 @@ const traderPage = `:page(${TRADER_PAGES.join("|")})`;
 const onAdminName = [{ type: "host" as const, value: ADMIN_HOST }];
 const onOppName = [{ type: "host" as const, value: OPP_HOST }];
 const oppPage = `:page(${OPP_PAGES.join("|")})`;
+// And the lists agents make: opp.brendanlo.dev/list/scholarships.
 
 const nextConfig: NextConfig = {
   // So that z.localhost:3000 can load the dev server's scripts.
@@ -45,9 +46,25 @@ const nextConfig: NextConfig = {
       { source: "/admin", has: onAdminName, destination: "/", permanent: false },
       { source: "/opportunities", has: onOppName, destination: "/", permanent: false },
       { source: `/opportunities/${oppPage}`, has: onOppName, destination: "/:page", permanent: false },
+      { source: "/opportunities/list/:name", has: onOppName, destination: "/list/:name", permanent: false },
       // brendanlo.dev/opp and /opps are other ways to say /opportunities.
       { source: "/:short(opp|opps)", destination: "/opportunities", permanent: false },
       { source: "/:short(opp|opps)/:rest*", destination: "/opportunities/:rest*", permanent: false },
+    ];
+  },
+  async headers() {
+    // The page that lets an agent in must not be shown inside another site's, where
+    // a press on "allow" could be tricked out of the owner. Its address holds the
+    // agent's request, so other sites get only the origin: Google's button needs that.
+    return [
+      {
+        source: "/connect",
+        headers: [
+          { key: "X-Frame-Options", value: "DENY" },
+          { key: "Content-Security-Policy", value: "frame-ancestors 'none'" },
+          { key: "Referrer-Policy", value: "strict-origin" },
+        ],
+      },
     ];
   },
   async rewrites() {
@@ -58,6 +75,10 @@ const nextConfig: NextConfig = {
     // reads no query, and if it ever does, "host" is taken.
     return {
       beforeFiles: [
+        // What Claude reads to find out how to sign in to /mcp.
+        { source: "/.well-known/oauth-protected-resource", destination: "/mcp/oauth/resource" },
+        { source: "/.well-known/oauth-protected-resource/mcp", destination: "/mcp/oauth/resource" },
+        { source: "/.well-known/oauth-authorization-server", destination: "/mcp/oauth/server" },
         { source: "/", has: onShortName, destination: "/zetamath" },
         { source: `/${page}`, has: onShortName, destination: "/zetamath/:page" },
         { source: "/", has: onTraderName, destination: "/trader" },
@@ -65,6 +86,7 @@ const nextConfig: NextConfig = {
         { source: "/", has: onAdminName, destination: "/admin" },
         { source: "/", has: onOppName, destination: "/opportunities" },
         { source: `/${oppPage}`, has: onOppName, destination: "/opportunities/:page" },
+        { source: "/list/:name", has: onOppName, destination: "/opportunities/list/:name" },
       ],
       afterFiles: [],
       fallback: [],

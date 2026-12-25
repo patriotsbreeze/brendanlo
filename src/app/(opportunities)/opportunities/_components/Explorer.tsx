@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { markOptions } from "../../../_owner/types";
+import { markOptions, newIn } from "../../../_owner/types";
 
 /* One list with search, filters, sorting and the owner's marks: every tab is one
  * of these with its own columns. Filters are chips: any of a group's chips
@@ -28,6 +28,8 @@ export type Sort<T> = {
 
 export type Marks = Record<string, { status: string; note: string }>;
 
+type Dated = { added?: string | null };
+
 type Props<T> = {
   tab: string;
   items: readonly T[];
@@ -45,10 +47,9 @@ type Props<T> = {
 
 const PAGE = 60;
 /** Filter groups shown before "more filters", and chips per group before "+n more". */
-const FIRST = 4;
+const FIRST = 5;
 const CHIPS = 14;
 const UNMARKED = "unmarked";
-
 type Saved = { q: string; on: Record<string, string[]>; sort: string; desc: boolean; hideSkip: boolean };
 
 function load(tab: string): Partial<Saved> {
@@ -91,7 +92,7 @@ function compare(a: number | string | null | undefined, b: number | string | nul
   return desc ? -c : c;
 }
 
-export function Explorer<T>(p: Props<T>) {
+export function Explorer<T extends Dated>(p: Props<T>) {
   const [q, setQ] = useState("");
   const [on, setOn] = useState<Record<string, string[]>>(() =>
     Object.fromEntries(p.filters.filter((f) => f.initial).map((f) => [f.key, [...(f.initial ?? [])]])),
@@ -109,13 +110,26 @@ export function Explorer<T>(p: Props<T>) {
     const s = load(p.tab);
     if (typeof s.q === "string") setQ(s.q);
     if (s.on && typeof s.on === "object") setOn(s.on);
-    if (typeof s.sort === "string" && p.sorts.some((x) => x.key === s.sort)) setSort(s.sort);
+    if (typeof s.sort === "string" && (s.sort === "_added" || p.sorts.some((x) => x.key === s.sort))) setSort(s.sort);
     if (typeof s.desc === "boolean") setDesc(s.desc);
     if (typeof s.hideSkip === "boolean") setHideSkip(s.hideSkip);
     setReady(true);
     // Once per tab.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [p.tab]);
+
+  // Opened from "due soon" or an agent's link: that row, whatever the filters are.
+  const [linked, setLinked] = useState<string | null>(null);
+  useEffect(() => {
+    const read = () => setLinked(decodeURIComponent(location.hash.slice(1)) || null);
+    read();
+    addEventListener("hashchange", read);
+    return () => removeEventListener("hashchange", read);
+  }, []);
+  const target = linked === null ? undefined : p.items.find((t) => p.id(t) === linked);
+  useEffect(() => {
+    if (linked !== null) document.getElementById(linked)?.scrollIntoView({ block: "center" });
+  }, [linked]);
 
   useEffect(() => {
     if (ready) store(p.tab, { q, on, sort, desc, hideSkip });
@@ -130,7 +144,17 @@ export function Explorer<T>(p: Props<T>) {
     }),
     [marks, p],
   );
-  const filters = useMemo(() => [...p.filters, markFilter], [p.filters, markFilter]);
+  // Only where some are and some aren't: a tab that is all new has nothing to say.
+  const isNew = useMemo(() => newIn(p.items), [p.items]);
+  const someNew = useMemo(() => p.items.some(isNew), [p.items, isNew]);
+  const filters = useMemo(() => {
+    const added: Filter<T> = { key: "_new", label: "added", values: (t) => [isNew(t) ? "new" : "before"], order: ["new", "before"], names: { new: "new this week" } };
+    return someNew ? [added, ...p.filters, markFilter] : [...p.filters, markFilter];
+  }, [p.filters, markFilter, isNew, someNew]);
+  const sorts = useMemo(
+    () => (someNew ? [...p.sorts, { key: "_added", label: "newest here", value: (t: T) => t.added, desc: true }] : p.sorts),
+    [p.sorts, someNew],
+  );
 
   const words = q.toLowerCase().split(/\s+/).filter(Boolean);
   const passes = (t: T, except?: string) => {
@@ -149,9 +173,14 @@ export function Explorer<T>(p: Props<T>) {
     return true;
   };
 
-  const list = p.items.filter((t) => passes(t));
-  const s = p.sorts.find((x) => x.key === sort) ?? p.sorts[0];
-  if (s) list.sort((a, b) => compare(s.value(a), s.value(b), desc));
+  const list = p.items.filter((t) => t !== target && passes(t));
+  // "newest here" can be saved and then not offered: the first sort instead, its own
+  // way round.
+  const found = sorts.find((x) => x.key === sort);
+  const s = found ?? sorts[0];
+  const down = found ? desc : (s?.desc ?? false);
+  if (s) list.sort((a, b) => compare(s.value(a), s.value(b), down));
+  if (target) list.unshift(target);
 
   const chips = filters.map((f) => {
     const counts = new Map<string, number>();
@@ -170,8 +199,14 @@ export function Explorer<T>(p: Props<T>) {
     return { f, values, counts };
   });
 
-  const toggle = (key: string, v: string) => {
+  /** Looking for something else now: the row it was opened at goes back in line. */
+  const moveOn = () => {
+    setLinked(null);
     setShown(PAGE);
+  };
+
+  const toggle = (key: string, v: string) => {
+    moveOn();
     setOn((o) => {
       const cur = o[key] ?? [];
       return { ...o, [key]: cur.includes(v) ? cur.filter((x) => x !== v) : [...cur, v] };
@@ -237,26 +272,31 @@ export function Explorer<T>(p: Props<T>) {
             value={q}
             onChange={(e) => {
               setQ(e.target.value);
-              setShown(PAGE);
+              moveOn();
             }}
             aria-label="search"
           />
           <label>
             sort{" "}
-            <select value={sort} onChange={(e) => {
-              const next = p.sorts.find((x) => x.key === e.target.value);
+            <select value={s?.key ?? ""} onChange={(e) => {
+              moveOn();
+              const next = sorts.find((x) => x.key === e.target.value);
               setSort(e.target.value);
               setDesc(next?.desc ?? false);
             }}>
-              {p.sorts.map((x) => (
+              {sorts.map((x) => (
                 <option key={x.key} value={x.key}>
                   {x.label}
                 </option>
               ))}
             </select>
           </label>
-          <button type="button" className="chip" onClick={() => setDesc((d) => !d)} aria-label="reverse sort">
-            {desc ? "↓ high first" : "↑ low first"}
+          <button type="button" className="chip" onClick={() => {
+            moveOn();
+            setSort(s?.key ?? "");
+            setDesc(!down);
+          }} aria-label="reverse sort">
+            {down ? "↓ high first" : "↑ low first"}
           </button>
           <label className="tiny">
             <input type="checkbox" checked={hideSkip} onChange={(e) => setHideSkip(e.target.checked)} /> hide skipped
@@ -266,6 +306,7 @@ export function Explorer<T>(p: Props<T>) {
               type="button"
               className="link tiny"
               onClick={() => {
+                moveOn();
                 setOn({});
                 setQ("");
               }}
@@ -298,11 +339,12 @@ export function Explorer<T>(p: Props<T>) {
           {list.slice(0, shown).map((t) => {
             const id = p.id(t);
             return (
-              <li className="card" key={id}>
-                <details>
+              <li className={t === target ? "card linked" : "card"} key={id} id={id}>
+                <details open={t === target ? true : undefined}>
                   <summary>
                     <div>{p.head(t)}</div>
                     <div className="cardSide">
+                      {someNew && isNew(t) && <span className="badge new">new</span>}
                       {marks[id] && <span className="badge ink">{marks[id].status}</span>}
                       {p.side(t)}
                     </div>

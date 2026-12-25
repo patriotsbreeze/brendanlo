@@ -1,6 +1,6 @@
 import { Gate } from "../../_owner/Gate";
 import { LogOut } from "../../_owner/LogOut";
-import { siteBase, whoami } from "../../_owner/server";
+import { ownerMade, siteBase, whoami } from "../../_owner/server";
 import { OppTabs } from "./_components/OppTabs";
 
 /* Only the owner gets past here. Each page also checks (pages render alongside
@@ -16,12 +16,12 @@ export default async function OpportunitiesLayout({ children }: Readonly<{ child
       </div>
     );
   }
-  const base = await siteBase();
+  const [base, made] = await Promise.all([siteBase(), ownerMade().catch(() => [])]);
   return (
     <div className="page wide">
       <header className="top">
         <span className="mark">opportunities</span>
-        <OppTabs />
+        <OppTabs made={made} />
       </header>
       <main>{children}</main>
       <footer className="footer">

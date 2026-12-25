@@ -64,3 +64,27 @@ export function toYou(text: string | null, others: string[] = []): string | null
     })
     .join("");
 }
+
+/** Where the notes speak of the owner. Everything else is about the listing. */
+const ABOUT_YOU = new Set([
+  "deadlineText", "qualifiedReason", "notes", "housing", "prestigeReason", "effort", "play", "stacks", "careerValue",
+  "firstYear", "what", "whyYou", "process", "nextOpen", "accepts", "howToGetIn", "whyFit",
+]);
+/** And the parts of it for fields that have parts. */
+const PARTS: Record<string, readonly string[]> = { requirements: ["other"], travel: ["text"], buildIdea: ["title", "pitch", "proof"] };
+
+/** A row, or some fields of one, with the research notes' words turned to "you". Only
+ * for those notes: in anything else "he" is whoever it says. `contact` is someone
+ * they may call "he" too. */
+export function asYou<T extends object>(row: T, contact?: string | null): T {
+  const others = (contact ?? "").match(/[A-Z][\p{L}'-]{2,}/gu) ?? [];
+  const turn = (v: unknown): unknown => (typeof v === "string" ? toYou(v, others) : Array.isArray(v) ? v.map(turn) : v);
+  return Object.fromEntries(
+    Object.entries(row).map(([k, v]) => {
+      if (ABOUT_YOU.has(k)) return [k, turn(v)];
+      const parts = PARTS[k];
+      if (!parts || typeof v !== "object" || v === null) return [k, v];
+      return [k, Object.fromEntries(Object.entries(v).map(([i, x]) => [i, parts.includes(i) ? turn(x) : x]))];
+    }),
+  ) as T;
+}

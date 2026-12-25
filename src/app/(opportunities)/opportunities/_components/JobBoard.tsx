@@ -1,15 +1,16 @@
 "use client";
 
-import type { HandshakeJob, Job, Program } from "../../../_owner/types";
+import { Fragment } from "react";
+import type { HandshakeJob, Job, Money, Program } from "../../../_owner/types";
 import { Copy, Explorer, type Filter, type Marks, type Sort } from "./Explorer";
 import { cityOf, Deadline, deadlineKey, Ext, host, monthDay, needKeys, needs, payText, Q, Sources, Tags } from "./kit";
 
-/* Internships, quant, YC, programs, NASA & labs and Handshake: all jobs, with a
+/* Internships, quant, YC, programs, NASA & labs, Handshake and UChicago money: all jobs, with a
  * few extra columns where a tab has them. */
 
-type Any = Job & Partial<Program> & Partial<HandshakeJob>;
+type Any = Job & Partial<Program> & Partial<HandshakeJob> & Partial<Money>;
 
-export type Variant = "internships" | "quant" | "yc" | "programs" | "nasa" | "handshake";
+export type Variant = "internships" | "quant" | "yc" | "programs" | "nasa" | "handshake" | "uchicago";
 
 const CATEGORY_NAMES: Record<string, string> = {
   swe: "software",
@@ -32,7 +33,15 @@ const NOUN: Record<Variant, string> = {
   programs: "programs",
   nasa: "NASA & lab opportunities",
   handshake: "Handshake roles",
+  uchicago: "ways to get paid, funded or recognized",
 };
+
+const words = (s: string) => s.replaceAll("-", " ");
+
+function sizeOf(max: number | null | undefined): string {
+  if (max === null || max === undefined) return "unstated";
+  return max >= 5000 ? "$5k+" : max >= 2000 ? "$2k-5k" : max >= 500 ? "$500-2k" : "under $500";
+}
 
 /** From what the posting asks for only: qualifiedReason talks about him, and he is
  * a first-year whether or not the role takes them. */
@@ -73,7 +82,10 @@ export function JobBoard({ variant, items, marks }: { variant: Variant; items: A
       order: ["open", "not-yet-open", "unknown", "closed"],
     },
   ];
-  if (variant === "programs" || variant === "nasa") {
+  if (variant === "uchicago") {
+    filters.splice(1, 0, { key: "kind", label: "kind", values: (t) => [words(t.kind ?? "other")] });
+    filters.splice(2, 0, { key: "size", label: "pays up to", values: (t) => [sizeOf(t.amountMax)], order: ["$5k+", "$2k-5k", "$500-2k", "under $500", "unstated"] });
+  } else if (variant === "programs" || variant === "nasa") {
     filters.push({ key: "type", label: "program type", values: (t) => [t.programType ?? "other"] });
     filters.push({ key: "citizenship", label: "citizenship", values: (t) => [citizenshipOf(t.citizenship)] });
     filters.push({ key: "topics", label: "topics", values: (t) => (t.topics ?? []).map((x) => x.toLowerCase()).slice(0, 6) });
@@ -102,7 +114,9 @@ export function JobBoard({ variant, items, marks }: { variant: Variant; items: A
 
   const sorts: Sort<Any>[] = [
     { key: "deadline", label: "deadline (soonest)", value: (t) => deadlineKey(t.deadline) },
-    { key: "pay", label: "pay", value: (t) => t.hourly, desc: true },
+    variant === "uchicago"
+      ? { key: "amount", label: "amount", value: (t) => t.amountMax, desc: true }
+      : { key: "pay", label: "pay", value: (t) => t.hourly, desc: true },
     { key: "company", label: variant === "programs" || variant === "nasa" ? "host" : "company", value: (t) => (t.host ?? t.company).toLowerCase() },
     { key: "posted", label: "newest posted", value: (t) => t.postedOn, desc: true },
     { key: "qualified", label: "best fit first", value: (t) => ({ yes: 0, maybe: 1, no: 2 })[t.qualified] },
@@ -115,7 +129,7 @@ export function JobBoard({ variant, items, marks }: { variant: Variant; items: A
       noun={NOUN[variant]}
       id={(t) => t.id}
       text={(t) =>
-        [t.company, t.title, t.category, t.locations.join(" "), t.notes, t.companyInfo, t.host, (t.topics ?? []).join(" "), t.description, t.gradYears]
+        [t.company, t.title, t.category, t.kind, t.play, t.careerValue, t.locations.join(" "), t.notes, t.companyInfo, t.host, (t.topics ?? []).join(" "), t.description, t.gradYears]
           .filter(Boolean)
           .join(" ")
       }
@@ -128,11 +142,12 @@ export function JobBoard({ variant, items, marks }: { variant: Variant; items: A
             {t.title} <span className="org">· {variant === "programs" || variant === "nasa" ? (t.host ?? t.company) : t.company}</span>
           </div>
           <div className="cardMeta">
+            {t.kind && <span>{words(t.kind)}</span>}
             <span>{t.locations.slice(0, 3).join(" / ") || "location n/a"}{t.locations.length > 3 ? ` +${t.locations.length - 3}` : ""}</span>
             {t.remote !== "unknown" && <span>{t.remote}</span>}
             {t.term && <span>{t.term}</span>}
             {t.batch && <span>YC {t.batch}</span>}
-            {t.programType && <span>{t.programType}</span>}
+            {t.programType && variant !== "uchicago" && <span>{t.programType}</span>}
           </div>
         </>
       )}
@@ -140,7 +155,7 @@ export function JobBoard({ variant, items, marks }: { variant: Variant; items: A
         <>
           {t.applied && <span className="badge ink">applied {monthDay(t.applied)}</span>}
           <Q q={t.qualified} why={t.qualifiedReason} />
-          <span>{payText(t.pay, t.hourly) ?? <span className="muted">pay n/a</span>}</span>
+          <span>{(variant === "uchicago" ? t.amount : null) ?? payText(t.pay, t.hourly) ?? <span className="muted">pay n/a</span>}</span>
           <Deadline iso={t.deadline} text={t.deadlineText} />
         </>
       )}
@@ -151,6 +166,11 @@ export function JobBoard({ variant, items, marks }: { variant: Variant; items: A
             <Ext href={t.companyUrl}>{t.companyUrl ? host(t.companyUrl) : ""} ↗</Ext>
           </div>
           {(t.companyInfo || t.description) && <p>{t.description ?? t.companyInfo}</p>}
+          {t.play && (
+            <p>
+              <b>how to use it:</b> {t.play}
+            </p>
+          )}
           <dl className="kv">
             <dt>eligibility</dt>
             <dd>
@@ -164,7 +184,24 @@ export function JobBoard({ variant, items, marks }: { variant: Variant; items: A
               </>
             )}
             <dt>pay</dt>
-            <dd>{payText(t.pay, t.hourly) ?? "not listed"}</dd>
+            <dd>{t.amount ?? payText(t.pay, t.hourly) ?? "not listed"}</dd>
+            {(
+              [
+                ["first-years", t.firstYear],
+                ["every year", t.cycle],
+                ["goes with", t.stacks],
+                ["gets you", t.careerValue],
+                ["work to apply", t.effort],
+              ] as const
+            ).map(
+              ([name, said]) =>
+                said && (
+                  <Fragment key={name}>
+                    <dt>{name}</dt>
+                    <dd>{said}</dd>
+                  </Fragment>
+                ),
+            )}
             {(t.housing || t.travel) && (
               <>
                 <dt>housing / travel</dt>

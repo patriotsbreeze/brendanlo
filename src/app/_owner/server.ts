@@ -1,9 +1,12 @@
 import { readdir, readFile, stat } from "node:fs/promises";
 import { headers } from "next/headers";
 import path from "node:path";
+import { cache } from "react";
 import type { Account } from "../(zetamath)/zetamath/_lib/accounts";
 import { call, Refused } from "../(zetamath)/zetamath/_server/db";
 import { token } from "../(zetamath)/zetamath/_server/session";
+import { madeLists, overlay, type Edit } from "./edits";
+import type { ListItem, MadeList } from "./types";
 
 /* Who may see /admin and /opportunities: the owner, logged in with the same
  * account as zetamath and /trader. Everything they show comes from the database
@@ -39,9 +42,11 @@ const NAME = /^[a-z0-9][a-z0-9._-]{0,63}$/;
 
 /** A private file's bytes, or null if there is none. Throws Refused("not_owner")
  * for anyone else. */
-export async function ownerFile(name: string): Promise<{ type: string; bytes: Buffer } | null> {
+export const ownerFile = async (name: string) => fileFor(await token(), name);
+
+/** The same, for whoever holds this token: the owner, or an agent of theirs. */
+export async function fileFor(t: string | null, name: string): Promise<{ type: string; bytes: Buffer } | null> {
   if (!NAME.test(name)) return null;
-  const t = await token();
   try {
     const doc = await call<{ type: string; body: string }>("owner_doc", { p_token: t, p_name: name });
     return { type: doc.type, bytes: Buffer.from(doc.body, "base64") };
@@ -57,12 +62,29 @@ export async function ownerFile(name: string): Promise<{ type: string; bytes: Bu
   }
 }
 
-/** A private JSON list, or [] if it has not been made yet. */
-export async function ownerList<T>(name: string): Promise<T[]> {
-  const file = await ownerFile(name);
-  if (!file) return [];
-  const v: unknown = JSON.parse(file.bytes.toString("utf8"));
-  return Array.isArray(v) ? (v as T[]) : [];
+/** Every change made to the lists since, once a request. */
+export const ownerEdits = cache(async (): Promise<Edit[]> => {
+  return (await call<{ edits: Edit[] }>("owner_edits", { p_token: await token() })).edits;
+});
+
+/** A private JSON list with those laid over it, or [] if it has not been made yet. */
+export async function ownerList<T extends { id: string }>(name: string): Promise<T[]> {
+  const [file, edits] = await Promise.all([ownerFile(name), ownerEdits()]);
+  const v: unknown = file ? JSON.parse(file.bytes.toString("utf8")) : [];
+  return overlay(name.replace(/\.json$/, ""), Array.isArray(v) ? (v as T[]) : [], edits);
+}
+
+/** The lists the owner's agents have made, for the tabs. */
+export async function ownerMade(): Promise<MadeList[]> {
+  return madeLists(await ownerEdits());
+}
+
+/** One of those, or null if there is none by that name. */
+export async function madeList(slug: string): Promise<{ list: MadeList; items: ListItem[] } | null> {
+  if (!(await isOwner())) return null;
+  const edits = await ownerEdits();
+  const list = madeLists(edits).find((l) => l.slug === slug);
+  return list ? { list, items: overlay<ListItem>(slug, [], edits) } : null;
 }
 
 export type Mark = { tab: string; item: string; status: string; note: string; updated_at: string };
@@ -79,16 +101,18 @@ export async function setMark(tab: string, item: string, status: string, note: s
 
 export type DocInfo = { name: string; type: string; bytes: number; updated_at: string };
 
-/** What private files there are, for the admin page. In `next dev`, the built
- * files on disk. */
-export async function ownerDocs(): Promise<DocInfo[]> {
-  const t = await token();
+/** What private files there are. In `next dev`, the built files on disk. */
+export const ownerDocs = async () => docsFor(await token());
+
+/** Throws if they can't be read: to an agent, no lists would look like empty ones to
+ * fill in. */
+export async function docsFor(t: string | null): Promise<DocInfo[]> {
   try {
     const { docs } = await call<{ docs: DocInfo[] }>("owner_docs", { p_token: t });
     if (docs.length > 0 || process.env.NODE_ENV !== "development") return docs;
   } catch (e) {
+    if (e instanceof Refused || process.env.NODE_ENV !== "development") throw e;
     console.error("owner docs:", e);
-    if (process.env.NODE_ENV !== "development") return [];
   }
   try {
     const names = (await readdir(DEV_DIST)).filter((n) => NAME.test(n)).sort();
@@ -101,6 +125,33 @@ export async function ownerDocs(): Promise<DocInfo[]> {
   } catch {
     return [];
   }
+}
+
+export type Change = {
+  id: number;
+  at: string;
+  who: string;
+  kind: "edit" | "mark";
+  tab: string;
+  item: string;
+  before: Record<string, unknown> | null;
+  after: Record<string, unknown> | null;
+  why: string;
+};
+export type Agent = { id: string; label: string; scopes: string[]; redirect: string; connected_at: string; used_at: string | null };
+
+/** The AI agents let in at /connect. */
+export async function ownerAgents(): Promise<Agent[]> {
+  return (await call<{ agents: Agent[] }>("agents", { p_token: await token() })).agents;
+}
+
+/** Changes at a time on /admin. */
+export const CHANGES = 40;
+
+/** The last changes anyone made, or the ones after `before`; only `who`'s, if said. */
+export async function ownerChanges(before: number | null = null, who: string | null = null): Promise<Change[]> {
+  const args = { p_token: await token(), p_limit: CHANGES, p_before: before, p_who: who };
+  return (await call<{ changes: Change[] }>("owner_history", args)).changes;
 }
 
 /** The bare site from here: on admin.brendanlo.dev or opp.localhost:3000, the
@@ -124,7 +175,7 @@ export async function marksFor(tab: string): Promise<Record<string, { status: st
 }
 
 /** A tab's list and marks, or nothing for anyone but the owner. */
-export async function tabData<T>(tab: string, name: string): Promise<{ items: T[]; marks: Record<string, { status: string; note: string }> }> {
+export async function tabData<T extends { id: string }>(tab: string, name: string): Promise<{ items: T[]; marks: Record<string, { status: string; note: string }> }> {
   if (!(await isOwner())) return { items: [], marks: {} };
   const [items, marks] = await Promise.all([ownerList<T>(name), marksFor(tab)]);
   return { items, marks };

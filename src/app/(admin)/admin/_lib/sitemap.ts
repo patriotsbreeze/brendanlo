@@ -23,6 +23,8 @@ export const SECTIONS: Section[] = [
       { path: "/BrendanLo_Resume.pdf", name: "resume (public pdf)" },
       { path: "/experimental", name: "experimental", note: "the pin-bed lab page" },
       { path: "/exp", name: "exp", note: "projects as their real ui, noindex" },
+      { path: "/exp1", name: "exp1", note: "a 3d version of exp, to compare" },
+      { path: "/exp2", name: "exp2", note: "another" },
       { path: "/exp/resume", name: "exp resume" },
       { path: "/exp/brendan-lo-resume.pdf", name: "exp resume (pdf)" },
       { path: "/sitemap.xml", name: "sitemap.xml" },
@@ -72,7 +74,10 @@ export const SECTIONS: Section[] = [
   {
     name: "admin",
     about: "private. this page.",
-    pages: [{ path: "/admin", name: "dashboard", private: true }],
+    pages: [
+      { path: "/admin", name: "dashboard", private: true },
+      { path: "/connect", name: "connect", note: "where claude asks to be let in", private: true },
+    ],
   },
 ];
 
@@ -102,6 +107,10 @@ export const ROUTES: Route[] = [
   { from: "<short name>/opportunities/…", to: "the short address", kind: "redirect" },
   { from: "/zetamath/api/{runs,answers,session,account,google,keep-awake}", to: "zetamath api", kind: "api" },
   { from: "/trader/api/attempts", to: "trader api", kind: "api" },
+  { from: "/mcp", to: "mcp server for your claude project", kind: "api" },
+  { from: "/mcp/oauth/{resource,server,register,token}", to: "signing in to it", kind: "api" },
+  { from: "/.well-known/oauth-{protected-resource,authorization-server}", to: "/mcp/oauth/…", kind: "shows" },
+  { from: "/admin/api/changes", to: "undo, and cutting an agent off (owner only)", kind: "api" },
   { from: "/opportunities/api/{file,marks}", to: "opportunities api (owner only)", kind: "api" },
 ];
 

@@ -65,6 +65,13 @@ const REFUSALS: Record<string, readonly [status: number, words: string]> = {
   not_owner: [403, "that's only for the owner."],
   bad_mark: [400, "that mark doesn't look right."],
   missing: [404, "that file isn't there."],
+  bad_edit: [400, "that change doesn't look right."],
+  no_change: [404, "that change isn't there."],
+  changed_since: [409, "it has been changed again since. undo the later change first."],
+  only_you: [403, "only the owner can mark something approved."],
+  approved: [403, "the owner approved this one as it is. set its status back to interested to change it, and tell them it needs approving again."],
+  enough_today: [429, "that's as much as one agent can change in a day."],
+  bad_agent: [400, "that isn't a sign-in this site knows. start again from claude."],
 };
 
 export const refusalStatus = (code: string) => REFUSALS[code]?.[0] ?? 500;

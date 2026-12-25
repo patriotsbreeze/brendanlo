@@ -21,8 +21,11 @@ const OPP = new RegExp(`^${OPP_HOST}$`);
 export const isOppHost = (hostname: string) => OPP.test(hostname.toLowerCase());
 
 /** The tabs under /opportunities besides the overview. Keep in step with the
- * folders in (opportunities)/opportunities. */
+ * folders in (opportunities)/opportunities. "list", which shows the lists the
+ * owner's agents make (list/<name>), is not one itself. */
 export const OPP_PAGES = [
+  "uchicago",
+  "clubs",
   "research",
   "handshake",
   "internships",

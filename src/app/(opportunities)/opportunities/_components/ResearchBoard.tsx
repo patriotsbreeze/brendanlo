@@ -2,7 +2,7 @@
 
 import { UNIVERSITIES, type Professor } from "../../../_owner/types";
 import { Explorer, type Marks } from "./Explorer";
-import { Ext, Sources, Tags } from "./kit";
+import { Ext, mailTo, Sources, Tags } from "./kit";
 
 const RANK = Object.fromEntries(UNIVERSITIES.map((u, i) => [u.id, i]));
 const UNI_NAME = Object.fromEntries(UNIVERSITIES.map((u) => [u.id, u.name]));
@@ -88,7 +88,7 @@ export function ResearchBoard({ items, marks }: { items: Professor[]; marks: Mar
                 search scholar ↗
               </Ext>
             )}
-            {t.email && <a href={`mailto:${t.email}`}>{t.email}</a>}
+            {t.email && <a href={`mailto:${mailTo(t.email)}`}>{t.email}</a>}
           </div>
           <p>{t.details || t.summary}</p>
           <dl className="kv">

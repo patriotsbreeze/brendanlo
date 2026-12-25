@@ -15,6 +15,8 @@ export const FIELDS = ["ai", "ml", "cs", "math", "stats"] as const;
 
 export type Professor = {
   id: string;
+  /** The day it was first listed here. On every kind of row. */
+  added?: string | null;
   name: string;
   university: University;
   department: string;
@@ -48,6 +50,7 @@ export type Requirements = {
 
 export type Job = {
   id: string;
+  added?: string | null;
   company: string;
   title: string;
   category: string;
@@ -101,6 +104,7 @@ export type HandshakeJob = Job & {
 
 export type Startup = {
   id: string;
+  added?: string | null;
   company: string;
   url: string | null;
   oneLiner: string;
@@ -120,6 +124,7 @@ export type Startup = {
 
 export type Event = {
   id: string;
+  added?: string | null;
   name: string;
   kind: string;
   organizer: string | null;
@@ -154,8 +159,78 @@ export type Event = {
   sources: string[];
 };
 
+/** Money, awards and programs at UChicago (or that its students can use): a
+ * Program, plus how it works there and what to do with it. */
+export type Money = Program & {
+  kind: string;
+  amount: string | null;
+  amountMax: number | null;
+  /** When it opens and closes each year. */
+  cycle: string | null;
+  effort: string | null;
+  play: string | null;
+  stacks: string | null;
+  careerValue: string | null;
+  firstYear: string | null;
+};
+
+export type Club = {
+  id: string;
+  added?: string | null;
+  name: string;
+  kind: string;
+  url: string | null;
+  blueprint: string | null;
+  instagram: string | null;
+  links: { name: string; url: string }[];
+  what: string;
+  whyYou: string;
+  /** 1 to 10: how much it is worth the owner's time. */
+  fit: number | null;
+  entry: "open" | "application" | "tryout" | "invite" | "unknown";
+  process: string | null;
+  /** When it took people before, newest first. */
+  timeline: { quarter: "fall" | "winter" | "spring" | "summer"; year: number | null; what: string; source: string | null }[];
+  nextOpen: string | null;
+  opensInWinter: "yes" | "no" | "maybe";
+  accepts: string | null;
+  firstYears: "yes" | "no" | "unknown";
+  acceptance: string | null;
+  commitment: string | null;
+  dues: string | null;
+  perks: string | null;
+  howToGetIn: string | null;
+  active: "active" | "quiet" | "unknown";
+  lastSeen: string | null;
+  contact: string | null;
+  notes: string | null;
+  sources: string[];
+};
+
+/** A list the owner or one of their agents made (_owner/edits.ts). */
+export type MadeList = { slug: string; title: string; lede: string | null };
+
+/** A row of one. */
+export type ListItem = {
+  id: string;
+  added?: string | null;
+  title: string;
+  org: string | null;
+  url: string | null;
+  amount: string | null;
+  deadline: string | null;
+  deadlineText: string | null;
+  status: string;
+  tags: string[];
+  summary: string;
+  details: string | null;
+  sources: string[];
+};
+
 /** The private files, by tab. */
 export const DOCS = {
+  uchicago: "uchicago.json",
+  clubs: "clubs.json",
   professors: "professors.json",
   handshake: "handshake.json",
   internships: "internships.json",
@@ -166,6 +241,24 @@ export const DOCS = {
   programs: "programs.json",
   nasa: "nasa.json",
 } as const;
+
+export type Tab = keyof typeof DOCS;
+export const isTab = (tab: string): tab is Tab => Object.hasOwn(DOCS, tab);
+
+/** What each tab is called, where it is, in the order the overview has them. */
+export const TABS: { tab: Tab; name: string; href: string }[] = [
+  { tab: "uchicago", name: "uchicago money", href: "/opportunities/uchicago" },
+  { tab: "clubs", name: "clubs", href: "/opportunities/clubs" },
+  { tab: "internships", name: "internships", href: "/opportunities/internships" },
+  { tab: "handshake", name: "handshake", href: "/opportunities/handshake" },
+  { tab: "quant", name: "quant", href: "/opportunities/quant" },
+  { tab: "programs", name: "programs", href: "/opportunities/programs" },
+  { tab: "events", name: "hackathons & comps", href: "/opportunities/events" },
+  { tab: "yc", name: "yc jobs", href: "/opportunities/yc" },
+  { tab: "startups", name: "startups", href: "/opportunities/startups" },
+  { tab: "professors", name: "professors", href: "/opportunities/research" },
+  { tab: "nasa", name: "NASA & labs", href: "/opportunities/research?view=nasa" },
+];
 
 // ----------------------------------------------------------------- helpers
 
@@ -200,6 +293,14 @@ export function daysUntil(iso: string | null, today = new Date()): number | null
   return Number.isFinite(b) ? Math.round((b - a) / 86_400_000) : null;
 }
 
+/** Which rows of a list are new: first listed this week, and after the rest of
+ * it was. A list's first rows are all as old as each other, so none of those. */
+export function newIn(rows: readonly { added?: string | null }[]): (t: { added?: string | null }) => boolean {
+  const days = rows.flatMap((t) => (t.added ? [t.added] : []));
+  const first = days.reduce((a, b) => (b < a ? b : a), days[0] ?? "");
+  return (t) => !!t.added && t.added > first && (daysUntil(t.added) ?? -99) > -7;
+}
+
 /** Every tab has "interested": it is what a note saved on its own is marked. */
 export const MARKS = {
   default: ["interested", "applying", "applied", "oa", "interview", "offer", "rejected", "skip"],
@@ -207,7 +308,9 @@ export const MARKS = {
   professors: ["interested", "emailed", "replied", "meeting", "joined", "skip"],
   startups: ["interested", "building", "emailed", "replied", "interview", "offer", "skip"],
   events: ["interested", "applied", "accepted", "going", "rejected", "skip"],
+  uchicago: ["interested", "applying", "applied", "interview", "won", "rejected", "skip"],
+  clubs: ["interested", "went", "applying", "applied", "interview", "joined", "rejected", "skip"],
 } as const;
 
 export const markOptions = (tab: string): readonly string[] =>
-  (MARKS as Record<string, readonly string[]>)[tab] ?? MARKS.default;
+  (Object.hasOwn(MARKS, tab) ? (MARKS as Record<string, readonly string[]>)[tab] : MARKS.default);

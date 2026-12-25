@@ -2,7 +2,7 @@
 
 import type { Startup } from "../../../_owner/types";
 import { Copy, Explorer, type Marks } from "./Explorer";
-import { Ext, Sources } from "./kit";
+import { Ext, mailTo, Sources } from "./kit";
 
 const STAGES = ["pre-seed", "seed", "early", "series-a", "series-b", "series-c", "growth", "unknown"];
 
@@ -48,7 +48,7 @@ export function StartupBoard({ items, marks }: { items: Startup[]; marks: Marks 
       body={(t) => {
         const mailto =
           t.contact.email &&
-          `mailto:${t.contact.email}?subject=${encodeURIComponent(t.coldEmail.subject)}&body=${encodeURIComponent(t.coldEmail.body)}`;
+          `mailto:${mailTo(t.contact.email)}?subject=${encodeURIComponent(t.coldEmail.subject)}&body=${encodeURIComponent(t.coldEmail.body)}`;
         return (
           <>
             <div className="links">

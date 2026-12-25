@@ -11,312 +11,23 @@
  * Marks are kept by id, so an id that has been published has to stay: the build
  * takes the ones already in dist/ as published. Don't delete dist/ between builds.
  * .data/opportunities/aliases.json, if there is one, says which ids are the same
- * thing under another title: {"<duplicate id>": "<id to keep>"}. */
+ * thing under another title: {"<duplicate id>": "<id to keep>"}.
+ *
+ * .data/opportunities/patches/*.json is what a later look at a listing found
+ * changed: [{"tab", "id", "set": {field: value}, "why", "source"}]. Those go on
+ * last, over whatever the raw files say, in the files' order. */
 
 import { copyFile, mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { hourlyOf, type Event, type HandshakeJob, type Job, type Professor, type Program, type Startup } from "../src/app/_owner/types.ts";
-import { toYou } from "./you.ts";
+import { bool, club, event, handshake, job, list, money, obj, professor, program, startup, str, text, type R } from "../src/app/_owner/coerce.ts";
+import { checkEdit } from "../src/app/_owner/edits.ts";
+import type { Club, Event, HandshakeJob, Job, Money, Professor, Program, Startup } from "../src/app/_owner/types.ts";
+import { asYou, toYou } from "../src/app/_owner/you.ts";
 
 const ROOT = path.join(process.cwd(), ".data", "opportunities");
 const RAW = path.join(ROOT, "raw");
 const DIST = path.join(ROOT, "dist");
-
-type R = Record<string, unknown>;
-
-// ------------------------------------------------------------------ coercion
-
-const str = (v: unknown): string | null => {
-  if (typeof v === "number" && Number.isFinite(v)) return String(v);
-  if (typeof v !== "string") return null;
-  const s = v.trim();
-  return s && !/^(null|n\/a|none|unknown|tbd)$/i.test(s) ? s : null;
-};
-const text = (v: unknown) => str(v) ?? "";
-const num = (v: unknown): number | null => {
-  if (typeof v === "number" && Number.isFinite(v)) return v;
-  if (typeof v === "string") {
-    const m = v.replace(/[,$\s]/g, "").match(/^-?\d+(\.\d+)?(k)?$/i);
-    if (m) return Number.parseFloat(m[0]) * (m[2] ? 1000 : 1);
-  }
-  return null;
-};
-const bool = (v: unknown): boolean | null => (typeof v === "boolean" ? v : v === "true" ? true : v === "false" ? false : null);
-const list = (v: unknown): string[] =>
-  Array.isArray(v) ? v.map(str).filter((x): x is string => x !== null) : str(v) ? [str(v) as string] : [];
-const obj = (v: unknown): R => (typeof v === "object" && v !== null && !Array.isArray(v) ? (v as R) : {});
-const url = (v: unknown): string | null => {
-  const s = str(v);
-  if (!s) return null;
-  const u = /^https?:\/\//i.test(s) ? s : /^[\w-]+(\.[\w-]+)+(\/|$)/.test(s) ? `https://${s}` : null;
-  try {
-    return u ? new URL(u).toString() : null;
-  } catch {
-    return null;
-  }
-};
-const urls = (v: unknown) => list(v).map(url).filter((x): x is string => x !== null);
-const iso = (v: unknown): string | null => {
-  const s = str(v);
-  return s && /^\d{4}-\d{2}-\d{2}/.test(s) ? s.slice(0, 10) : null;
-};
-/** Handshake closes many roles just after midnight ("Apply by December 22, 2026 at
- * 12:59 AM", which is 11:59 PM in Chicago). The last day to apply is the one before. */
-const lastDay = (day: string | null, words: string | null): string | null => {
-  const early = /^apply by .* at 0?(12|[1-4]):\d\d\s*am\b/i.test(words ?? "");
-  if (!day || !early) return day;
-  const d = new Date(`${day}T12:00:00Z`);
-  d.setUTCDate(d.getUTCDate() - 1);
-  return d.toISOString().slice(0, 10);
-};
-const email = (v: unknown): string | null => {
-  const s = str(v)?.replace(/^mailto:/i, "");
-  return s && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s) ? s.toLowerCase() : null;
-};
-const oneOf = <T extends string>(v: unknown, options: readonly T[], fallback: T): T => {
-  const s = str(v)?.toLowerCase();
-  return (options as readonly string[]).includes(s ?? "") ? (s as T) : fallback;
-};
-const slug = (s: string) =>
-  s
-    .toLowerCase()
-    .normalize("NFKD")
-    .replace(/[^\w\s-]/g, "")
-    .trim()
-    .replace(/[\s_]+/g, "-")
-    .replace(/-+/g, "-")
-    .slice(0, 100);
-
-// --------------------------------------------------------------------- types
-
-const STATUS = ["open", "closed", "not-yet-open", "unknown"] as const;
-
-function requirements(v: unknown): Job["requirements"] {
-  const r = obj(v);
-  return {
-    resume: bool(r.resume),
-    coverLetter: bool(r.coverLetter),
-    transcript: bool(r.transcript),
-    portfolio: bool(r.portfolio),
-    oa: bool(r.oa),
-    interview: str(r.interview),
-    other: list(r.other).map((x) => toYou(x)),
-  };
-}
-
-/** The day something was posted. YC only says how long ago, which the notes keep
- * as "~about 2 months before 2026-12-21". */
-function postedOn(posted: string | null): string | null {
-  const day = iso(posted);
-  if (day) return day;
-  const m = /^~?\s*(?:about |over |almost )?(\d+) (day|week|month|year)s? before (\d{4}-\d\d-\d\d)/.exec(posted ?? "");
-  if (!m) return null;
-  const n = Number(m[1]);
-  const d = new Date(`${m[3]}T00:00:00Z`);
-  if (m[2] === "day" || m[2] === "week") d.setUTCDate(d.getUTCDate() - n * (m[2] === "week" ? 7 : 1));
-  else d.setUTCMonth(d.getUTCMonth() - n * (m[2] === "year" ? 12 : 1));
-  return Number.isNaN(d.getTime()) ? null : d.toISOString().slice(0, 10);
-}
-
-function job(v: unknown): Job | null {
-  const r = obj(v);
-  const company = str(r.company) ?? str(r.employer) ?? str(r.host);
-  const title = str(r.title) ?? str(r.name);
-  if (!company || !title) return null;
-  const p = r.pay === null ? null : obj(r.pay);
-  const pay = p ? { min: num(p.min), max: num(p.max), unit: str(p.unit), text: str(p.text) } : null;
-  const remote = oneOf(r.remote, ["remote", "hybrid", "onsite", "unknown"], "unknown");
-  return {
-    id: str(r.id) ?? slug(`${company}-${title}`),
-    company,
-    title,
-    category: str(r.category)?.toLowerCase() ?? "other",
-    url: url(r.url) ?? url(r.applyUrl),
-    companyUrl: url(r.companyUrl),
-    pay: pay && (pay.min !== null || pay.max !== null || pay.text) ? pay : null,
-    hourly: hourlyOf(pay),
-    locations: list(r.locations).slice(0, 20),
-    remote,
-    term: str(r.term),
-    dates: str(r.dates),
-    deadline: lastDay(iso(r.deadline), str(r.deadlineText)),
-    deadlineText: toYou(str(r.deadlineText)),
-    gradYears: str(r.gradYears),
-    qualified: oneOf(r.qualified, ["yes", "maybe", "no"], "maybe"),
-    qualifiedReason: toYou(str(r.qualifiedReason)),
-    requirements: requirements(r.requirements),
-    notes: toYou(str(r.notes)),
-    status: oneOf(r.status, STATUS, "unknown"),
-    posted: str(r.posted),
-    postedOn: postedOn(str(r.posted)),
-    batch: str(r.batch),
-    companyInfo: str(r.companyInfo),
-    coverLetter: str(r.coverLetter),
-    sources: urls(r.sources),
-  };
-}
-
-function program(v: unknown, fallbackType: string): Program | null {
-  const j = job(v);
-  if (!j) return null;
-  const r = obj(v);
-  return {
-    ...j,
-    programType: str(r.programType)?.toLowerCase() ?? fallbackType,
-    host: str(r.host),
-    housing: toYou(str(r.housing)),
-    travel: typeof r.travel === "string" ? str(r.travel) : str(obj(r.travel).text),
-    citizenship: str(r.citizenship),
-    topics: list(r.topics).slice(0, 12),
-  };
-}
-
-function handshake(v: unknown): HandshakeJob | null {
-  const j = job(v);
-  if (!j) return null;
-  const r = obj(v);
-  const docs = list(r.documentsRequired);
-  const requirements = { ...j.requirements };
-  if (docs.some((d) => /cover/i.test(d))) requirements.coverLetter = true;
-  if (docs.some((d) => /transcript/i.test(d))) requirements.transcript = true;
-  if (docs.some((d) => /resume/i.test(d))) requirements.resume = true;
-  // Handshake says "Applied on December 17, 2026" on a posting he has applied to.
-  const on = /applied on ([a-z]+ \d{1,2}, \d{4})/i.exec(str(r.notes) ?? "")?.[1];
-  const day = on ? new Date(`${on} UTC`) : null;
-  return {
-    ...j,
-    // "status" is the draft's here; the posting's own is beside it.
-    status: oneOf(r.postingStatus ?? r.status, STATUS, "unknown"),
-    requirements,
-    applied: day && !Number.isNaN(day.getTime()) ? day.toISOString().slice(0, 10) : null,
-    handshakeId: str(r.handshakeId),
-    documentsRequired: docs,
-    description: str(r.description),
-  };
-}
-
-const UNIS = ["uchicago", "stanford", "cmu", "mit", "columbia"] as const;
-const FIELDS = ["ai", "ml", "cs", "math", "stats"];
-
-function professor(v: unknown): Professor | null {
-  const r = obj(v);
-  const name = str(r.name);
-  const uni = str(r.university)?.toLowerCase().replace(/[^a-z]/g, "");
-  const university = UNIS.find((u) => u === uni || (u === "uchicago" && /chicago|ttic/.test(uni ?? "")) || (u === "cmu" && /carnegie/.test(uni ?? "")));
-  if (!name || !university) return null;
-  const lab = obj(r.lab);
-  const scholar = url(r.scholar);
-  const citations = num(r.citations);
-  return {
-    id: str(r.id) ?? slug(`${university}-${name}`),
-    name,
-    university,
-    department: text(r.department),
-    title: text(r.title),
-    fields: list(r.fields)
-      .map((f) => f.toLowerCase())
-      .filter((f) => FIELDS.includes(f)),
-    areas: list(r.areas).slice(0, 14),
-    summary: text(r.summary),
-    details: text(r.details),
-    citations: citations !== null && citations >= 0 ? Math.round(citations) : null,
-    hIndex: num(r.hIndex),
-    citationSource: citations === null ? null : str(r.citationSource),
-    lab: str(lab.name) || url(lab.url) ? { name: str(lab.name) ?? "lab", url: url(lab.url) } : null,
-    homepage: url(r.homepage),
-    // Only a real profile: a search link is no better than the button the page makes.
-    scholar: scholar && /scholar\.google\.[a-z.]+\/citations\?.*user=/.test(scholar) ? scholar : null,
-    email: email(r.email),
-    undergrads: str(r.undergrads),
-    sources: urls(r.sources),
-  };
-}
-
-/** "Series A+ (Wikipedia: ...)" is series-a; what it doesn't know is unknown. */
-function stage(v: unknown): string {
-  const s = str(v)?.toLowerCase().replace(/\s+/g, "-") ?? "";
-  return /^(pre-seed|seed|series-[abc]|early)/.exec(s)?.[0] ?? (/^(growth|late-stage)/.test(s) ? "growth" : "unknown");
-}
-
-/** A YC batch, "W25" or "Spring 2025". Some notes put other awards here. */
-function batch(v: unknown): string | null {
-  const s = str(v)?.replace(/^yc\s*/i, "") ?? "";
-  return /\b[WSFPX]\d{2}\b|\b(winter|spring|summer|fall) 20\d\d\b/i.test(s) ? s : null;
-}
-
-function startup(v: unknown, theme: string): Startup | null {
-  const r = obj(v);
-  const company = str(r.company);
-  if (!company) return null;
-  const c = obj(r.contact);
-  const b = obj(r.buildIdea);
-  const e = obj(r.coldEmail);
-  if (!str(e.body)) return null;
-  const others = (str(c.name) ?? "").match(/[A-Z][\p{L}'-]{2,}/gu) ?? [];
-  return {
-    id: str(r.id) ?? slug(company),
-    company,
-    url: url(r.url),
-    oneLiner: text(r.oneLiner),
-    stage: stage(r.stage),
-    batch: batch(r.batch),
-    location: str(r.location),
-    teamSize: str(r.teamSize),
-    route: oneOf(r.route, ["apply", "cold-email", "both"], "cold-email"),
-    applyUrl: url(r.applyUrl),
-    contact: { name: str(c.name), role: str(c.role), email: email(c.email), linkedin: url(c.linkedin), twitter: url(c.twitter) },
-    whyFit: toYou(text(r.whyFit), others),
-    buildIdea: { title: toYou(text(b.title), others) || "build idea", pitch: toYou(text(b.pitch), others), stack: str(b.stack), proof: toYou(str(b.proof), others) },
-    coldEmail: { subject: text(e.subject), body: text(e.body) },
-    theme,
-    sources: urls(r.sources),
-  };
-}
-
-function event(v: unknown): Event | null {
-  const r = obj(v);
-  const name = str(r.name);
-  if (!name) return null;
-  const t = obj(r.travel);
-  const q = obj(r.requirements);
-  const prestige = num(r.prestige);
-  const p = prestige === null ? null : Math.max(1, Math.min(10, Math.round(prestige)));
-  return {
-    id: str(r.id) ?? slug(name),
-    name,
-    kind: oneOf(r.kind, ["hackathon", "trading-competition", "datathon"], "hackathon"),
-    organizer: str(r.organizer),
-    url: url(r.url),
-    applyUrl: url(r.applyUrl),
-    prestige: p,
-    tier: str(r.tier)?.toUpperCase() ?? (p === null ? null : p >= 9 ? "S" : p >= 7 ? "A" : p >= 5 ? "B" : "C"),
-    prestigeReason: toYou(str(r.prestigeReason)),
-    start: iso(r.start),
-    end: iso(r.end),
-    dates: str(r.dates),
-    deadline: iso(r.deadline),
-    deadlineText: toYou(str(r.deadlineText)),
-    location: str(r.location),
-    format: oneOf(r.format, ["in-person", "virtual", "hybrid"], "in-person"),
-    travel: { reimbursed: oneOf(t.reimbursed, ["yes", "partial", "no", "unknown"], "unknown"), text: toYou(str(t.text)) },
-    prizes: str(r.prizes),
-    eligibility: str(r.eligibility),
-    qualified: oneOf(r.qualified, ["yes", "maybe", "no"], "maybe"),
-    qualifiedReason: toYou(str(r.qualifiedReason)),
-    requirements: {
-      application: bool(q.application),
-      resume: bool(q.resume),
-      essays: bool(q.essays),
-      team: str(q.team),
-      portfolio: bool(q.portfolio),
-      github: bool(q.github),
-      other: list(q.other).map((x) => toYou(x)),
-    },
-    status: oneOf(r.status, STATUS, "unknown"),
-    notes: toYou(str(r.notes)),
-    sources: urls(r.sources),
-  };
-}
+const TODAY = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Chicago" }).format(new Date());
 
 // ----------------------------------------------------------------- reading
 
@@ -349,6 +60,29 @@ async function json(file: string): Promise<unknown> {
     if ((e as NodeJS.ErrnoException).code === "ENOENT") return null;
     throw e;
   }
+}
+
+/** Worked out from the other fields, so a correction to one of those does it. */
+const DERIVED = new Set(["hourly", "postedOn", "added"]);
+
+/** Later corrections, by tab and id. */
+async function patches(): Promise<Map<string, R[]>> {
+  const out = new Map<string, R[]>();
+  let names: string[] = [];
+  try {
+    names = (await readdir(path.join(ROOT, "patches"))).filter((f) => f.endsWith(".json")).sort();
+  } catch {
+    // None yet.
+  }
+  for (const name of names) {
+    for (const r of await rows(path.join(ROOT, "patches", name))) {
+      const { tab, id, set } = obj(r);
+      const key = `${text(tab)}/${text(id)}`;
+      const said = Object.fromEntries(Object.entries(obj(set)).filter(([k]) => !DERIVED.has(k)));
+      if (Object.keys(said).length > 0) out.set(key, [...(out.get(key) ?? []), said]);
+    }
+  }
+  return out;
 }
 
 // -------------------------------------------------------------- duplicates
@@ -429,6 +163,8 @@ function dedupe<T extends { id: string }>(items: T[], key: (t: T) => string, pub
   });
 }
 
+const contactOf = (t: object) => str(obj((t as R).contact).name);
+
 const jobKey = (j: Job) => `${j.company}|${j.title}`.toLowerCase().replace(/[^a-z0-9|]/g, "");
 
 async function jobsOf(tab: string, skip: (f: string) => boolean = () => false): Promise<Job[]> {
@@ -463,17 +199,38 @@ async function main() {
   const aliases = new Map(
     Object.entries(obj(await json(path.join(ROOT, "aliases.json")))).flatMap(([from, to]) => (str(to) ? [[from, str(to) as string]] : [])),
   );
+  const later = await patches();
+  const patched = <T extends { id: string }>(tab: string, t: T): T => {
+    const key = `${tab}/${t.id}`;
+    let out: R = t;
+    for (const set of later.get(key) ?? []) {
+      const edit = checkEdit(tab, out, set);
+      if (edit.ok) out = { ...out, ...asYou(edit.patch, contactOf(out)) };
+      else console.warn(`patch for ${key} left out: ${edit.why}`);
+    }
+    later.delete(key);
+    return out as T;
+  };
+  // The day each was first listed, in whichever tab: moving one doesn't make it
+  // new. Those from before this was kept: the first sweep.
+  const added = new Map<string, string>();
+  for (const f of (await readdir(DIST)).filter((f) => f.endsWith(".json"))) {
+    for (const t of await rows(path.join(DIST, f))) added.set(text(obj(t).id), str(obj(t).added) ?? "2026-12-21");
+  }
   const write = async <T extends { id: string }>(name: string, items: T[], key: (t: T) => string) => {
     const file = path.join(DIST, name);
     const before = await json(file);
-    const published = new Set((Array.isArray(before) ? before : []).map((t) => text(obj(t).id)));
-    const out = dedupe(items, key, published, aliases);
+    const rowsBefore = (Array.isArray(before) ? before : []).map(obj);
+    const published = new Set(rowsBefore.map((t) => text(t.id)));
+    const out = dedupe(items.map((t) => asYou(t, contactOf(t))), key, published, aliases)
+      .map((t) => patched(path.basename(name, ".json"), t))
+      .map((t) => ({ ...t, added: added.get(t.id) ?? TODAY }));
     await writeFile(file, JSON.stringify(out));
     written[name] = out.length;
 
     const ids = new Set(out.map((t) => t.id));
     const gone = [...published].filter((id) => !ids.has(id));
-    if (gone.length > 0) console.warn(`${name}: published before and gone now (a mark on one has to be moved by hand): ${gone.join(", ")}`);
+    if (gone.length > 0) console.warn(`${name}: published before and gone now (a mark or an edit on one, in owner_marks and owner_edits, has to be moved by hand): ${gone.join(", ")}`);
     const sharing = new Map<string, string[]>();
     for (const t of out) {
       // An NSF program is often filed under its own site once and its listing
@@ -524,7 +281,35 @@ async function main() {
       if (p) programs.push(p);
     }
   }
-  await writeJobs("programs.json", programs, jobKey);
+  // UChicago money has a tab of its own, and what is there isn't in programs too.
+  const funds: Money[] = [];
+  for (const f of await files("uchicago")) for (const r of await rows(f)) {
+    const m = money(r);
+    if (m) funds.push(m);
+  }
+  const idOf = (r: { id: string }) => aliases.get(r.id) ?? r.id;
+  const moved = new Set(funds.flatMap((m) => [idOf(m), jobKey(m)]));
+  const isMoved = (p: Program) => moved.has(idOf(p)) || moved.has(jobKey(p));
+  // Nor is anything else UChicago runs, whichever sweep found it.
+  const isUChicago = (p: Program) => /^uchicago-/.test(idOf(p)) || /^(uchicago|university of chicago)\b/i.test(p.company);
+  const KIND: Record<string, string> = { reu: "research-grant", "research-program": "research-grant", "early-internship": "internship-funding", fellowship: "internship-funding" };
+  for (const p of programs) {
+    if (!isUChicago(p) || isMoved(p)) continue;
+    const m = money({ ...p, kind: KIND[p.programType] ?? "other", amount: p.pay?.text ?? null, firstYear: p.gradYears });
+    if (m) funds.push(m);
+  }
+  await writeJobs("programs.json", programs.filter((p) => !isMoved(p) && !isUChicago(p)), jobKey);
+  await writeJobs("uchicago.json", funds, jobKey);
+
+  const clubs: Club[] = [];
+  // The notes it was put together from are beside it, and say less.
+  const clubFiles = await files("clubs");
+  const whole = clubFiles.filter((f) => path.basename(f) === "clubs.json");
+  for (const f of whole.length > 0 ? whole : clubFiles.filter((f) => path.basename(f) === "roster.json")) for (const r of await rows(f)) {
+    const c = club(r);
+    if (c) clubs.push(c);
+  }
+  await write("clubs.json", clubs, (c) => c.name.toLowerCase().replace(/[^a-z0-9]/g, ""));
 
   const nasa: Program[] = [];
   for (const f of await files("nasa")) for (const r of await rows(f)) {
@@ -557,6 +342,8 @@ async function main() {
     if (e) events.push(e);
   }
   await write("events.json", events, (e) => e.name.toLowerCase().replace(/[^a-z0-9]/g, ""));
+
+  if (later.size > 0) console.warn(`patches for nothing listed: ${[...later.keys()].join(", ")}`);
 
   for (const pdf of ["resume.pdf", "transcript.pdf"]) {
     try {

@@ -16,6 +16,9 @@ export function Deadline({ iso, text }: { iso: string | null; text?: string | nu
   );
 }
 
+/** An address as a mailto link takes it: whatever is in it, it is only an address. */
+export const mailTo = (address: string) => encodeURIComponent(address).replace("%40", "@");
+
 /** "2026-12-17" → "Dec 17". */
 export function monthDay(iso: string): string {
   return new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });

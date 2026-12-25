@@ -823,10 +823,14 @@ await test("a stranger can reach nothing else", async () => {
   assert.deepEqual(
     open.rows.map((r) => r.proname).filter((n) => n.startsWith("zetamath")),
     [
+      // The owner's agents, over MCP: scripts/test-agents-db.mts.
+      "agent_allow", "agent_refresh", "agent_remove", "agent_swap", "agent_whoami", "agents",
       "answers", "change_password", "delete_account", "google_unlink", "keep_awake", "log_in", "log_out",
-      // /admin and /opportunities, owner only: scripts/test-owner-db.mts.
-      "owner_doc", "owner_docs", "owner_mark", "owner_marks",
+      // /admin and /opportunities, owner and agents only: the same, and scripts/test-owner-db.mts.
+      "owner_doc", "owner_docs", "owner_edit", "owner_edits", "owner_history", "owner_mark", "owner_marks", "owner_undo",
       "read", "save", "sign_up",
+      // What a public page says, for anyone; which there are, for the owner.
+      "site_page", "site_pages",
       // /trader's, on the same accounts: scripts/test-trader-db.mts.
       "trader_read", "trader_save",
       "whoami",

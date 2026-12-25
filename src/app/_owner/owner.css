@@ -366,6 +366,26 @@
   color: var(--red);
 }
 
+.badge.new {
+  border-color: #1f4fbf;
+  color: #1f4fbf;
+}
+
+.card.linked {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.pre {
+  white-space: pre-wrap;
+}
+
+.timeline {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
 .badge.ink {
   border-color: var(--ink);
   background: var(--ink);
@@ -499,4 +519,40 @@
   .markRow input {
     font-size: 1rem;
   }
+}
+
+/* /connect */
+.allow fieldset {
+  margin: 0 0 14px;
+  padding: 0;
+  border: 0;
+}
+
+.allow legend {
+  padding: 0;
+  margin-bottom: 4px;
+}
+
+.allow .check {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  margin-bottom: 4px;
+}
+
+.allow .field {
+  display: block;
+  margin-bottom: 14px;
+}
+
+.allow .field input {
+  display: block;
+  width: 100%;
+  max-width: 280px;
+}
+
+.allowRow {
+  display: flex;
+  gap: 16px;
+  align-items: baseline;
 }

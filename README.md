@@ -79,7 +79,8 @@ load). See `node_modules/next/dist/docs/01-app/03-api-reference/03-file-conventi
 
 | Path | What's in it |
 | :--- | :--- |
-| `src/app/(home)/page.tsx` | The home page. Content is inline JSX, not data arrays; edit the copy in place. |
+| `src/app/_owner/site.ts` | The home page's words, and how a page made of words is checked. Once changed over MCP the database's copy is shown instead (see /opportunities below). |
+| `src/app/(home)/page.tsx`, `p/[page]/page.tsx` | The home page and any others made over MCP, drawn by `_components/Words.tsx`. Kept static, and remade when the words change. |
 | `src/app/(home)/globals.css` | Every home style. ~160 lines, no CSS modules, locked to light via `color-scheme: light`. |
 | `src/app/(home)/layout.tsx` | Home metadata, OpenGraph/Twitter cards, and the `Person` JSON-LD block. |
 | `src/app/global-not-found.tsx` | The 404 for unmatched URLs (needs `experimental.globalNotFound` in `next.config.ts`, since there is no shared root layout). Renders Next's default 404 markup on the home stylesheet, always light: unlike the 404 before the split, it has no dark-mode colors. |
@@ -192,7 +193,8 @@ deleted through the site.
   works only on plain `localhost`. The consent screen is in Testing until it is
   published, and then only test users can sign in.
 - **Changing the schema.** Add a migration, run the tests, then
-  `supabase db push` (after `supabase link --project-ref qsgcljgkbtenripxkegb`).
+  `supabase db push` (after `supabase link --project-ref qsgcljgkbtenripxkegb`),
+  and only then deploy: pages that call a function that isn't there yet fail.
 - **A new database.** Push the migrations, then make the owner before anyone else
   can take the name: `insert into zetamath.accounts (username, password_hash, owner)
   values ('blo', zetamath.hash_password('...'), true);`
@@ -287,10 +289,12 @@ answers nobody else.
   name and redirect, what is due soon, and the private files.
 - **/opportunities** (also `/opp`, `/opps`, `opp.`, `opps.` and
   `opportunities.brendanlo.dev`): resume and transcript, and tabs of things to
-  apply to (professors and NASA/national labs, Handshake roles with drafted cover
-  letters, internships, quant, YC jobs, startups with cold emails, programs,
-  hackathons and trading competitions), each with search, filters, sorting, and
-  a status and note per row.
+  apply to (money, awards and programs at UChicago, clubs, professors and
+  NASA/national labs, Handshake roles with drafted cover letters, internships,
+  quant, YC jobs, startups with cold emails, programs, hackathons and trading
+  competitions), each with search, filters, sorting, and a status and note per
+  row. Rows listed in the last week say so. Lists made over MCP get a tab too,
+  at `/opportunities/list/<name>`.
 - **Where the data is.** This repo is public, so none of it is here. The lists
   are built from research notes in `.data/opportunities` (gitignored) by
   `node scripts/build-opportunities.mts`, and put in the `zetamath.owner_docs`
@@ -302,8 +306,31 @@ answers nobody else.
   makes them one. `raw/letters/*.json` holds cover letter drafts
   (`{"id", "coverLetter"}`) and what to check before sending each
   (`{"id", "checks"}`). Notes that call the owner by name are turned into "you"
-  (`scripts/you.ts`). See `supabase/migrations/20261221000000_owner.sql`;
-  `scripts/test-owner-db.mts` checks it.
+  (`src/app/_owner/you.ts`). See `supabase/migrations/20261221000000_owner.sql`;
+  `scripts/test-owner-db.mts` checks it. `patches/*.json`
+  (`[{"tab", "id", "set"}]`) corrects rows without touching the notes they came
+  from.
+- **Claude can edit it.** `brendanlo.dev/mcp` is an MCP server. In claude.ai,
+  under customize > connectors, add it as a custom connector and press connect:
+  it sends you to `/connect`, where you log in and choose what it may change (the
+  lists, what the public pages say, or both). Its tools are in
+  `src/app/_owner/agent/tools.ts` and the sign-in, OAuth 2.1 with PKCE, in
+  `agent/oauth.ts`. It can't read the resume or transcript, mark something
+  approved, change a row that is, or apply to anything. Changing the password
+  cuts every agent off.
+- **Where its changes go.** Not into the lists, which an upload replaces whole,
+  but beside them in `zetamath.owner_edits`, laid over them as they are read
+  (`src/app/_owner/edits.ts`), so they outlast uploads. Every change is in
+  `zetamath.owner_history` for 180 days with what was there before; `/admin` shows
+  them, undoes them, and cuts an agent off. `scripts/test-edits.mts` checks how a
+  change is read. See
+  `supabase/migrations/20261224000000_agents.sql`; `scripts/test-agents-db.mts`
+  checks it, and `node scripts/test-mcp.mts http://localhost:3000` tries all of it
+  against `next dev`.
+- **The public words.** The home page's are in `src/app/_owner/site.ts` until they
+  are changed over MCP; from then on the database has them, and editing the file
+  does nothing until that change is undone. Pages made the same way are at
+  `/p/<name>`.
 - **Names.** `src/app/_owner/hosts.ts`; each needs to be a domain on the Vercel
   project.
 

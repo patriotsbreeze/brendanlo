@@ -50,8 +50,8 @@ const list = (await call("owner_docs", { p_token: owner })).docs as { name: stri
 assert.deepEqual(list.map((d) => d.name), ["x.json"]);
 
 // Marks.
-assert.deepEqual(await call("owner_mark", { p_token: owner, p_tab: "yc", p_item: "acme-swe-2027", p_status: "applied", p_note: "sent jan 2" }), { ok: true });
-assert.deepEqual(await call("owner_mark", { p_token: owner, p_tab: "yc", p_item: "acme-swe-2027", p_status: "interview" }), { ok: true });
+assert.equal((await call("owner_mark", { p_token: owner, p_tab: "yc", p_item: "acme-swe-2027", p_status: "applied", p_note: "sent jan 2" })).ok, true);
+assert.equal((await call("owner_mark", { p_token: owner, p_tab: "yc", p_item: "acme-swe-2027", p_status: "interview" })).ok, true);
 assert.deepEqual(await call("owner_mark", { p_token: owner, p_tab: "YC", p_item: "a", p_status: "applied" }), { error: "bad_mark" });
 assert.deepEqual(await call("owner_mark", { p_token: owner, p_tab: "yc", p_item: "", p_status: "applied" }), { error: "bad_mark" });
 let marks = (await call("owner_marks", { p_token: owner })).marks as { item: string; status: string; note: string }[];

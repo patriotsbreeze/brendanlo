@@ -1,28 +1,17 @@
 import type { Metadata } from "next";
+import { unstable_rethrow } from "next/navigation";
 import { digest } from "../../_owner/digest";
 import { Gate } from "../../_owner/Gate";
 import { LogOut } from "../../_owner/LogOut";
-import { ownerDocs, siteBase, whoami } from "../../_owner/server";
+import { origin, resourceOf } from "../../_owner/agent/oauth";
+import { CHANGES, ownerAgents, ownerChanges, ownerDocs, siteBase, whoami } from "../../_owner/server";
+import { TABS } from "../../_owner/types";
+import { Agents } from "./_components/Agents";
 import { ROUTES, SECTIONS, SHORT_LINKS, SITE, type Page } from "./_lib/sitemap";
 
 export const metadata: Metadata = { title: { absolute: "admin" } };
 
-const TAB_NAMES: Record<string, string> = {
-  professors: "professors",
-  nasa: "nasa & labs",
-  handshake: "handshake",
-  internships: "internships",
-  quant: "quant",
-  yc: "yc jobs",
-  startups: "startups",
-  programs: "programs",
-  events: "hackathons & comps",
-};
-
-const TAB_PATH: Record<string, string> = {
-  professors: "/opportunities/research",
-  nasa: "/opportunities/research?view=nasa",
-};
+const TAB = new Map<string, (typeof TABS)[number]>(TABS.map((t) => [t.tab, t]));
 
 function PageLink({ page, base }: { page: Page; base: string }) {
   return (
@@ -38,6 +27,20 @@ function PageLink({ page, base }: { page: Page; base: string }) {
 
 const kb = (n: number) => (n < 1024 * 1024 ? `${Math.round(n / 1024)} KB` : `${(n / 1024 / 1024).toFixed(1)} MB`);
 
+/** Null if it can't be had. One part failing mustn't take the rest with it: cutting an
+ * agent off is here, and what it wrote may be what is failing. */
+async function orNull<T>(what: string, get: Promise<T>): Promise<T | null> {
+  try {
+    return await get;
+  } catch (e) {
+    unstable_rethrow(e);
+    console.error(`admin ${what}:`, e);
+    return null;
+  }
+}
+
+const Missing = ({ what }: { what: string }) => <p className="problemNote">couldn&rsquo;t load {what}. reload to try again.</p>;
+
 export default async function AdminPage() {
   const who = await whoami();
   if (who.state !== "owner") {
@@ -47,9 +50,15 @@ export default async function AdminPage() {
       </div>
     );
   }
-  const [d, docs, base] = await Promise.all([digest(30), ownerDocs(), siteBase()]);
+  const [d, docs, base, agents, changes] = await Promise.all([
+    orNull("lists", digest(30)),
+    orNull("files", ownerDocs()),
+    siteBase(),
+    orNull("agents", ownerAgents()),
+    orNull("changes", ownerChanges()),
+  ]);
   const markCounts = new Map<string, number>();
-  for (const m of d.marks) markCounts.set(m.status, (markCounts.get(m.status) ?? 0) + 1);
+  for (const m of d?.marks ?? []) markCounts.set(m.status, (markCounts.get(m.status) ?? 0) + 1);
 
   return (
     <div className="page wide">
@@ -65,20 +74,21 @@ export default async function AdminPage() {
       <main>
         <section className="section">
           <h2>
-            opportunities <small>{d.due.length} due in the next 30 days</small>
+            opportunities {d && <small>{d.due.length} due in the next 30 days</small>}
           </h2>
+          {!d && <Missing what="the lists" />}
           <div className="tiles">
-            {Object.entries(d.counts).map(([tab, n]) => (
-              <a key={tab} className="tile" href={`${base}${TAB_PATH[tab] ?? `/opportunities/${tab}`}`}>
+            {Object.entries(d?.counts ?? {}).map(([tab, n]) => (
+              <a key={tab} className="tile" href={`${base}${TAB.get(tab)?.href ?? `/opportunities/${tab}`}`}>
                 <b>{n}</b>
                 <span>
-                  {TAB_NAMES[tab] ?? tab}
-                  {d.qualified[tab] !== undefined && ` · ${d.qualified[tab]} qualified`}
+                  {TAB.get(tab)?.name ?? tab}
+                  {d?.qualified[tab] !== undefined && ` · ${d.qualified[tab]} qualified`}
                 </span>
               </a>
             ))}
           </div>
-          {d.due.length > 0 && (
+          {d && d.due.length > 0 && (
             <div className="scrollX">
               <table className="table">
                 <thead>
@@ -111,6 +121,15 @@ export default async function AdminPage() {
               marked: {[...markCounts].map(([s, n]) => `${n} ${s}`).join(" · ")}
             </p>
           )}
+        </section>
+
+        <section className="section">
+          <h2>
+            claude <small>what it changed, and whether it still can</small>
+          </h2>
+          {!agents && <Missing what="who is let in" />}
+          {!changes && <Missing what="what has changed" />}
+          <Agents agents={agents} changes={changes ?? []} page={CHANGES} address={resourceOf(origin(null))} />
         </section>
 
         <section className="section">
@@ -178,7 +197,9 @@ export default async function AdminPage() {
           <h2>
             private files <small>supabase owner_docs</small>
           </h2>
-          {docs.length === 0 ? (
+          {!docs ? (
+            <Missing what="the files" />
+          ) : docs.length === 0 ? (
             <p className="muted">none uploaded yet. run scripts/upload-opportunities.mts.</p>
           ) : (
             <table className="table">
