@@ -126,6 +126,11 @@
       background: var(--ink);
       color: #ffffff;
     }
+    /* going back to #healthar, the browser scrolls to that article, which is
+     * in the panel: keep the page where it is */
+    .article {
+      scroll-margin-top: 100vh;
+    }
     .handle:not([hidden]) {
       display: block;
       position: absolute;

@@ -114,7 +114,11 @@ export default function Index({ rows, children }: { rows: number; children: Reac
     const stageOf = (id: string) => document.getElementById(`p-${id}`);
     const rowOf = (id: string) => document.getElementById(`r-${id}`);
     const parse = (hash: string) => {
-      const h = decodeURIComponent(hash.replace(/^#/, "")).replace(/^p-/, "");
+      let h = hash.replace(/^#/, "");
+      try {
+        h = decodeURIComponent(h);
+      } catch {} // a stray % in the address
+      h = h.replace(/^p-/, "");
       return ids.includes(h) ? h : null;
     };
 
@@ -153,7 +157,9 @@ export default function Index({ rows, children }: { rows: number; children: Reac
     }
     // a hash beats memory; memory's stage is a desktop thing (a phone shows
     // every flagship, and a tier-2 one opening far down the page helps no one)
-    const last = !fresh && html.dataset.expLast && ids.includes(html.dataset.expLast) ? html.dataset.expLast : null;
+    // the layout's script only runs on a full load: coming back from the resume, ask mem
+    const want = html.dataset.expLast ?? (window.location.hash ? null : mem.stage);
+    const last = !fresh && want && ids.includes(want) ? want : null;
     let active: string | null = parse(window.location.hash) ?? (wide.matches ? last : null) ?? ids[0];
 
     // ---- the band
@@ -291,12 +297,13 @@ export default function Index({ rows, children }: { rows: number; children: Reac
     if (active && wide.matches && !reduce.matches) api.clips.get(active)?.autoplay();
 
     // Hover holds while something in the stage is mid-use, or while the
-    // keyboard is working inside it.
+    // keyboard is working inside it. (Not on it: a link to a stage that scrolls
+    // puts the focus there.)
     const locked = () => {
       if (api.locks.n > 0) return true;
       const st = active ? stageOf(active) : null;
       const f = document.activeElement;
-      return Boolean(st && f && st.contains(f) && f.matches(":focus-visible"));
+      return Boolean(st && f && f !== st && st.contains(f) && f.matches(":focus-visible"));
     };
 
     // Images: lazy until they might be wanted. The first movement over the

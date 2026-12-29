@@ -27,7 +27,7 @@ export function ResearchBoard({ items, marks }: { items: Professor[]; marks: Mar
       items={items}
       marks={marks}
       id={(t) => t.id}
-      text={(t) => [t.name, t.department, t.title, t.areas.join(" "), t.summary, t.details, t.lab?.name].filter(Boolean).join(" ")}
+      text={(t) => [t.name, UNI_NAME[t.university], t.department, t.title, t.areas.join(" "), t.summary, t.details, t.lab?.name].filter(Boolean).join(" ")}
       filters={[
         {
           key: "university",

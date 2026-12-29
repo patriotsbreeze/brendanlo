@@ -1,5 +1,6 @@
-import { ownerList, ownerMarks, type Mark } from "./server";
-import { daysUntil, DOCS, DONE, newIn, type Club, type Event, type HandshakeJob, type Job, type Money, type Professor, type Program, type Startup } from "./types";
+import { madeLists, overlay } from "./edits";
+import { ownerEdits, ownerList, ownerMarks, type Mark } from "./server";
+import { daysUntil, DOCS, DONE, newIn, type Club, type Event, type HandshakeJob, type Job, type ListItem, type Money, type Professor, type Program, type Startup } from "./types";
 
 /* What the overview and the admin dashboard say about all the lists at once:
  * how many of each, and what is due soon. Owner only, like the lists. */
@@ -15,6 +16,8 @@ export type Due = {
   mark: string | null;
   /** Can apply for sure, by what the page says. */
   sure: boolean;
+  /** Not open to him yet: due only if he marked it. */
+  notYet: boolean;
 };
 
 export type Digest = {
@@ -23,13 +26,14 @@ export type Digest = {
   /** How many of each were added in the last week, to what was there already. */
   fresh: Record<keyof typeof DOCS, number>;
   due: Due[];
-  /** As due, but marked as sent in or skipped: a kept page may need one back. */
+  /** As due, but marked as sent in or skipped, or not yet open to him and not marked:
+   * a kept page may need one back. */
   done: Due[];
   marks: Mark[];
 };
 
 export async function digest(withinDays = 45): Promise<Digest> {
-  const [professors, handshake, internships, quant, yc, startups, events, programs, nasa, uchicago, clubs, marks] = await Promise.all([
+  const [professors, handshake, internships, quant, yc, startups, events, programs, nasa, uchicago, clubs, marks, edits] = await Promise.all([
     ownerList<Professor>(DOCS.professors),
     ownerList<HandshakeJob>(DOCS.handshake),
     ownerList<Job>(DOCS.internships),
@@ -42,15 +46,17 @@ export async function digest(withinDays = 45): Promise<Digest> {
     ownerList<Money>(DOCS.uchicago),
     ownerList<Club>(DOCS.clubs),
     ownerMarks(),
+    ownerEdits(),
   ]);
-  const markOf = new Map(marks.map((m) => [`${m.tab}/${m.item}`, m.status]));
+  const markOf = new Map(marks.filter((m) => m.status !== "none").map((m) => [`${m.tab}/${m.item}`, m.status]));
   const due: Due[] = [];
   const done: Due[] = [];
   const add = (tab: string, id: string, title: string, org: string, deadline: string | null, url: string | null, qualified: string) => {
     const days = daysUntil(deadline);
     if (days === null || days < 0 || days > withinDays) return;
     const mark = markOf.get(`${tab}/${id}`) ?? null;
-    (mark && DONE.has(mark) ? done : due).push({ tab, id, title, org, deadline: deadline as string, days, url, mark, sure: qualified === "yes" });
+    const notYet = qualified === "no";
+    ((mark ? DONE.has(mark) : notYet) ? done : due).push({ tab, id, title, org, deadline: deadline as string, days, url, mark, sure: qualified === "yes", notYet });
   };
   for (const j of handshake) if (!j.applied) add("handshake", j.id, j.title, j.company, j.deadline, j.url, j.qualified);
   for (const [tab, list] of [
@@ -61,9 +67,13 @@ export async function digest(withinDays = 45): Promise<Digest> {
     ["nasa", nasa],
     ["uchicago", uchicago],
   ] as const) {
-    for (const j of list) if (j.qualified !== "no") add(tab, j.id, j.title, j.company, j.deadline, j.url, j.qualified);
+    for (const j of list) add(tab, j.id, j.title, j.company, j.deadline, j.url, j.qualified);
   }
   for (const e of events) add("events", e.id, e.name, e.organizer ?? "", e.deadline, e.applyUrl ?? e.url, e.qualified);
+  // A list made over MCP doesn't say who can apply, so nothing on it is a maybe.
+  for (const l of madeLists(edits)) {
+    for (const t of overlay<ListItem>(l.slug, [], edits)) add(l.slug, t.id, t.title, t.org ?? "", t.deadline, t.url, "yes");
+  }
   due.sort((a, b) => a.days - b.days || a.org.localeCompare(b.org));
   const fresh = (l: { added?: string | null }[]) => l.filter(newIn(l)).length;
   const yes = (l: { qualified: string }[]) => l.filter((j) => j.qualified === "yes").length;
@@ -106,6 +116,6 @@ export async function digest(withinDays = 45): Promise<Digest> {
     },
     due,
     done,
-    marks,
+    marks: marks.filter((m) => m.status !== "none"),
   };
 }

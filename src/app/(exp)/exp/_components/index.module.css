@@ -193,6 +193,11 @@
   display: block;
 }
 
+/* A link to a stage that scrolls focuses it: most of the ring would be cut off. */
+.stage:focus-visible {
+  outline: none;
+}
+
 @media (max-width: 959px) {
   /* Phone: every flagship is open, row and stage one colored block. */
   .item[data-tier="1"] > .stage {
@@ -206,6 +211,15 @@
 
   .stage > * + * {
     margin-top: 24px;
+  }
+
+  /* A link to a stage shows its row too, which has its name. */
+  .stage {
+    scroll-margin-top: 70px;
+  }
+
+  .item[data-tier="1"] > .stage {
+    scroll-margin-top: 110px;
   }
 }
 
@@ -302,10 +316,23 @@
   }
 
   /* The phone stages (and any 3d box): the box takes the height, the bar
-   * sits under it. */
+   * sits under it. In a short window the box keeps 280 px and the stage scrolls. */
   .stage[data-gl] {
-    grid-template-rows: minmax(0, 1fr) auto;
+    grid-template-rows: minmax(280px, 1fr) auto;
     align-content: normal;
+  }
+
+  /* Under 600 px of box (gl.module.css glbox) the pins stack at its bottom:
+   * enough height that they don't land on the step list's button. */
+  @media (max-width: 1199px) {
+    .stage[data-gl] {
+      grid-template-rows: minmax(400px, 1fr) auto;
+    }
+
+    /* healthar: room under its notes for the manikin, or it is drawn tiny */
+    .stage[data-gl][data-stage="healthar"] {
+      grid-template-rows: minmax(560px, 1fr) auto;
+    }
   }
 
   /* The canvas of a phone stage runs out under the bar (gl.module.css
@@ -319,6 +346,11 @@
   .stage[data-whole] {
     grid-template-rows: minmax(0, 1fr);
     align-content: normal;
+  }
+
+  /* sidewalk: no shorter than its map's least height and the strip under it */
+  .stage[data-whole][data-gl] {
+    grid-template-rows: minmax(max-content, 1fr);
   }
 
   /* A paper row with no figure yet (proteus): the page's own paper, so a

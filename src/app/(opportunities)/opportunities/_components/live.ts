@@ -63,6 +63,8 @@ export async function saveMark(tab: string, item: string, before: Mark | undefin
   const run = (tails.get(key) ?? Promise.resolve()).then(async () => {
     const res = await fetch(API, {
       method: "POST",
+      // A note saved as the page closes still gets there.
+      keepalive: true,
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ tab, item, ...change }),
     }).catch(() => null);

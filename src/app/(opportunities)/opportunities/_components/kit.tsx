@@ -1,6 +1,6 @@
 "use client";
 
-import { daysUntil, type Pay, type Qualified, type Requirements } from "../../../_owner/types";
+import { daysUntil, type Qualified, type Requirements } from "../../../_owner/types";
 
 /* Small pieces every tab shows the same way. */
 
@@ -22,17 +22,6 @@ export const mailTo = (address: string) => encodeURIComponent(address).replace("
 /** "2026-12-17" → "Dec 17". */
 export function monthDay(iso: string): string {
   return new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
-}
-
-export function payText(pay: Pay | null, hourly: number | null): string | null {
-  if (pay?.text) return pay.text;
-  if (hourly !== null) return `$${Math.round(hourly)}/hr`;
-  if (pay && (pay.min !== null || pay.max !== null)) {
-    const n = (x: number) => `$${x.toLocaleString("en-US")}`;
-    const range = pay.min !== null && pay.max !== null && pay.min !== pay.max ? `${n(pay.min)}–${n(pay.max)}` : n((pay.max ?? pay.min) as number);
-    return pay.unit ? `${range}/${pay.unit}` : range;
-  }
-  return null;
 }
 
 export function Q({ q, why }: { q: Qualified; why?: string | null }) {
@@ -117,6 +106,10 @@ export function host(url: string): string {
     return url;
   }
 }
+
+/** Its status today: what was open when it was read is closed once its deadline has passed. */
+export const statusNow = (t: { status: string; deadline: string | null }) =>
+  t.status === "open" && (daysUntil(t.deadline) ?? 0) < 0 ? "closed" : t.status;
 
 /** A sortable date: the deadline if it is still ahead, else far away. */
 export function deadlineKey(iso: string | null): number | null {

@@ -510,16 +510,32 @@ export function runShow(front: Front, o: ShowOpts): () => void {
     // the scene shouldn't move when they do).
     const inset = rowsG ? box.querySelector<SVGSVGElement>('svg[role="img"]:not([data-gl-poster])') : null;
     const steps = side?.firstElementChild ?? null;
-    const noteRoom = side?.querySelector("[data-k]") ? 60 : 0;
+    const under = side ? [...side.querySelectorAll<HTMLElement>(":scope > :is([data-k], [data-act], [data-pushpad])")] : [];
+    /** How far right the steps' notes and buttons reach, and how tall the tallest
+     * step's are, measured with every step's shown. */
+    const noteRoom = (): [number, number] => {
+      if (!side?.querySelector("[data-k]")) return [0, 0];
+      let wide = 0;
+      const tall: Record<string, number> = {};
+      for (const el of under) {
+        el.style.display = "grid";
+        const k = el.dataset.k ?? el.dataset.act ?? el.dataset.pushpad!;
+        tall[k] = (tall[k] ?? 0) + el.offsetHeight + 8;
+        wide = Math.max(wide, el.getBoundingClientRect().right);
+        el.style.display = "";
+      }
+      return [wide, Math.max(60, ...Object.values(tall))];
+    };
     let keepKey = "";
     const keep = () => {
       const el = inset ?? (wide.matches ? steps : null);
       const b = box.getBoundingClientRect();
       const r = el?.getBoundingClientRect();
+      const [right, tall] = el && el === steps ? noteRoom() : [0, 0];
       const v =
         !r || r.width < 2
           ? [0, 0, 0, 0]
-          : [r.left - b.left, r.top - b.top, r.width, r.height + (el === steps ? noteRoom : 0)].map(Math.round);
+          : [r.left - b.left, r.top - b.top, Math.max(r.width, right - r.left), r.height + tall].map(Math.round);
       const key = v.join();
       if (key === keepKey) return;
       keepKey = key;

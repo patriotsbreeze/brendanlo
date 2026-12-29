@@ -38,6 +38,18 @@ export type Professor = {
 
 export type Qualified = "yes" | "maybe" | "no";
 export type Pay = { min: number | null; max: number | null; unit: string | null; text: string | null };
+
+/** What it pays, in the page's words if there are any. */
+export function payText(pay: Pay | null, hourly: number | null): string | null {
+  if (pay?.text) return pay.text;
+  if (pay && (pay.min !== null || pay.max !== null)) {
+    const n = (x: number) => `$${x.toLocaleString("en-US")}`;
+    const range = pay.min !== null && pay.max !== null && pay.min !== pay.max ? `${n(pay.min)}–${n(pay.max)}` : n((pay.max ?? pay.min) as number);
+    return pay.unit ? `${range}/${pay.unit}` : range;
+  }
+  return hourly !== null ? `$${Math.round(hourly)}/hr` : null;
+}
+
 export type Requirements = {
   resume: boolean | null;
   coverLetter: boolean | null;

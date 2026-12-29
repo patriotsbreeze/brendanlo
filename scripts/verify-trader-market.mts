@@ -186,7 +186,8 @@ function bruteFair(id: GameId, told: number, shown: number[], history: { quote: 
       const pf = pub.px / pub.p;
       const ins = t.ins[pre.length].get(`${pre.join(",")}|${o.parts[n - 1]}`)!;
       const v = ins.px / ins.p;
-      const did: Trade = v > h.quote.ask ? "buy" : v < h.quote.bid ? "sell" : "none";
+      // A price equal to its value is no trade; the slack is for adding up floats.
+      const did: Trade = v > h.quote.ask + 1e-9 ? "buy" : v < h.quote.bid - 1e-9 ? "sell" : "none";
       if (did !== h.trade) pInf = 0;
       // A hunch uniform on [pf − m, pf + m): the chance it lands past each price.
       const up = Math.min(1, Math.max(0, (pf + m - h.quote.ask) / (2 * m)));
@@ -262,6 +263,12 @@ console.log(`${scenarios} fair values after trades match an independent enumerat
   // Even odds it has seen it: 4/7 informed, so 7 + (4/7)(5.5) + (3/7)(3.5).
   const half = fairValue(g, 0.5, [], [{ quote: { bid: 9.5, ask: 11.5 }, trade: "buy" }]);
   check(near(half, 7 + (4 / 7) * 5.5 + (3 / 7) * 3.5), `three dice, maybe-informed buy at 11.5: fair ${half}`);
+  // Asked exactly what it is worth, the other side passes: 7 + 5 at 12.
+  check(tradeAt(insiderValue(g, [], 5), { bid: 9, ask: 12 }) === "none", "bought at exactly its value");
+  check(tradeAt(insiderValue(g, [], 2), { bid: 9, ask: 12 }) === "none", "sold at exactly its value");
+  // So no trade at 9 at 12 leaves die 3 as 2 to 5: with die 1 a 3, fair is 3 + 3.5 + 3.5.
+  const passed = fairValue(g, 1, [3], [{ quote: { bid: 9, ask: 12 }, trade: "none" }]);
+  check(near(passed, 10), `three dice, informed pass at 9 at 12: fair ${passed}, want 10`);
   // A trade with no information moves nothing.
   check(near(fairValue(g, 0, [4], [{ quote: { bid: 9.5, ask: 11.5 }, trade: "sell" }]), 11), "a noise trade moved fair");
 }

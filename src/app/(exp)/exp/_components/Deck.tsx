@@ -182,6 +182,8 @@ export default function Deck({ cards }: { cards: DeckCard[] }) {
   const onDown = (e: PointerEvent<HTMLDivElement>) => {
     if (!e.isPrimary || e.button !== 0 || reduced()) return;
     const s = m.current;
+    // a finger's drag ends with no click, so the flag can still be up
+    s.dragged = false;
     if (s.dealing) return;
     // a card springing back is caught where it is
     stop();

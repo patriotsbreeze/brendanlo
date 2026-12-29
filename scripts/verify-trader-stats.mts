@@ -96,10 +96,17 @@ assert.equal(median([]), null);
   const s = summary([a, b]);
   assert.deepEqual(
     { ...s, accuracy: undefined },
-    { attempts: 2, questions: 7, right: 5, wrong: 1, skipped: 1, accuracy: undefined, minutes: 7, days: 2 },
+    { attempts: 2, questions: 7, answers: 7, right: 5, wrong: 1, skipped: 1, accuracy: undefined, minutes: 7, days: 2 },
   );
   near(s.accuracy!, 5 / 7, "accuracy counts skips as not right");
   assert.equal(summary([]).accuracy, null);
+  // A market round is one question with three answers.
+  const round = [R("mm.width", 1), W("mm.update", 1), R("mm.risk", 1)];
+  const market = attempt(TODAY, "mm-dice", [...round, ...round]);
+  const m = summary([market, b]);
+  assert.deepEqual([m.questions, m.answers, m.right, m.wrong], [4, 8, 6, 2]);
+  near(m.accuracy!, 6 / 8, "accuracy is over the answers");
+  assert.equal(activity([market]).get(TODAY)?.questions, 2);
 }
 
 // ----------------------------------------------------- periods, exclusion

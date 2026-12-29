@@ -2,7 +2,7 @@
 
 import type { ListItem } from "../../../_owner/types";
 import { Explorer, type Marks } from "./Explorer";
-import { Deadline, deadlineKey, Ext, host, Sources, Tags } from "./kit";
+import { Deadline, deadlineKey, Ext, host, Sources, statusNow, Tags } from "./kit";
 
 export function ListBoard({ name, items, marks }: { name: string; items: ListItem[]; marks: Marks }) {
   return (
@@ -15,7 +15,7 @@ export function ListBoard({ name, items, marks }: { name: string; items: ListIte
       text={(t) => [t.title, t.org, t.summary, t.details, t.amount, t.tags.join(" ")].filter(Boolean).join(" ")}
       filters={[
         { key: "tags", label: "tags", values: (t) => t.tags },
-        { key: "status", label: "status", values: (t) => [t.status], order: ["open", "not-yet-open", "unknown", "closed"] },
+        { key: "status", label: "status", values: (t) => [statusNow(t)], order: ["open", "not-yet-open", "unknown", "closed"] },
       ]}
       sorts={[
         { key: "deadline", label: "deadline (soonest)", value: (t) => deadlineKey(t.deadline) },

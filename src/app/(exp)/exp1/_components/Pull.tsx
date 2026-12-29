@@ -43,9 +43,16 @@ export default function Pull({
     const el = root.current;
     const cv = canvas.current;
     if (!el || !cv || !cap) return;
+    let at = ""; // the section being read, "" for the intro
     const flat = () => {
+      // the page gets much shorter: put the reader back where they were
+      const end = el.getBoundingClientRect().bottom;
+      const linked = document.getElementById(location.hash.slice(1));
+      const to = at ? document.getElementById(at) : linked && Math.abs(linked.getBoundingClientRect().top) < 2 ? linked : null;
       el.dataset.flat = "";
       delete el.dataset.live;
+      if (end < innerHeight / 2) scrollBy(0, el.getBoundingClientRect().bottom - end);
+      else to?.scrollIntoView();
     };
     if (!cap.ok || new URLSearchParams(location.search).get("tier") === "low") return flat();
     let scene: Scene | null = null;
@@ -83,7 +90,8 @@ export default function Pull({
         ? { intro: true, i: 0, hold: 0, go: 0 }
         : { intro: false, i: m.i, hold: Math.min(1, Math.max(0, (y - m.top) / m.hold)), go: last ? 0 : Math.min(1, Math.max(0, past / (m.len - m.hold))) };
       scene?.set(v);
-      const now = v.go > 0.5 ? marks[n + 1].id : m.intro ? "vizweight" : m.id;
+      at = v.go > 0.5 ? marks[n + 1].id : m.intro ? "" : m.id;
+      const now = at || "vizweight";
       if (now !== here) {
         here = now;
         links.forEach((a) => (a.dataset.to === now ? a.setAttribute("aria-current", "true") : a.removeAttribute("aria-current")));

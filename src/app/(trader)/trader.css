@@ -94,11 +94,16 @@ a.card:hover {
   margin: 0 4px 4px 0;
   padding: 0 7px;
   border: 1px solid var(--rule);
-  border-radius: 99px;
+  border-radius: 12px;
   color: var(--ink-muted);
   font-size: 0.75rem;
   line-height: 1.6;
-  white-space: nowrap;
+}
+
+/* A lesson's worked example: a sentence, not a table cell, so it wraps. */
+p.mono {
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .meter {

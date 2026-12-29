@@ -47,6 +47,8 @@ const nextConfig: NextConfig = {
       { source: "/opportunities", has: onOppName, destination: "/", permanent: false },
       { source: `/opportunities/${oppPage}`, has: onOppName, destination: "/:page", permanent: false },
       { source: "/opportunities/list/:name", has: onOppName, destination: "/list/:name", permanent: false },
+      // The resume's old address, for links already out there.
+      { source: "/BrendanLo_Resume.pdf", destination: "/exp/brendan-lo-resume.pdf", permanent: false },
       // brendanlo.dev/opp and /opps are other ways to say /opportunities.
       { source: "/:short(opp|opps)", destination: "/opportunities", permanent: false },
       { source: "/:short(opp|opps)/:rest*", destination: "/opportunities/:rest*", permanent: false },

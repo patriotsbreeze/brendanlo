@@ -45,6 +45,11 @@ bad("internships", a, { requirements: { essay: true } }, /requirements\.essay/);
 bad("internships", a, { pay: { min: "lots" } }, /pay\.min/);
 assert.equal((good("internships", a, { pay: { text: null } }).pay as R).text, null);
 assert.equal(good("internships", a, { pay: { min: 40 } }).hourly, 40);
+// The words go with the numbers they were for, and stay when only a gap is filled.
+assert.equal((good("internships", a, { pay: { min: 40 } }).pay as R).text, null);
+assert.equal((good("internships", a, { pay: { max: 35 } }).pay as R).text, "$30/hr");
+assert.equal((good("internships", a, { pay: { min: 40, text: "$40/hr" } }).pay as R).text, "$40/hr");
+bad("internships", a, { pay: { unit: "monthly" } }, /pay\.unit should be one of hour/);
 
 // Lists of things: every one, or it says which.
 bad("internships", a, { sources: ["https://a.example/x", "their site"] }, /their site/);
@@ -73,6 +78,13 @@ const fund = { id: "f", company: "CCRF", title: "Quad", pay: { min: null, max: n
 assert.equal(good("uchicago", fund, { pay: { text: "$6k" } }).amount, "$6k");
 assert.equal("amount" in good("uchicago", { ...fund, amount: "up to $9k" }, { pay: { text: "$6k" } }), false);
 assert.equal(good("uchicago", fund, { amount: null }).amount, null);
+// New numbers take the most it pays with them, and ask for an amount in words of its own.
+const grant = { ...fund, amount: "$1,000", amountMax: 1000, pay: { min: 1000, max: 1000, unit: "stipend", text: "$1,000 stipend" } };
+bad("uchicago", grant, { pay: { min: 2000, max: 2000 } }, /amount would still say "\$1,000"/);
+const more = good("uchicago", grant, { pay: { min: 2000, max: 2000 }, amount: "$2,000" });
+assert.deepEqual([more.amount, more.amountMax], ["$2,000", 2000]);
+const same = good("uchicago", { ...grant, amount: "$1,000 stipend" }, { pay: { max: 2000 } });
+assert.deepEqual([same.amount, same.amountMax], [null, 2000]);
 assert.equal(over("uchicago", [fund], "f", { amount: null })[0].amount, null);
 const role = handshake({ id: "h", company: "Acme", title: "Intern", notes: "Applied on December 17, 2026." }) as unknown as R;
 assert.equal(role.applied, "2026-12-17");

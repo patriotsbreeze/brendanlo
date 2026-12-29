@@ -51,6 +51,8 @@ const PAGE = 60;
 const FIRST = 5;
 const CHIPS = 14;
 const UNMARKED = "unmarked";
+/** A row can have a note and no status: that is kept as "none". */
+const statusOf = (mark: Mark | undefined) => (mark && mark.status !== "none" ? mark.status : null);
 type Saved = { q: string; on: Record<string, string[]>; sort: string; desc: boolean; hideSkip: boolean };
 
 /** What this browser had last time on a tab, keeping only what still makes sense. */
@@ -126,7 +128,15 @@ export function Explorer<T extends Dated>(p: Props<T>) {
   // Before the first paint, so the list is never seen jumping to it.
   const [linked, setLinked] = useState<string | null>(null);
   useLayoutEffect(() => {
-    const read = () => setLinked(decodeURIComponent(location.hash.slice(1)) || null);
+    const read = () => {
+      let id = location.hash.slice(1);
+      try {
+        id = decodeURIComponent(id);
+      } catch {
+        // A stray "%": take it as it is.
+      }
+      setLinked(id || null);
+    };
     read();
     addEventListener("hashchange", read);
     return () => removeEventListener("hashchange", read);
@@ -139,7 +149,7 @@ export function Explorer<T extends Dated>(p: Props<T>) {
     () => ({
       key: "_mark",
       label: "my status",
-      values: (t: T) => [marks[p.id(t)]?.status ?? UNMARKED],
+      values: (t: T) => [statusOf(marks[p.id(t)]) ?? UNMARKED],
       order: [UNMARKED, ...markOptions(p.tab)],
     }),
     [marks, p],
@@ -400,7 +410,7 @@ const Row = memo(function Row<T>({ tab, t, id, linked, fresh, mark, head, side, 
           <div>{head(t)}</div>
           <div className="cardSide">
             {fresh && <span className="badge new">new</span>}
-            {mark && <span className="badge ink">{mark.status}</span>}
+            {statusOf(mark) && <span className="badge ink">{statusOf(mark)}</span>}
             {side(t)}
           </div>
         </summary>
@@ -430,14 +440,34 @@ function MarkEditor({
   const [draft, setDraft] = useState<string | null>(null);
   const note = draft ?? mark?.note ?? "";
   const status = mark?.status ?? "none";
-  // Leaving the tab takes the box away without a blur: save what was in it.
-  const leave = useRef(() => {});
+  // Being saved, but not known to be: the mark says it already, and goes back if that fails.
+  const sending = useRef<string | null>(null);
+  const keep = async () => {
+    if (draft === null || draft === sending.current) return;
+    if (draft !== (mark?.note ?? "")) {
+      sending.current = draft;
+      const saved = await onSave({ note: draft });
+      if (sending.current === draft) sending.current = null;
+      if (!saved) return;
+    }
+    setDraft((d) => (d === draft ? null : d));
+  };
+  // Leaving the tab takes the box away without a blur, and so does closing or
+  // reloading the page: save what was in it.
+  const leave = useRef(keep);
   useEffect(() => {
-    leave.current = () => {
-      if (draft !== null && draft !== (mark?.note ?? "")) void onSave({ note: draft });
-    };
+    leave.current = keep;
   });
-  useEffect(() => () => leave.current(), []);
+  useEffect(() => {
+    const hidden = () => {
+      if (document.visibilityState === "hidden") void leave.current();
+    };
+    document.addEventListener("visibilitychange", hidden);
+    return () => {
+      document.removeEventListener("visibilitychange", hidden);
+      void leave.current();
+    };
+  }, []);
   return (
     <div className="markRow">
       <label className="muted tiny">
@@ -457,10 +487,7 @@ function MarkEditor({
         value={note}
         maxLength={2000}
         onChange={(e) => setDraft(e.target.value)}
-        onBlur={async () => {
-          if (draft === null) return;
-          if (draft === (mark?.note ?? "") || (await onSave({ note: draft }))) setDraft((d) => (d === draft ? null : d));
-        }}
+        onBlur={() => void keep()}
       />
     </div>
   );

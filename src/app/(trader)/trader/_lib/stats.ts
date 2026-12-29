@@ -47,13 +47,21 @@ export function inSpan(attempts: readonly Attempt[], span: Span, today: string):
 
 // -------------------------------------------------------------- summary
 
+/** Items an attempt has for each question: a market round has three. */
+export const itemsPer = (drill: DrillSpec | null) => (drill?.engine === "market" ? 3 : 1);
+
+/** Questions in an attempt, a market round being one. */
+export const questionsIn = (a: Attempt) => Math.ceil(a.items.length / itemsPer(drillById(a.test)));
+
 export type Summary = {
   attempts: number;
   questions: number;
+  /** One a question, or three a market round: right + wrong + skipped. */
+  answers: number;
   right: number;
   wrong: number;
   skipped: number;
-  /** right / (right + wrong + skipped), or null with no questions. */
+  /** right / answers, or null with none. */
   accuracy: number | null;
   /** From each attempt's seconds. */
   minutes: number;
@@ -63,6 +71,7 @@ export type Summary = {
 
 export function summary(attempts: readonly Attempt[]): Summary {
   let questions = 0;
+  let answers = 0;
   let right = 0;
   let wrong = 0;
   let skipped = 0;
@@ -71,8 +80,9 @@ export function summary(attempts: readonly Attempt[]): Summary {
   for (const a of attempts) {
     days.add(a.day);
     seconds += a.seconds;
+    questions += questionsIn(a);
     for (const [, , outcome] of a.items) {
-      questions++;
+      answers++;
       if (outcome === 1) right++;
       else if (outcome === 0) wrong++;
       else skipped++;
@@ -81,10 +91,11 @@ export function summary(attempts: readonly Attempt[]): Summary {
   return {
     attempts: attempts.length,
     questions,
+    answers,
     right,
     wrong,
     skipped,
-    accuracy: questions ? right / questions : null,
+    accuracy: answers ? right / answers : null,
     minutes: seconds / 60,
     days: days.size,
   };
@@ -619,7 +630,7 @@ export function activity(attempts: readonly Attempt[]): Map<string, DayActivity>
     let d = out.get(a.day);
     if (!d) out.set(a.day, (d = { day: a.day, attempts: 0, questions: 0, minutes: 0 }));
     d.attempts++;
-    d.questions += a.items.length;
+    d.questions += questionsIn(a);
     d.minutes += a.seconds / 60;
   }
   return out;

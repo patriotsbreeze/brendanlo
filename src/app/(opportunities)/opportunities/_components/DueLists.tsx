@@ -12,9 +12,11 @@ function useDue(came: Due[]): Due[] {
   useDay();
   return came
     .flatMap((x) => {
-      const mark = markOf(x.tab, x.id, x.mark);
+      const said = markOf(x.tab, x.id, x.mark);
+      // A note with no status.
+      const mark = said === "none" ? null : said;
       const days = daysUntil(x.deadline) ?? -1;
-      return days < 0 || (mark && DONE.has(mark)) ? [] : [{ ...x, mark, days }];
+      return days < 0 || (mark ? DONE.has(mark) : x.notYet) ? [] : [{ ...x, mark, days }];
     })
     .sort((a, b) => a.days - b.days || a.org.localeCompare(b.org, "en"));
 }

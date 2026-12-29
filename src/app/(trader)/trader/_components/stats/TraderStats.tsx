@@ -159,7 +159,10 @@ export function TraderStats({ preps }: { preps: readonly FirmPrep[] }) {
             <Stat
               label="right"
               value={pct(sum.accuracy)}
-              note={sum.skipped ? `${sum.wrong} wrong, ${sum.skipped} skipped` : `${sum.wrong} wrong`}
+              // A market round is one question but three answers, so say what the wrong ones are out of.
+              note={`${sum.wrong} wrong${sum.skipped ? `, ${sum.skipped} skipped` : ""}${
+                sum.answers > sum.questions ? ` of ${sum.answers} answers` : ""
+              }`}
             />
             <Stat
               label="minutes"

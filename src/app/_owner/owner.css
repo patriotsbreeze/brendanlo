@@ -142,7 +142,7 @@
 
 .docs {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr));
   gap: 16px;
 }
 
@@ -264,11 +264,12 @@
 
 .card {
   border-bottom: 1px solid var(--rule);
+  overflow-wrap: anywhere;
 }
 
 .card > details > summary {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) fit-content(40%);
   gap: 4px 16px;
   padding: 10px 2px;
   cursor: pointer;

@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { EnterForm } from "../../../(zetamath)/zetamath/_components/Account";
 import { useRuns } from "../../../(zetamath)/zetamath/_components/RunsProvider";
 import { useTrader } from "./TraderProvider";
@@ -9,6 +10,7 @@ import { ZetamathLink } from "./TLink";
 export function TraderAccount() {
   const { status: accountStatus, account, logOut } = useRuns();
   const { status, attempts, guests, adoptGuests } = useTrader();
+  const [problem, setProblem] = useState<string | null>(null);
   if (accountStatus === "loading") return <p className="note">loading…</p>;
   if (!account) {
     return (
@@ -54,9 +56,15 @@ export function TraderAccount() {
         change the password, link google, or delete the account on{" "}
         <ZetamathLink href="/zetamath/account">zetamath&rsquo;s account tab</ZetamathLink>.
       </p>
-      <button type="button" className="link" onClick={() => void logOut()}>
+      <button type="button" className="link" onClick={async () => setProblem(await logOut())}>
         log out
       </button>
+      {problem && (
+        <span className="problemNote" role="alert">
+          {" "}
+          {problem}
+        </span>
+      )}
     </div>
   );
 }

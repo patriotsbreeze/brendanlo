@@ -208,18 +208,21 @@ function table(game: Game, depth: number, last: boolean): Sums {
   return t;
 }
 
+/** The average, without the dust of adding up floats: a 12 that came out as
+ * 12.000000000000009 would trade at an ask of 12. */
+const average = (s: { p: number; px: number } | undefined) =>
+  s && s.p > 0 ? Math.round((s.px / s.p) * 1e9) / 1e9 : NaN;
+
 /** E[value | the first parts are `shown`]: fair on public information alone.
  * NaN if `shown` cannot happen. */
 export function publicFair(game: Game, shown: readonly number[]): number {
-  const s = table(game, shown.length, false).get(keyOf(shown, shown.length, null));
-  return s && s.p > 0 ? s.px / s.p : NaN;
+  return average(table(game, shown.length, false).get(keyOf(shown, shown.length, null)));
 }
 
 /** E[value | the first parts are `shown` and the last part is `last`]: what it
  * is worth to a trader who has seen the last part. NaN if it cannot happen. */
 export function insiderValue(game: Game, shown: readonly number[], last: number): number {
-  const s = table(game, shown.length, true).get(keyOf(shown, shown.length, last));
-  return s && s.p > 0 ? s.px / s.p : NaN;
+  return average(table(game, shown.length, true).get(keyOf(shown, shown.length, last)));
 }
 
 /* ---------------------------------------------------------------- trading */

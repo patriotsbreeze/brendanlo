@@ -1,4 +1,4 @@
-import { club, event, handshake, job, list, listItem, money, obj, professor, program, startup, str, type R } from "./coerce.ts";
+import { club, event, handshake, job, list, listItem, money, num, obj, professor, program, startup, str, type R } from "./coerce.ts";
 import type { MadeList, Tab } from "./types.ts";
 
 /* Changes made on the site rather than in the lists: by one of the owner's agents
@@ -35,6 +35,7 @@ export const canMake = (slug: string) => /^[a-z]{3,20}$/.test(slug) && !TAKEN.ha
 // ------------------------------------------------------------------- fields
 
 const TEXT = "text";
+const UNITS = ["hour", "week", "month", "year", "stipend"];
 const DAY = "YYYY-MM-DD or null";
 const STATUS = "open | closed | not-yet-open | unknown";
 const JOB = {
@@ -43,7 +44,7 @@ const JOB = {
   url: "link to the posting or application itself",
   companyUrl: "link",
   category: "swe | ml | ai | research | data | quant-trading | quant-research | quant-dev | hardware | product | other",
-  pay: '{min, max, unit: "hour|week|month|year|stipend", text: "as stated"}',
+  pay: '{min, max, unit: "hour|week|month|year|stipend", text: "as stated. send it too when the numbers change"}',
   locations: '["Chicago, IL"]',
   remote: "remote | hybrid | onsite | unknown",
   term: "e.g. Summer 2027",
@@ -204,7 +205,7 @@ export const fieldsOf = (tab: string) => (Object.hasOwn(FIELDS, tab) ? FIELDS[ta
 
 /** Fields worked out from another, to keep in step with it. */
 const FROM: Record<string, readonly string[]> = {
-  pay: ["hourly", "amount"],
+  pay: ["hourly", "amount", "amountMax"],
   posted: ["postedOn"],
   prestige: ["tier"],
   notes: ["applied"],
@@ -229,6 +230,13 @@ export function checkEdit(tab: string, before: R | null, set: R, id?: string): C
   for (const k of keys) if (before && isObject(before[k]) && isObject(set[k])) whole[k] = { ...before[k], ...set[k] };
   // Said in the pay's words, so it changes with them.
   if (before && "pay" in set && !("amount" in set) && before.amount === obj(before.pay).text) delete whole.amount;
+  // Words for other numbers go, since the site shows the words over the numbers.
+  const was = obj(before?.pay);
+  const said = obj(set.pay);
+  const other = (k: string) => typeof was[k] === "number" && num(said[k]) !== null && num(said[k]) !== was[k];
+  const moved = other("min") || other("max");
+  if (!("text" in said) && moved) obj(whole.pay).text = null;
+  if (before && other("max") && !("amountMax" in set) && before.amountMax === was.max) whole.amountMax = num(said.max);
   if (id) whole.id = id;
   const read = readRow(tab, whole);
   if (!read) {
@@ -237,6 +245,10 @@ export function checkEdit(tab: string, before: R | null, set: R, id?: string): C
   }
 
   const wrong = keys.flatMap((k) => misread(k, known[k], set[k], read[k], (v) => readRow(tab, { ...whole, [k]: v })?.[k]));
+  const unit = obj(read.pay).unit;
+  if (unit && unit !== was.unit && !UNITS.includes(unit as string)) wrong.push(`pay.unit should be one of ${UNITS.join(" | ")}`);
+  // Shown before the pay, and in words of its own, so it can't be worked out.
+  if (moved && str(whole.amount) && !("amount" in set)) wrong.push(`amount would still say "${whole.amount}": send it too`);
   if (wrong.length > 0) return { ok: false, why: wrong.join("; ") };
 
   // Only what was said. The rest is filled in when a row stands alone, and isn't

@@ -1,9 +1,9 @@
 "use client";
 
 import { Fragment } from "react";
-import type { HandshakeJob, Job, Money, Program } from "../../../_owner/types";
+import { payText, type HandshakeJob, type Job, type Money, type Program } from "../../../_owner/types";
 import { Copy, Explorer, type Filter, type Marks, type Sort } from "./Explorer";
-import { cityOf, Deadline, deadlineKey, Ext, host, monthDay, needKeys, needs, payText, Q, Sources, Tags } from "./kit";
+import { cityOf, Deadline, deadlineKey, Ext, host, monthDay, needKeys, needs, Q, Sources, statusNow, Tags } from "./kit";
 
 /* Internships, quant, YC, programs, NASA & labs, Handshake and UChicago money: all jobs, with a
  * few extra columns where a tab has them. */
@@ -43,15 +43,25 @@ function sizeOf(max: number | null | undefined): string {
   return max >= 5000 ? "$5k+" : max >= 2000 ? "$2k-5k" : max >= 500 ? "$500-2k" : "under $500";
 }
 
+/** "Third-year", and "third" where the year comes later: "third- and fourth-years",
+ * "1st to 3rd years". */
+const nth = (words: string) =>
+  new RegExp(`\\b(${words})(?:[-\\s,/–]|to|through|or|and|first|second|third|fourth|penultimate|final|[1-4](?:st|nd|rd|th))*years?\\b`);
+const FIRST = nth("first|1st");
+const SECOND = nth("second|2nd");
+const LATER = nth("third|fourth|3rd|4th|penultimate|final");
+/** "First- through third-years" takes the ones between too. */
+const ACROSS = /\b(first|1st)[-\s]*(years?\s*)?(to|through|–|-)\s*(third|fourth|3rd|4th)/;
+
 /** From what the posting asks for only: qualifiedReason talks about him, and he is
  * a first-year whether or not the role takes them. */
 function yearOf(t: Any): string[] {
   const g = (t.gradYears ?? "").toLowerCase();
   const out: string[] = [];
-  if (/first[- ]year|\b1st\b|freshm|frosh|2030/.test(g)) out.push("first-years");
-  if (/sophomore|second[- ]year|\b2nd\b|2029/.test(g)) out.push("sophomores");
-  if (/all (class )?years|any year|no (class|year) restriction|all undergrad/.test(g)) out.push("all years");
-  if (/junior|senior|2027|2028|penultimate|final[- ]year/.test(g)) out.push("juniors/seniors");
+  if (FIRST.test(g) || /\b1st\b|freshm|frosh|2030/.test(g)) out.push("first-years");
+  if (SECOND.test(g) || ACROSS.test(g) || /sophomore|\b2nd\b|2029/.test(g)) out.push("sophomores");
+  if (/\b(all|any)( undergraduate)?( class)? years?\b|no (class|year|class[- ]year) (restriction|limit)\b(?! (stated|listed|found|on)\b)|\b(all|any)( enrolled| full-time)? undergrad/.test(g)) out.push("all years");
+  if (LATER.test(g) || /junior|senior|2027|2028|penultimate/.test(g)) out.push("juniors/seniors");
   return out.length ? out : ["unstated"];
 }
 
@@ -61,10 +71,12 @@ function citizenshipOf(c: string | null | undefined): string {
   const open = /^open|domestic and international|foreign nationals|non-citizens (at|may)|international students (at|enrolled|may)|no citizenship/i;
   if (open.test(c) && !/not eligible/i.test(c)) return "open to all";
   if (/resident|\bL?PRs?\b/i.test(c)) return "citizens + PR";
+  if (/not required|non-citizens|visa holder|legal status|foreign citizens|clearance positions|\bsome (awards|positions|projects)\b/i.test(c)) return "other";
   return /citizen/i.test(c) ? "US citizens only" : "other";
 }
 
 export function JobBoard({ variant, items, marks }: { variant: Variant; items: Any[]; marks: Marks }) {
+  const orgOf = (t: Any) => (variant === "programs" || variant === "nasa" ? t.host : null) ?? t.company;
   const filters: Filter<Any>[] = [
     {
       key: "qualified",
@@ -78,7 +90,7 @@ export function JobBoard({ variant, items, marks }: { variant: Variant; items: A
     {
       key: "status",
       label: "status",
-      values: (t) => [t.status],
+      values: (t) => [statusNow(t)],
       order: ["open", "not-yet-open", "unknown", "closed"],
     },
   ];
@@ -117,7 +129,7 @@ export function JobBoard({ variant, items, marks }: { variant: Variant; items: A
     variant === "uchicago"
       ? { key: "amount", label: "amount", value: (t) => t.amountMax, desc: true }
       : { key: "pay", label: "pay", value: (t) => t.hourly, desc: true },
-    { key: "company", label: variant === "programs" || variant === "nasa" ? "host" : "company", value: (t) => (t.host ?? t.company).toLowerCase() },
+    { key: "company", label: variant === "programs" || variant === "nasa" ? "host" : "company", value: (t) => orgOf(t).toLowerCase() },
     { key: "posted", label: "newest posted", value: (t) => t.postedOn, desc: true },
     { key: "qualified", label: "best fit first", value: (t) => ({ yes: 0, maybe: 1, no: 2 })[t.qualified] },
   ];
@@ -139,7 +151,7 @@ export function JobBoard({ variant, items, marks }: { variant: Variant; items: A
       head={(t) => (
         <>
           <div className="cardTitle">
-            {t.title} <span className="org">· {variant === "programs" || variant === "nasa" ? (t.host ?? t.company) : t.company}</span>
+            {t.title} <span className="org">· {orgOf(t)}</span>
           </div>
           <div className="cardMeta">
             {t.kind && <span>{words(t.kind)}</span>}

@@ -477,7 +477,8 @@ function DeleteAccount({ password: hasPassword }: { password: boolean }) {
           }}
         >
           <p className="wide">
-            this deletes the account and every run in it for good. nobody can bring them back.
+            this deletes the account for good, with every zetamath run and every trader test in it. nobody can bring
+            them back.
           </p>
           {hasPassword ? (
             <>

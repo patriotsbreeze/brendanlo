@@ -2,7 +2,7 @@
 
 import type { Event } from "../../../_owner/types";
 import { Explorer, type Marks } from "./Explorer";
-import { Deadline, deadlineKey, Ext, Q, Sources } from "./kit";
+import { Deadline, deadlineKey, Ext, Q, Sources, statusNow } from "./kit";
 
 const KINDS: Record<string, string> = { hackathon: "hackathons", "trading-competition": "trading comps", datathon: "datathons" };
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -40,7 +40,7 @@ export function EventBoard({ items, marks }: { items: Event[]; marks: Marks }) {
         },
         { key: "format", label: "format", values: (t) => [t.format], order: ["in-person", "hybrid", "virtual"] },
         { key: "qualified", label: "eligible", values: (t) => [t.qualified], order: ["yes", "maybe", "no"], initial: ["yes", "maybe"] },
-        { key: "status", label: "status", values: (t) => [t.status], order: ["open", "not-yet-open", "unknown", "closed"] },
+        { key: "status", label: "status", values: (t) => [statusNow(t)], order: ["open", "not-yet-open", "unknown", "closed"] },
         { key: "month", label: "when", values: (t) => [monthOf(t)] },
         { key: "apply", label: "application", values: (t) => [t.requirements.application ? "apply first" : t.requirements.application === false ? "open sign-up" : "unknown"] },
       ]}

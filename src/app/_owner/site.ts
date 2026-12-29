@@ -27,7 +27,7 @@ export const HOME: SitePage = {
   aside: "chicago, il",
   description: "brendan lo — 18, cs + math at uchicago. ai/ml (sometimes bio) research, hackathons, and building things.",
   links: [
-    { text: "resume", url: "/BrendanLo_Resume.pdf" },
+    { text: "resume", url: "/exp/brendan-lo-resume.pdf" },
     { text: "linkedin", url: "https://www.linkedin.com/in/brendan-lo-8b0b80247/" },
     { text: "github", url: "https://github.com/patriotsbreeze" },
     { text: "beli", url: "https://beliapp.co/app/brendanlo" },
@@ -94,11 +94,16 @@ export const linkOk = (url: string) =>
 
 export type Bit = string | { text: string; url: string };
 
+/** Where a link typed in text goes: up to its closing bracket, past any pair inside
+ * the address, as Wikipedia's have. */
+export const LINK_TO = String.raw`\]\(((?:[^()\s]|\([^()\s]{0,500}\)){1,500})\)`;
+const LINK = new RegExp(String.raw`\[([^\][]{1,200})${LINK_TO}`, "g");
+
 /** Text split at its [words](url) links. One that may not be a link stays as typed. */
 export function bits(text: string): Bit[] {
   const out: Bit[] = [];
   let at = 0;
-  for (const m of text.matchAll(/\[([^\][]{1,200})\]\(([^()\s]{1,500})\)/g)) {
+  for (const m of text.matchAll(LINK)) {
     if (!linkOk(m[2])) continue;
     if (m.index > at) out.push(text.slice(at, m.index));
     out.push({ text: m[1], url: m[2] });
@@ -117,7 +122,7 @@ export function readPage(v: unknown): { ok: true; page: SitePage } | { ok: false
     for (const k of Object.keys(o)) if (!keys.includes(k)) bad.push(`${where} has no "${k}" (it has ${keys.join(", ")})`);
   };
   const words = (x: unknown, where: string, max: number, needed = false): string | undefined => {
-    if (x === undefined || x === null || x === "") {
+    if (x === undefined || x === null || (typeof x === "string" && x.trim() === "")) {
       if (needed) bad.push(`${where} is missing`);
       return undefined;
     }

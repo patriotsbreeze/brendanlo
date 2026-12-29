@@ -163,9 +163,21 @@ export default function Point({
     } else if (returnTo.current) el.querySelector<HTMLElement>(`[data-go="${returnTo.current}"]`)?.focus({ preventScroll: true });
   }, [open, mode]);
 
+  // no scene: the articles are only on the page now, so a link to one (or the
+  // one that was open) is found here
+  useEffect(() => {
+    const id = mode === "flat" ? (openRef.current ?? hashRef.current()) : null;
+    if (id) document.getElementById(id)?.scrollIntoView();
+  }, [mode]);
+
   // ---- back, forward, escape, and the scene's events
   useEffect(() => {
     const pop = () => show(hashRef.current(), false);
+    // after popstate the browser moves focus off the heading, to the hash's article
+    const hash = () => {
+      const id = root.current!.dataset.live === undefined ? null : openRef.current;
+      if (id) root.current!.querySelector<HTMLElement>(`article[data-id="${id}"] h2`)?.focus({ preventScroll: true });
+    };
     const key = (e: KeyboardEvent) => {
       if (e.key === "Escape" && openRef.current) show(null);
     };
@@ -173,11 +185,13 @@ export default function Point({
     const press = (e: Event) => board.current?.press((e as CustomEvent<PressDetail>).detail.down);
     const el = root.current!;
     addEventListener("popstate", pop);
+    addEventListener("hashchange", hash);
     addEventListener("keydown", key);
     addEventListener("exp1-statuses", st);
     el.addEventListener("exp-press", press);
     return () => {
       removeEventListener("popstate", pop);
+      removeEventListener("hashchange", hash);
       removeEventListener("keydown", key);
       removeEventListener("exp1-statuses", st);
       el.removeEventListener("exp-press", press);

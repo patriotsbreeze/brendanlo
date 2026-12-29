@@ -5,8 +5,8 @@ import { refusalWords } from "../../(zetamath)/zetamath/_lib/accounts";
 import { Refused } from "../../(zetamath)/zetamath/_server/db";
 import type { R } from "../coerce";
 import { canMake, checkEdit, fieldsOf, MADE } from "../edits";
-import { HOME, linkOk, PAGE_NAME, readPage, sitePage } from "../site";
-import { daysUntil, markOptions, newIn } from "../types";
+import { HOME, LINK_TO, linkOk, PAGE_NAME, readPage, sitePage, type SitePage } from "../site";
+import { daysUntil, markOptions, newIn, payText, type Pay } from "../types";
 import { Lists, type Row } from "./data";
 
 /* What the owner's Claude project can do to the site over MCP. It is told about a
@@ -61,7 +61,7 @@ const orgOf = (r: Row) => str(r.company) || str(r.org) || str(r.organizer) || st
 
 function brief(tab: string, r: Row, mark?: { status: string; note: string }) {
   const days = daysUntil(str(r.deadline) || null);
-  const pay = (r.pay as { text?: string } | null)?.text;
+  const pay = payText((r.pay as Pay | undefined) ?? null, typeof r.hourly === "number" ? r.hourly : null);
   const out: Record<string, unknown> = {
     tab,
     id: r.id,
@@ -83,14 +83,22 @@ function brief(tab: string, r: Row, mark?: { status: string; note: string }) {
   return out;
 }
 
-const plain = (s: string) => s.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, " ").trim();
+const plain = (s: string) => s.toLowerCase().normalize("NFKD").replace(/\p{M}+/gu, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+
+/** What is said in a row, not what its fields are called: every row has a transcript
+ * field. One that is just true, as when a transcript is asked for, says its name. */
+function values(v: unknown, field = ""): string {
+  if (typeof v === "object" && v !== null) return Object.entries(v).map(([k, x]) => values(x, Array.isArray(v) ? field : k)).join(" ");
+  if (v === true) return field.replace(/[A-Z]/g, " $&");
+  return typeof v === "string" || typeof v === "number" ? String(v) : "";
+}
 
 /** Everything a row says, to search. Kept with the row: an edit or an upload makes a
  * new one, so it can't go stale. */
 const said = new WeakMap<Row, string>();
 function wordsOf(row: Row): string {
   let all = said.get(row);
-  if (all === undefined) said.set(row, (all = plain(JSON.stringify(row))));
+  if (all === undefined) said.set(row, (all = plain(values(row))));
   return all;
 }
 
@@ -210,7 +218,7 @@ function listTools(server: McpServer, lists: Lists) {
           for (const r of rows) {
             const m = marks.get(`${t.tab}/${r.id}`);
             const left = daysUntil(str(r.deadline) || null);
-            const over = m && !["interested", "applying", "approved", "went", "building"].includes(m.status);
+            const over = m && !["none", "interested", "applying", "approved", "went", "building"].includes(m.status);
             if (left !== null && left >= 0 && left <= dueWithinDays && !over && r.qualified !== "no" && !r.applied) due.push(brief(t.tab, r, m));
           }
           const dated = rows.map((r) => ({ added: str(r.added) || null }));
@@ -223,7 +231,7 @@ function listTools(server: McpServer, lists: Lists) {
         });
         due.sort((a, b) => (a.daysLeft as number) - (b.daysLeft as number));
         const marked: Record<string, number> = {};
-        for (const m of marks.values()) marked[m.status] = (marked[m.status] ?? 0) + 1;
+        for (const m of marks.values()) if (m.status !== "none") marked[m.status] = (marked[m.status] ?? 0) + 1;
         return { lists: counts, due: due.slice(0, 60), dueNotShown: Math.max(0, due.length - 60) || undefined, marked };
       }),
   );
@@ -256,7 +264,9 @@ function listTools(server: McpServer, lists: Lists) {
         const read = await Promise.all(tabs.map(({ tab }) => need(lists, tab)));
         for (const [i, { tab }] of tabs.entries()) {
           for (const row of read[i]) {
-            const mark = marks.get(`${tab}/${row.id}`)?.status;
+            const set = marks.get(`${tab}/${row.id}`)?.status;
+            // A note with no status.
+            const mark = set === "none" ? undefined : set;
             if (q.qualified && row.qualified !== q.qualified) continue;
             if (q.mark === "any" ? !mark : q.mark === "none" ? mark : q.mark && mark !== q.mark) continue;
             if (q.kind && ![row.kind, row.category, row.programType].includes(q.kind)) continue;
@@ -371,11 +381,13 @@ function listTools(server: McpServer, lists: Lists) {
           const row = { ...read.patch, id: read.id } as Row;
           if (gone.has(read.id)) return { row: name, problem: `was taken off this list before, as ${read.id}. restore_items puts it back if that was wrong.` };
           const twin = pagesOf(tab, row).map((p) => byPage.get(p)).find(Boolean) ?? byName.get(nameOf(tab, row));
-          if (ids.has(read.id)) return { row: name, problem: `already listed as ${tab}/${read.id}. use update_items.` };
+          // An id is made from the name, so a different one by the same name needs another.
+          if (allowSimilar && item.id === undefined) for (let n = 2; ids.has(row.id) || gone.has(row.id); n++) row.id = `${read.id}-${n}`;
+          if (ids.has(row.id)) return { row: name, problem: `already listed as ${tab}/${row.id}. use update_items, or allowSimilar and no id if it is a different one.` };
           if (twin && !allowSimilar) return { row: name, problem: `looks like ${twin}, already listed. use update_items, or allowSimilar if it is a different one.` };
-          ids.add(read.id);
+          ids.add(row.id);
           learn(tab, row);
-          ready.push({ at, id: read.id, patch: read.patch });
+          ready.push({ at, id: row.id, patch: read.patch });
           return null;
         });
         await each(ready, async ({ at, id, patch }) => {
@@ -569,11 +581,14 @@ function pageTools(server: McpServer, lists: Lists) {
     ({ page, set, why }) =>
       answer(async () => {
         if (!PAGE_NAME.test(page)) throw new No("a page's name is up to 40 lowercase letters, numbers and dashes.");
-        const checked = readPage({ ...((await read(page)) ?? {}), ...set });
+        const there = await sitePage(page);
+        const checked = readPage({ ...(there ?? (page === "home" ? HOME : {})), ...set });
         if (!checked.ok) throw new No(checked.why);
         // A link typed inside the text that won't be one.
-        const dead = [...JSON.stringify(checked.page).matchAll(/\]\(([^()\s]{1,500})\)/g)].map((m) => m[1]).filter((u) => !linkOk(u));
-        const { change } = await lists.edit("site", page, checked.page, { hidden: false, replace: true, why });
+        const dead = [...JSON.stringify(checked.page).matchAll(new RegExp(LINK_TO, "g"))].map((m) => m[1]).filter((u) => !linkOk(u));
+        // Over a page that is there, only the parts given: another may be changing the rest.
+        const parts = there ? Object.fromEntries(Object.keys(set).map((k) => [k, checked.page[k as keyof SitePage] ?? null])) : { ...checked.page };
+        const { change } = await lists.edit("site", page, parts, { hidden: false, replace: !there, why });
         freshen(page);
         return { saved: page, at: addressOf(page), change, notLinks: dead.length > 0 ? dead : undefined };
       }),

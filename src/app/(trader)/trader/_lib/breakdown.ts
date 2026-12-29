@@ -12,6 +12,7 @@ import {
   drillHref,
   isSlow,
   isWeak,
+  itemsPer,
   learnHref,
   median,
   paceMs,
@@ -189,9 +190,6 @@ export const attemptsAt = (attempts: readonly Attempt[], test: string) =>
   counted(attempts)
     .filter((a) => a.test === test)
     .sort((a, b) => a.at - b.at || (a.id < b.id ? -1 : 1));
-
-/** Items an attempt has for each question: a market round has three. */
-export const itemsPer = (drill: DrillSpec) => (drill.engine === "market" ? 3 : 1);
 
 /** The answers an attempt really gave a question to. A market game stores three
  * −1s for each round the clock ended before (market.ts summarize), and a round

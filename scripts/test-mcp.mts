@@ -118,6 +118,13 @@ assert.match(odd.problem ?? "", /no such field: colour/);
 const id = added.added as string;
 assert.match((await tool<Results>("add_items", { tab: "quant", why, items: [{ ...row, url: `https://www.${tag}.example/jobs/1/` }] })).results[0].problem ?? "", new RegExp(`internships/${id}`));
 
+// A second one by the same name, if it is said to be; and what is in a row, not what its fields are called.
+const other = (await tool<Results>("add_items", { tab: "internships", why, allowSimilar: true, items: [{ ...row, url: `https://${tag}.example/jobs/2`, notes: `flat${tag}` }] })).results[0];
+assert.equal(other.added, `${id}-2`, other.problem);
+assert.equal((await tool("search_items", { query: `flat${tag}` })).found, 1);
+assert.equal((await tool("search_items", { query: `${tag} postedOn` })).found, 0);
+await tool("remove_items", { tab: "internships", ids: [other.added], why });
+
 const changed = await tool<Results>("update_items", { tab: "internships", why, items: [{ id, set: { deadline: "2027-03-01", requirements: { resume: true } } }, { id: "nope", set: { title: "x" } }] });
 assert.ok(changed.results[0].change && changed.results[1].problem);
 assert.match((await tool<Results>("update_items", { tab: "internships", why, items: [{ id, set: { deadline: "soon" } }] })).results[0].problem ?? "", /deadline/);
@@ -157,10 +164,12 @@ await tool("restore_items", { tab: "internships", ids: [id], why });
 assert.equal((await get()).company, company);
 
 assert.match((await tool("save_list", { slug: "admin", title: "x", why })).problem ?? "", /taken/);
+const soon = new Date(Date.now() + 5 * 86_400_000).toISOString().slice(0, 10);
 await tool("save_list", { slug: "scholarships", title: "scholarships", about: "money for school", why });
-assert.ok((await tool<Results>("add_items", { tab: "scholarships", why, items: [{ title: `Scholarship ${tag}`, org: "Someone", amount: "$1,000", summary: "for math", deadline: "2027-01-15" }] })).results[0].added);
+assert.ok((await tool<Results>("add_items", { tab: "scholarships", why, items: [{ title: `Scholarship ${tag}`, org: "Someone", amount: "$1,000", summary: "for math", deadline: soon }] })).results[0].added);
 const list = await (await fetch(`${SITE}/opportunities/list/scholarships`, { headers: { cookie } })).text();
 has(list, new RegExp(`Scholarship ${tag}`));
+for (const at of ["/opportunities", "/admin"]) has(await (await fetch(`${SITE}${at}`, { headers: { cookie } })).text(), new RegExp(`Scholarship ${tag}`));
 has(await (await fetch(`${SITE}/opportunities/internships`, { headers: { cookie } })).text(), new RegExp(company));
 has(await (await fetch(`${SITE}/opportunities/internships`)).text(), new RegExp(company), false);
 
@@ -177,10 +186,16 @@ has(now, /<a href="https:\/\/example\.com"[^>]*>a link<\/a>/);
 has(now, /href="javascript|<b>x<\/b>/, false);
 assert.ok(now.includes("agi will be reached"), "what wasn't given stays");
 assert.match((await tool("save_page", { page: "home", why, set: { links: [{ text: "x", url: "javascript:alert(1)" }] } })).problem ?? "", /should start with/);
+// A blank title can't be read back, so it isn't saved; and what was there stays.
+assert.match((await tool("save_page", { page: "home", why, set: { sections: [{ title: " ", text: "x" }] } })).problem ?? "", /section 1 title is missing/);
+has(await front(), /hello from a test/);
 await tool("undo_change", { change: saved.change });
 has(await front(), /cs \+ math @ uchicago/);
-await tool("save_page", { page: "now", why, set: { name: "now", intro: "what i'm doing now", sections: [{ title: "school", points: ["math", { text: "cs", points: ["os"] }] }] } });
-has(await (await fetch(`${SITE}/p/now`)).text(), /doing now/);
+await tool("save_page", { page: "now", why, set: { name: "now", intro: "what i'm doing now, [go](https://en.wikipedia.org/wiki/Go_(game))", sections: [{ title: "school", points: ["math", { text: "cs", points: ["os"] }] }] } });
+has(await (await fetch(`${SITE}/p/now`)).text(), /doing now, <a href="https:\/\/en\.wikipedia\.org\/wiki\/Go_\(game\)"/);
+await Promise.all([{ aside: "one" }, { description: "two" }].map((set) => tool("save_page", { page: "now", why, set })));
+const both = (await tool<{ says: Json }>("get_page", { page: "now" })).says;
+assert.deepEqual([both.aside, both.description, both.name], ["one", "two", "now"]);
 assert.equal((await fetch(`${SITE}/p/nothing`)).status, 404);
 await tool("remove_page", { page: "now", why });
 assert.equal((await fetch(`${SITE}/p/now`)).status, 404);
