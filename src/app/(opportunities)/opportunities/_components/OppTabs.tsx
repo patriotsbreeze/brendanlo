@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { canonicalOpp, shortenOpp } from "../../../_owner/hosts";
 import { askedAhead, OLink, useOppHost } from "../../../_owner/OLink";
 import { recheck } from "./live";
@@ -20,6 +20,8 @@ const TABS = [
   ["/opportunities/startups", "startups"],
   ["/opportunities/research", "research"],
 ] as const;
+
+const saving = () => (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData === true;
 
 /** One request for this page answered, or given up on: a kept page asks for nothing. */
 function answered(href: string) {
@@ -45,7 +47,7 @@ function useWarm(hrefs: string[], version: string) {
   const short = useOppHost();
   const all = hrefs.map((h) => (short ? shortenOpp(h) : h)).join(" ");
   useEffect(() => {
-    if ((navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData) return;
+    if (saving()) return;
     askedAhead.clear();
     let off = false;
     const timer = setTimeout(async () => {
@@ -62,6 +64,20 @@ function useWarm(hrefs: string[], version: string) {
       clearTimeout(timer);
     };
   }, [all, version, router]);
+
+  // The page it opened on was on the screen but isn't kept, and asking for it while
+  // it is there does nothing: ask once it has been left.
+  const path = usePathname();
+  const first = useRef(path);
+  useEffect(() => {
+    const href = first.current;
+    if (path === href || askedAhead.has(href) || saving()) return;
+    const timer = setTimeout(() => {
+      askedAhead.add(href);
+      router.prefetch(href, { kind: "full" as never });
+    }, 200);
+    return () => clearTimeout(timer);
+  }, [path, router]);
 }
 
 export function OppTabs({ made, version }: { made: MadeList[]; version: string }) {
