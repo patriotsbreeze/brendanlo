@@ -1,7 +1,8 @@
 "use client";
 
-import { memo, useCallback, useDeferredValue, useEffect, useMemo, useState, type ReactNode } from "react";
-import { dayNow, markOptions, newIn } from "../../../_owner/types";
+import { memo, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { markOptions, newIn } from "../../../_owner/types";
+import { marksOf, saveMark as save, useDay, useMarksVersion, type Mark, type Marks } from "./live";
 
 /* One list with search, filters, sorting and the owner's marks: every tab is one
  * of these with its own columns. Filters are chips: any of a group's chips
@@ -26,7 +27,7 @@ export type Sort<T> = {
   desc?: boolean;
 };
 
-export type Marks = Record<string, { status: string; note: string }>;
+export type { Marks };
 
 type Dated = { added?: string | null };
 
@@ -52,13 +53,23 @@ const CHIPS = 14;
 const UNMARKED = "unmarked";
 type Saved = { q: string; on: Record<string, string[]>; sort: string; desc: boolean; hideSkip: boolean };
 
-function load(tab: string): Partial<Saved> {
+/** What this browser had last time on a tab, keeping only what still makes sense. */
+function load(tab: string, sorts: readonly { key: string }[]): Partial<Saved> {
   try {
-    return JSON.parse(localStorage.getItem(`opp.${tab}`) ?? "{}") as Partial<Saved>;
+    const s = JSON.parse(localStorage.getItem(`opp.${tab}`) ?? "{}") as Partial<Saved>;
+    return {
+      ...(typeof s.q === "string" && { q: s.q }),
+      ...(s.on && typeof s.on === "object" && { on: s.on }),
+      ...(typeof s.sort === "string" && (s.sort === "_added" || sorts.some((x) => x.key === s.sort)) && { sort: s.sort }),
+      ...(typeof s.desc === "boolean" && { desc: s.desc }),
+      ...(typeof s.hideSkip === "boolean" && { hideSkip: s.hideSkip }),
+    };
   } catch {
     return {};
   }
 }
+
+const never = () => () => {};
 
 function store(tab: string, s: Saved) {
   try {
@@ -66,22 +77,6 @@ function store(tab: string, s: Saved) {
   } catch {
     // Private window: forget it.
   }
-}
-
-/** Marks saved since this page was loaded, by tab/item; null once cleared. Going
- * Back shows a tab with the marks it first came with, and editing one of those
- * would save its old note over the new one. */
-const saved = new Map<string, Marks[string] | null>();
-
-function withSaved(tab: string, marks: Marks): Marks {
-  const next = { ...marks };
-  for (const [key, mark] of saved) {
-    if (!key.startsWith(`${tab}/`)) continue;
-    const item = key.slice(tab.length + 1);
-    if (mark) next[item] = mark;
-    else delete next[item];
-  }
-  return next;
 }
 
 function compare(a: number | string | null | undefined, b: number | string | null | undefined, desc: boolean) {
@@ -93,34 +88,44 @@ function compare(a: number | string | null | undefined, b: number | string | nul
 }
 
 export function Explorer<T extends Dated>(p: Props<T>) {
-  const [q, setQ] = useState("");
+  // Arriving by a tab click the saved filters are there from the first draw. Only a
+  // page the server drew has to start as the server had it, and then change.
+  const drawn = useSyncExternalStore(never, () => false, () => true);
+  const [first] = useState(() => (drawn ? null : load(p.tab, p.sorts)));
+  const [q, setQ] = useState(first?.q ?? "");
   const [on, setOn] = useState<Record<string, string[]>>(() =>
-    Object.fromEntries(p.filters.filter((f) => f.initial).map((f) => [f.key, [...(f.initial ?? [])]])),
+    first?.on ?? Object.fromEntries(p.filters.filter((f) => f.initial).map((f) => [f.key, [...(f.initial ?? [])]])),
   );
-  const [sort, setSort] = useState(p.sorts[0]?.key ?? "");
-  const [desc, setDesc] = useState(p.sorts[0]?.desc ?? false);
-  const [hideSkip, setHideSkip] = useState(true);
+  const [sort, setSort] = useState(first?.sort ?? p.sorts[0]?.key ?? "");
+  const [desc, setDesc] = useState(first?.desc ?? p.sorts[0]?.desc ?? false);
+  const [hideSkip, setHideSkip] = useState(first?.hideSkip ?? true);
   const [shown, setShown] = useState(PAGE);
-  const [marks, setMarks] = useState<Marks>(() => withSaved(p.tab, p.marks));
-  const [ready, setReady] = useState(false);
+  const heard = useMarksVersion();
+  const marks = useMemo(() => {
+    void heard;
+    return marksOf(p.tab, p.marks);
+  }, [heard, p.tab, p.marks]);
+  const [ready, setReady] = useState(first !== null);
   const [wide, setWide] = useState<Record<string, boolean>>({});
 
-  // What this browser had last time, once hydrated.
+  // The same once hydrated, for a page the server drew.
   useEffect(() => {
-    const s = load(p.tab);
-    if (typeof s.q === "string") setQ(s.q);
-    if (s.on && typeof s.on === "object") setOn(s.on);
-    if (typeof s.sort === "string" && (s.sort === "_added" || p.sorts.some((x) => x.key === s.sort))) setSort(s.sort);
-    if (typeof s.desc === "boolean") setDesc(s.desc);
-    if (typeof s.hideSkip === "boolean") setHideSkip(s.hideSkip);
+    if (first) return;
+    const s = load(p.tab, p.sorts);
+    if (s.q !== undefined) setQ(s.q);
+    if (s.on) setOn(s.on);
+    if (s.sort !== undefined) setSort(s.sort);
+    if (s.desc !== undefined) setDesc(s.desc);
+    if (s.hideSkip !== undefined) setHideSkip(s.hideSkip);
     setReady(true);
     // Once per tab.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [p.tab]);
 
   // Opened from "due soon" or an agent's link: that row, whatever the filters are.
+  // Before the first paint, so the list is never seen jumping to it.
   const [linked, setLinked] = useState<string | null>(null);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const read = () => setLinked(decodeURIComponent(location.hash.slice(1)) || null);
     read();
     addEventListener("hashchange", read);
@@ -153,11 +158,11 @@ export function Explorer<T extends Dated>(p: Props<T>) {
 
   // What the list is drawn from. It lags the controls when a redraw is slow, so
   // typing and chips never wait for it.
-  const now = useMemo(() => ({ q, on, sort, desc, hideSkip, linked, shown }), [q, on, sort, desc, hideSkip, linked, shown]);
+  const now = useMemo(() => ({ q, on, sort, desc, hideSkip, shown }), [q, on, sort, desc, hideSkip, shown]);
   const view = useDeferredValue(now);
-  useEffect(() => {
-    if (view.linked !== null) document.getElementById(view.linked)?.scrollIntoView({ block: "center" });
-  }, [view.linked]);
+  useLayoutEffect(() => {
+    if (linked !== null) document.getElementById(linked)?.scrollIntoView({ block: "center" });
+  }, [linked]);
 
   // Everything a filter, a search or a sort asks of a row, worked out once a day:
   // "due in 3 days" is one of them.
@@ -189,7 +194,7 @@ export function Explorer<T extends Dated>(p: Props<T>) {
   // that fails a single group counts in that group only, which is what its chips
   // would give if pressed.
   const { list, chips } = useMemo(() => {
-    const { on, hideSkip, linked } = view;
+    const { on, hideSkip } = view;
     const target = linked === null ? -1 : items.findIndex((t) => idOf(t) === linked);
     const wants = filters.map((f) => (on[f.key]?.length ? on[f.key] : null));
     const counts = filters.map(() => new Map<string, number>());
@@ -229,7 +234,7 @@ export function Explorer<T extends Dated>(p: Props<T>) {
       return { f, values: vals, counts: c };
     });
     return { list, chips };
-  }, [view, items, idOf, filters, values, hays, words, order, marks]);
+  }, [view, linked, items, idOf, filters, values, hays, words, order, marks]);
 
   /** Looking for something else now: the row it was opened at goes back in line. */
   const moveOn = () => {
@@ -246,27 +251,10 @@ export function Explorer<T extends Dated>(p: Props<T>) {
   };
 
   const tab = p.tab;
-  const saveMark = useCallback(async (item: string, before: Marks[string] | undefined, status: string, note: string) => {
-    const after = status === "none" && !note ? null : { status, note };
-    const show = (mark: Marks[string] | null | undefined) =>
-      setMarks((m) => {
-        const next = { ...m };
-        if (mark) next[item] = mark;
-        else delete next[item];
-        return next;
-      });
-    show(after);
-    const res = await fetch("/opportunities/api/marks", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ tab, item, status, note }),
-    }).catch(() => null);
-    if (res?.ok) {
-      saved.set(`${tab}/${item}`, after);
-    } else {
-      show(before);
-      alert("couldn't save that mark. try again.");
-    }
+  const saveMark = useCallback(async (item: string, before: Mark | undefined, change: Partial<Mark>) => {
+    const ok = await save(tab, item, before, change);
+    if (!ok) alert("couldn't save that mark. try again.");
+    return ok;
   }, [tab]);
 
   const active = Object.values(on).some((v) => v.length > 0) || q !== "";
@@ -371,7 +359,7 @@ export function Explorer<T extends Dated>(p: Props<T>) {
           {list.slice(0, view.shown).map((t) => {
             const id = idOf(t);
             return (
-              <Row key={id} day={day} tab={tab} t={t} id={id} linked={id === view.linked} fresh={someNew && isNew(t)} mark={marks[id]} head={p.head} side={p.side} body={p.body} onSave={saveMark} />
+              <Row key={id} day={day} tab={tab} t={t} id={id} linked={id === linked} fresh={someNew && isNew(t)} mark={marks[id]} head={p.head} side={p.side} body={p.body} onSave={saveMark} />
             );
           })}
         </ul>
@@ -399,7 +387,7 @@ type RowProps<T> = {
   head: (t: T) => ReactNode;
   side: (t: T) => ReactNode;
   body: (t: T) => ReactNode;
-  onSave: (item: string, before: Marks[string] | undefined, status: string, note: string) => void;
+  onSave: (item: string, before: Mark | undefined, change: Partial<Mark>) => Promise<boolean>;
 };
 
 /** One row. Drawn again only when something about it changes. */
@@ -420,7 +408,7 @@ const Row = memo(function Row<T>({ tab, t, id, linked, fresh, mark, head, side, 
           {full && (
             <>
               {body(t)}
-              <MarkEditor tab={tab} mark={mark} onSave={(st, note) => onSave(id, mark, st, note)} />
+              <MarkEditor tab={tab} mark={mark} onSave={(change) => onSave(id, mark, change)} />
             </>
           )}
         </div>
@@ -429,24 +417,6 @@ const Row = memo(function Row<T>({ tab, t, id, linked, fresh, mark, head, side, 
   );
 }) as <T>(p: RowProps<T>) => ReactNode;
 
-/** Today, noticed within a minute of midnight. */
-function useDay(): string {
-  const [day, setDay] = useState(() => dayNow());
-  useEffect(() => {
-    const look = () => setDay(dayNow());
-    // And while it stays in front.
-    const every = setInterval(look, 60_000);
-    addEventListener("focus", look);
-    document.addEventListener("visibilitychange", look);
-    return () => {
-      clearInterval(every);
-      removeEventListener("focus", look);
-      document.removeEventListener("visibilitychange", look);
-    };
-  }, []);
-  return day;
-}
-
 function MarkEditor({
   tab,
   mark,
@@ -454,15 +424,25 @@ function MarkEditor({
 }: {
   tab: string;
   mark: { status: string; note: string } | undefined;
-  onSave: (status: string, note: string) => void;
+  onSave: (change: Partial<Mark>) => Promise<boolean>;
 }) {
-  const [note, setNote] = useState(mark?.note ?? "");
+  // Only what has been typed and not saved: otherwise the box says what the mark does.
+  const [draft, setDraft] = useState<string | null>(null);
+  const note = draft ?? mark?.note ?? "";
   const status = mark?.status ?? "none";
+  // Leaving the tab takes the box away without a blur: save what was in it.
+  const leave = useRef(() => {});
+  useEffect(() => {
+    leave.current = () => {
+      if (draft !== null && draft !== (mark?.note ?? "")) void onSave({ note: draft });
+    };
+  });
+  useEffect(() => () => leave.current(), []);
   return (
     <div className="markRow">
       <label className="muted tiny">
         my status{" "}
-        <select value={status} onChange={(e) => onSave(e.target.value, note)}>
+        <select value={status} onChange={(e) => void onSave({ status: e.target.value })}>
           <option value="none">—</option>
           {markOptions(tab).map((m) => (
             <option key={m} value={m}>
@@ -476,9 +456,10 @@ function MarkEditor({
         placeholder="note (saved when you leave the box)"
         value={note}
         maxLength={2000}
-        onChange={(e) => setNote(e.target.value)}
-        onBlur={() => {
-          if (note !== (mark?.note ?? "")) onSave(status === "none" && note ? "interested" : status, note);
+        onChange={(e) => setDraft(e.target.value)}
+        onBlur={async () => {
+          if (draft === null) return;
+          if (draft === (mark?.note ?? "") || (await onSave({ note: draft }))) setDraft((d) => (d === draft ? null : d));
         }}
       />
     </div>

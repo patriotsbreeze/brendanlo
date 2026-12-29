@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
-import { digest, type Due } from "../../_owner/digest";
+import { digest } from "../../_owner/digest";
 import { OLink } from "../../_owner/OLink";
 import { isOwner, ownerMade, quietly } from "../../_owner/server";
 import { token } from "../../(zetamath)/zetamath/_server/session";
 import { TABS } from "../../_owner/types";
-import { DueTable } from "./_components/DueTable";
+import { DueCount, DueLists } from "./_components/DueLists";
 
 export const metadata: Metadata = { title: { absolute: "opportunities" } };
 
@@ -13,15 +13,12 @@ export default async function Page() {
   const asked = quietly(Promise.all([digest(45), ownerMade()]));
   if (!(await isOwner())) return null;
   const [d, made] = await asked;
-  // Handshake has hundreds, which would bury the rest: it has a tab for that.
-  const now = (x: Due) => x.mark !== null || (x.sure && x.tab !== "handshake" && x.days <= 21);
-  const first = d.due.filter(now);
-  const rest = d.due.filter((x) => !now(x));
+  const due = [...d.due, ...d.done];
   return (
     <>
       <section className="section">
         <h2>
-          everything <small>{d.due.length} due in the next 45 days</small>
+          everything <small><DueCount due={due} /> due in the next 45 days</small>
         </h2>
         <div className="tiles">
           {TABS.map(({ tab, name, href }) => (
@@ -43,22 +40,7 @@ export default async function Page() {
         </div>
       </section>
 
-      {first.length > 0 && (
-        <section className="section">
-          <h2>
-            due soon <small>the next three weeks, and anything you marked</small>
-          </h2>
-          <DueTable due={first} />
-        </section>
-      )}
-      {rest.length > 0 && (
-        <details className="section">
-          <summary className="muted">
-            {rest.length} more due in the next 45 days: handshake&rsquo;s, the maybes, and later ones
-          </summary>
-          <DueTable due={rest} />
-        </details>
-      )}
+      <DueLists due={due} />
 
       <section className="section">
         <h2>resume &amp; transcript</h2>

@@ -317,3 +317,6 @@ export const MARKS = {
 
 export const markOptions = (tab: string): readonly string[] =>
   (Object.hasOwn(MARKS, tab) ? (MARKS as Record<string, readonly string[]>)[tab] : MARKS.default);
+
+/** Marks that mean it has been sent in, or won't be: nothing left to be due. */
+export const DONE: ReadonlySet<string> = new Set(["skip", "applied", "oa", "interview", "offer", "rejected", "accepted", "going", "won", "joined"]);

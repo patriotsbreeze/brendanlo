@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { readdir, readFile, stat } from "node:fs/promises";
 import { headers } from "next/headers";
 import path from "node:path";
@@ -36,7 +37,13 @@ export const whoami = cache(async (): Promise<Who> => {
   }
 });
 
-export const isOwner = async () => (await whoami()).state === "owner";
+/** Throws when that can't be known: an empty page would say there is nothing here,
+ * and the browser may keep it. */
+export const isOwner = async () => {
+  const { state } = await whoami();
+  if (state === "down") throw new Error("owner: can't tell who this is");
+  return state === "owner";
+};
 
 /** Something asked for alongside whoami() rather than after it. The database refuses
  * it to anyone else, and then nobody waits for it: that isn't an error. Whoever does
@@ -94,6 +101,12 @@ export async function rowsFor(t: string | null, name: string, docs: Promise<DocI
   const rows = Array.isArray(v) ? (v as { id: string }[]) : [];
   if (doc) kept.set(name, { at: doc.updated_at, rows });
   return rows;
+}
+
+/** Changes whenever a list is uploaded or edited. */
+export async function listsVersion(): Promise<string> {
+  const [docs, edits] = await Promise.all([ownerDocs(), ownerEdits()]);
+  return createHash("sha1").update(JSON.stringify([docs.map((d) => [d.name, d.updated_at]), edits])).digest("base64url");
 }
 
 /** A private JSON list with the edits laid over it, or [] if it has not been made yet. */

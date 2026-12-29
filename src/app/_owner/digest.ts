@@ -1,5 +1,5 @@
 import { ownerList, ownerMarks, type Mark } from "./server";
-import { daysUntil, DOCS, newIn, type Club, type Event, type HandshakeJob, type Job, type Money, type Professor, type Program, type Startup } from "./types";
+import { daysUntil, DOCS, DONE, newIn, type Club, type Event, type HandshakeJob, type Job, type Money, type Professor, type Program, type Startup } from "./types";
 
 /* What the overview and the admin dashboard say about all the lists at once:
  * how many of each, and what is due soon. Owner only, like the lists. */
@@ -23,11 +23,10 @@ export type Digest = {
   /** How many of each were added in the last week, to what was there already. */
   fresh: Record<keyof typeof DOCS, number>;
   due: Due[];
+  /** As due, but marked as sent in or skipped: a kept page may need one back. */
+  done: Due[];
   marks: Mark[];
 };
-
-/** Marks that mean it has been sent in, or won't be: nothing left to be due. */
-const DONE = new Set(["skip", "applied", "oa", "interview", "offer", "rejected", "accepted", "going", "won", "joined"]);
 
 export async function digest(withinDays = 45): Promise<Digest> {
   const [professors, handshake, internships, quant, yc, startups, events, programs, nasa, uchicago, clubs, marks] = await Promise.all([
@@ -46,12 +45,12 @@ export async function digest(withinDays = 45): Promise<Digest> {
   ]);
   const markOf = new Map(marks.map((m) => [`${m.tab}/${m.item}`, m.status]));
   const due: Due[] = [];
+  const done: Due[] = [];
   const add = (tab: string, id: string, title: string, org: string, deadline: string | null, url: string | null, qualified: string) => {
     const days = daysUntil(deadline);
     if (days === null || days < 0 || days > withinDays) return;
     const mark = markOf.get(`${tab}/${id}`) ?? null;
-    if (mark && DONE.has(mark)) return;
-    due.push({ tab, id, title, org, deadline: deadline as string, days, url, mark, sure: qualified === "yes" });
+    (mark && DONE.has(mark) ? done : due).push({ tab, id, title, org, deadline: deadline as string, days, url, mark, sure: qualified === "yes" });
   };
   for (const j of handshake) if (!j.applied) add("handshake", j.id, j.title, j.company, j.deadline, j.url, j.qualified);
   for (const [tab, list] of [
@@ -106,6 +105,7 @@ export async function digest(withinDays = 45): Promise<Digest> {
       clubs: fresh(clubs),
     },
     due,
+    done,
     marks,
   };
 }

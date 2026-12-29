@@ -1,7 +1,8 @@
 import { Gate } from "../../_owner/Gate";
 import { LogOut } from "../../_owner/LogOut";
-import { ownerMade, siteBase, whoami } from "../../_owner/server";
+import { listsVersion, ownerMade, siteBase, whoami } from "../../_owner/server";
 import { token } from "../../(zetamath)/zetamath/_server/session";
+import { Live } from "./_components/live";
 import { OppTabs } from "./_components/OppTabs";
 
 /* Only the owner gets past here. Each page also checks (pages render alongside
@@ -18,12 +19,13 @@ export default async function OpportunitiesLayout({ children }: Readonly<{ child
       </div>
     );
   }
-  const [base, made] = await Promise.all([siteBase(), asked]);
+  const [base, made, version] = await Promise.all([siteBase(), asked, listsVersion().catch(() => "")]);
   return (
     <div className="page wide">
+      <Live version={version} />
       <header className="top">
         <span className="mark">opportunities</span>
-        <OppTabs made={made} />
+        <OppTabs made={made} version={version} />
       </header>
       <main>{children}</main>
       <footer className="footer">

@@ -41,7 +41,12 @@ function Inner({ state, name }: { state: State; name: string }) {
     <section className="gate">
       <h1>{name}</h1>
       {state === "down" ? (
-        <p className="lede">couldn&rsquo;t reach the database. try again in a minute.</p>
+        <p className="lede">
+          couldn&rsquo;t reach the database.{" "}
+          <button type="button" className="link" onClick={() => router.refresh()}>
+            try again
+          </button>
+        </p>
       ) : status === "loading" ? (
         <p className="lede">&nbsp;</p>
       ) : account && state === "other" ? (

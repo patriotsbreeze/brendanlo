@@ -556,3 +556,20 @@
   gap: 16px;
   align-items: baseline;
 }
+
+/* Pressed, and its page still on the way: shown as the tab it will be. */
+.tabs a:has(> .pending) {
+  color: var(--ink);
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 5px;
+}
+
+.tabs:has(.pending) a[aria-current="page"]:not(:has(> .pending)) {
+  color: var(--soft);
+  text-decoration: none;
+}
+
+.tile:has(> .pending) {
+  border-color: var(--ink);
+}
