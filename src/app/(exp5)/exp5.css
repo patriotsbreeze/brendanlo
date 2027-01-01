@@ -1,0 +1,20 @@
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+html {
+  -webkit-text-size-adjust: 100%;
+  /* the clock follows every pixel, so nothing may scroll by itself */
+  overflow-anchor: none;
+}
+body {
+  margin: 0;
+  background-color: #2b50e2;
+  transition: background-color 260ms;
+  font-family: var(--jost), "Futura", "Century Gothic", sans-serif;
+  font-weight: 450;
+  font-size: 1.125rem;
+  line-height: 1.42;
+  -webkit-font-smoothing: antialiased;
+}

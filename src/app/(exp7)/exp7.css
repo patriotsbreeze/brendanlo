@@ -1,0 +1,86 @@
+@property --iris {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+/* The course's paints, the same as the scene's (exp7/_scene/look.ts). */
+:root {
+  --pink: #f78a99;
+  --rose: #d9567b;
+  --turf: #1f9a62;
+  --plum: #4a0d30;
+  --yellow: #ffbb22;
+  --amber: #cf8406;
+  --red: #e0301f;
+  --blue: #1d5fd0;
+  --sky: #7fd0ea;
+  --white: #fff0dc;
+  --shrik: var(--club), "Cooper Black", serif;
+}
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+html {
+  -webkit-text-size-adjust: 100%;
+  background: var(--pink);
+}
+body {
+  margin: 0;
+  font: 500 1.0625rem/1.5 var(--cabin), "Trebuchet MS", sans-serif;
+  color: var(--plum);
+  background: var(--pink);
+  -webkit-font-smoothing: antialiased;
+}
+h1,
+h2,
+h3,
+p,
+ul,
+ol {
+  margin: 0;
+  padding: 0;
+}
+ul,
+ol {
+  list-style: none;
+}
+h1,
+h2,
+h3 {
+  font: 400 1em/1 var(--shrik);
+}
+a {
+  color: inherit;
+}
+button {
+  font: inherit;
+  color: inherit;
+}
+/* a painted ring with a gap, readable on every paint */
+:focus-visible {
+  outline: 3px solid var(--plum);
+  outline-offset: 3px;
+  box-shadow: 0 0 0 3px var(--white);
+}
+h2:focus,
+li:focus {
+  outline: none;
+  box-shadow: none;
+}
+h1 {
+  font-size: clamp(4.4rem, 11.2vw, 12.5rem);
+  line-height: 0.78;
+  letter-spacing: -0.015em;
+}
+h2 {
+  font-size: clamp(3.4rem, 8.4vw, 8.6rem);
+  line-height: 0.86;
+  letter-spacing: -0.01em;
+}
+@media (max-width: 820px), (max-aspect-ratio: 95/100) {
+  h1 {
+    font-size: clamp(3.4rem, 18.4vw, 9rem);
+  }
+}

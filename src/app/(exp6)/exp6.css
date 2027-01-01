@@ -1,0 +1,65 @@
+/* Resets and the few things every part of the page shares. Colours are set
+ * on each stretch from _scene/palette.ts, so the CSS and the scene can't
+ * disagree. */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  overflow-x: clip;
+}
+/* the little ribbon is the scroll bar, wherever there is a scene to scroll */
+@media (scripting: enabled) {
+  html:not(:has([data-world="flat"])) {
+    scrollbar-width: none;
+  }
+}
+body {
+  margin: 0;
+  overflow-x: clip;
+  font-family: var(--dark), sans-serif;
+  font-weight: 560;
+  font-size: 1.375rem;
+  line-height: 1.12;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+h1,
+h2,
+h3,
+p,
+ul,
+ol {
+  margin: 0;
+  padding: 0;
+}
+ul,
+ol {
+  list-style: none;
+}
+a {
+  color: inherit;
+}
+button,
+input {
+  font: inherit;
+  color: inherit;
+}
+button {
+  border: 0;
+  background: none;
+  padding: 0;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+:focus-visible {
+  outline: 3px solid currentColor;
+  outline-offset: 4px;
+}
+::selection {
+  background: var(--front, #d42a17);
+  color: var(--print, #fff0e8);
+}

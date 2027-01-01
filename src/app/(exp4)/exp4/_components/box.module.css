@@ -1,0 +1,110 @@
+/* A television in CSS: walnut or plastic round a dark mask round the glass. */
+
+.set {
+  padding: clamp(12px, 2.2vw, 26px) clamp(12px, 2.2vw, 26px) 0;
+  border-radius: clamp(18px, 2.4vw, 30px);
+  background:
+    linear-gradient(rgb(255 214 150 / 0.22), transparent 7%),
+    repeating-linear-gradient(91deg, rgb(42 18 10 / 0.16) 0 3px, transparent 3px 11px, rgb(42 18 10 / 0.1) 11px 13px, transparent 13px 26px),
+    linear-gradient(#8a4720, #5e2b12);
+  box-shadow:
+    inset 0 2px 0 #c07a3e,
+    inset 0 -4px 0 #35160a,
+    0 26px 44px -18px rgb(30 8 0 / 0.75);
+  color: #f4e8cc;
+}
+.screen {
+  position: relative;
+  overflow: hidden;
+  aspect-ratio: 4 / 3;
+  max-height: 78vh;
+  width: 100%;
+  border: clamp(8px, 1.3vw, 16px) solid #1c100b;
+  border-radius: clamp(24px, 4vw, 52px) / clamp(28px, 4.6vw, 60px);
+  background: #1c100b;
+  box-shadow: 0 2px 0 #b06a34;
+}
+.screen::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(120% 70% at 26% -12%, rgb(255 246 224 / 0.22), transparent 46%),
+    repeating-linear-gradient(rgb(20 8 4 / 0.1) 0 1px, transparent 1px 3px);
+  box-shadow: inset 0 0 60px rgb(20 6 0 / 0.55);
+  border-radius: inherit;
+}
+.screen img,
+.screen canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.screen canvas {
+  opacity: 0;
+}
+.screen canvas[data-up] {
+  opacity: 1;
+}
+.panel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 18px;
+  min-height: 72px;
+  padding: 12px 4px 16px;
+}
+.panel p {
+  flex: 1 1 12em;
+  font-weight: 700;
+}
+.no {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 36% 28%, #ffd98c, #e2a11f 55%, #9b6410);
+  box-shadow: 0 3px 5px rgb(20 6 0 / 0.6);
+  color: #2a120a;
+  font: 400 21px/1 var(--big);
+}
+.panel button {
+  min-width: 46px;
+  min-height: 46px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 9px;
+  background: linear-gradient(#fff6e0, #f4e8cc 40%, #dccba4);
+  box-shadow:
+    inset 0 1px 0 #fffdf4,
+    0 4px 0 #a08d66;
+  color: #2a120a;
+  font: 400 17px/1 var(--big);
+  cursor: pointer;
+}
+.panel button:active {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 #a08d66;
+}
+.pad {
+  display: grid;
+  grid-template-columns: repeat(5, 46px);
+  gap: 8px;
+}
+.pad button {
+  padding: 0;
+}
+@media (max-width: 639px) {
+  .screen {
+    aspect-ratio: 4 / 5;
+  }
+}
+@media (scripting: none) {
+  .screen {
+    aspect-ratio: 4 / 3 !important;
+  }
+}

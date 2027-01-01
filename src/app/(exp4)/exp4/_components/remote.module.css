@@ -1,0 +1,230 @@
+/* Teal plastic, lit from above, with keys that go down when pressed. On the
+ * couch it is a block of keys; on a channel, with room, one long bar. */
+
+.remote {
+  --key: #f4e8cc;
+  --gap: 7px;
+  display: grid;
+  grid-template-columns: 5fr 1fr 1fr;
+  grid-template-areas: "display display display" "digits rocker side";
+  gap: 9px;
+  padding: 11px;
+  border-radius: 20px 20px 24px 24px;
+  background:
+    radial-gradient(120% 60% at 30% 0, #3a9a93 0, transparent 60%),
+    linear-gradient(#24837e, #14605d 60%, #104e4c);
+  box-shadow:
+    inset 0 2px 1px #7cc9bd,
+    inset 0 -3px 3px #0a3433,
+    0 6px 0 #0b3d3c,
+    0 20px 34px -8px rgb(24 6 0 / 0.75);
+  color: #2a120a;
+  touch-action: manipulation;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.display {
+  grid-area: display;
+  display: grid;
+  align-content: center;
+  min-height: 62px;
+  padding: 7px 14px 8px;
+  border-radius: 9px;
+  background: linear-gradient(#0d2523, #143835);
+  box-shadow:
+    inset 0 3px 7px #04100f,
+    0 1px 0 #58ada3;
+  color: #ffe3a0;
+  line-height: 1.2;
+}
+.display b {
+  font: 400 19px/1.15 var(--big);
+}
+.display span {
+  color: #f3e6c6;
+  font-size: 16px;
+}
+.display:has(b:empty) b {
+  display: none;
+}
+
+.digits {
+  grid-area: digits;
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: var(--gap);
+}
+.remote button {
+  -webkit-appearance: none;
+  appearance: none;
+  min-width: 0;
+  min-height: 44px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 9px;
+  background: linear-gradient(#fff6e0, var(--key) 40%, #dccba4);
+  box-shadow:
+    inset 0 1px 0 #fffdf4,
+    0 4px 0 #a08d66,
+    0 6px 6px rgb(4 24 24 / 0.55);
+  color: inherit;
+  font: 400 19px/1 var(--big);
+  cursor: pointer;
+  transition: transform 0.05s;
+}
+.remote button:active {
+  transform: translateY(3px);
+  box-shadow:
+    inset 0 1px 0 #fffdf4,
+    0 1px 0 #a08d66;
+}
+.remote button:focus-visible {
+  outline: 3px solid #ffd36a;
+  outline-offset: 2px;
+}
+.remote svg {
+  display: block;
+  width: 20px;
+  margin: auto;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.key[aria-current] {
+  --key: #e2a11f;
+  background: linear-gradient(#ffc64d, #e2a11f 50%, #b97c0f) !important;
+}
+
+.rocker,
+.side {
+  display: grid;
+  gap: var(--gap);
+}
+.rocker {
+  grid-area: rocker;
+  gap: 0;
+}
+.rocker button {
+  background: linear-gradient(#ffcb58, #e2a11f);
+  box-shadow:
+    inset 0 1px 0 #ffe9b0,
+    0 4px 0 #8c5c08,
+    0 6px 6px rgb(4 24 24 / 0.55);
+}
+.rocker button:first-child {
+  border-radius: 14px 14px 0 0;
+  box-shadow: inset 0 1px 0 #ffe9b0;
+}
+.rocker button:last-child {
+  border-radius: 0 0 14px 14px;
+  border-top: 1px solid #a9730f;
+}
+.rocker svg {
+  width: 17px;
+  fill: currentColor;
+  stroke: none;
+}
+.side {
+  grid-area: side;
+}
+.side .power {
+  border-radius: 50%;
+  width: 44px;
+  justify-self: center;
+  background: radial-gradient(circle at 40% 26%, #ff8a55, #dc4a1e 50%, #a62c08);
+  box-shadow:
+    inset 0 1px 0 #ffb796,
+    0 4px 0 #6d1a02,
+    0 6px 6px rgb(4 24 24 / 0.55);
+  color: #fff3dc;
+}
+.side .power[aria-pressed="false"] {
+  background: radial-gradient(circle at 40% 26%, #8a3a22, #6d2110);
+}
+.horn {
+  fill: currentColor;
+}
+
+.ok {
+  grid-area: ok;
+}
+.remote .ok {
+  padding: 0 18px;
+  background: linear-gradient(#ffcb58, #e2a11f 60%, #c98a12);
+  box-shadow:
+    inset 0 1px 0 #ffe9b0,
+    0 4px 0 #8c5c08,
+    0 6px 6px rgb(4 24 24 / 0.55);
+  font-size: 17px;
+}
+.remote[data-tuned] {
+  grid-template-columns: 5fr 1fr 1fr;
+  grid-template-areas: "display display display" "ok ok ok" "digits rocker side";
+}
+.remote[data-tuned] .display b {
+  display: none;
+}
+.remote[data-tuned] .display {
+  min-height: 46px;
+}
+
+@media (min-width: 900px) {
+  .remote[data-tuned] {
+    grid-template-columns: minmax(230px, 1fr) minmax(136px, auto) auto 52px auto;
+    grid-template-areas: "display ok digits rocker side";
+    align-items: center;
+    border-radius: 18px;
+  }
+  .remote[data-tuned] .digits {
+    grid-template-columns: repeat(10, 40px);
+    gap: 6px;
+  }
+  .remote[data-tuned] .side {
+    grid-template-columns: 44px 44px;
+  }
+  .remote[data-tuned] .rocker button {
+    min-height: 25px;
+  }
+  .remote[data-tuned] .display {
+    min-height: 50px;
+  }
+}
+@media (min-width: 900px) and (max-width: 1100px) {
+  .remote[data-tuned] .digits {
+    grid-template-columns: repeat(10, 34px);
+    gap: 4px;
+  }
+}
+@media (max-width: 899px) {
+  /* thumb-sized: the display and the action share a row with nothing else */
+  .remote {
+    gap: 8px;
+    padding: 9px;
+  }
+  .display {
+    min-height: 54px;
+    padding: 5px 12px 6px;
+  }
+  .remote[data-tuned] {
+    grid-template-columns: 5fr 1fr 1fr;
+    grid-template-areas: "display display display" "ok ok ok" "digits rocker side";
+  }
+  .remote .ok {
+    min-height: 46px;
+  }
+}
+@media (max-width: 359px) {
+  .remote {
+    --gap: 5px;
+    gap: 6px;
+    padding: 7px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .remote button {
+    transition: none;
+  }
+}

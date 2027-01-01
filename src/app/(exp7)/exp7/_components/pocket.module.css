@@ -1,0 +1,75 @@
+.wrap {
+  max-width: 620px;
+}
+.wrap svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+.wrap g {
+  transform-box: view-box;
+  transition: transform 0.7s cubic-bezier(0.3, 1.5, 0.5, 1);
+}
+.left {
+  transform: translate(14px, 0);
+}
+.right {
+  transform: translate(-14px, 0);
+}
+.tag {
+  transform: translate(76px, 470px);
+}
+.wrap[data-on] .tag {
+  transform: translate(170px, 236px) rotate(200deg);
+}
+.wrap[data-on] .left {
+  transform: translate(-22px, 6px) rotate(-3deg);
+}
+.wrap[data-on] .right {
+  transform: translate(24px, 6px) rotate(3deg);
+}
+.wrap[data-on] .left,
+.wrap[data-on] .right {
+  transition-delay: 0.35s;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .wrap[data-on] .drug {
+    animation: loose 2.4s 0.5s ease-in-out 3 alternate;
+  }
+}
+@keyframes loose {
+  50% {
+    transform: translate(16px, 9px) rotate(3deg);
+  }
+  100% {
+    transform: translate(-14px, 14px) rotate(-3deg);
+  }
+}
+.wrap button {
+  margin-top: 20px;
+  font: 400 1.35rem/1 var(--shrik);
+  color: var(--plum);
+  background: var(--pop);
+  border: 0;
+  padding: 0.75em 1em 0.62em;
+  border-radius: 10px 15px 11px 14px;
+  box-shadow: 0 5px 0 #a93c5a;
+  cursor: pointer;
+}
+.wrap button:active {
+  transform: translateY(4px);
+  box-shadow: 0 1px 0 #a93c5a;
+}
+@media (prefers-reduced-motion: reduce) {
+  .wrap g {
+    transition: none;
+  }
+}
+
+/* nothing to press without a script */
+@media (scripting: none) {
+  .wrap button {
+    display: none;
+  }
+}

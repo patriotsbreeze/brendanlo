@@ -1,0 +1,235 @@
+/* The first screen: the room fills it, his name and the remote are at the
+ * left where the wall is dark, or above and below when the window is tall.
+ * The page starts a strip early, so there is something to see to scroll to. */
+
+.tv {
+  --peek: 58px;
+  --side: clamp(28px, 4vw, 64px);
+  position: relative;
+  min-height: 100vh;
+  overflow-x: clip;
+  background: #2a120a;
+}
+.stage {
+  position: relative;
+  height: 100vh;
+  height: 100dvh;
+  margin-bottom: calc(var(--peek) * -1);
+  overflow: hidden;
+  background: #1d0b06;
+}
+.stage canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  touch-action: pan-y;
+}
+.tv[data-world="live"] .stage canvas {
+  opacity: 1;
+}
+
+.head {
+  position: absolute;
+  z-index: 3;
+  top: 0;
+  left: 0;
+  width: 33%;
+  padding: calc(clamp(24px, 6vh, 64px) + env(safe-area-inset-top)) 0 0 calc(var(--side) + env(safe-area-inset-left));
+  pointer-events: none;
+}
+.head h1 {
+  color: #f4e8cc;
+  width: min-content;
+  font-size: min(5.8vw, 17vh);
+  line-height: 0.98;
+  overflow-wrap: normal;
+  text-shadow: 0 3px 0 #1a0803;
+}
+.head ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 22px;
+  margin-top: clamp(12px, 2.6vh, 26px);
+  font-weight: 700;
+}
+.head a {
+  display: inline-block;
+  padding: 6px 0;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 5px;
+  text-decoration-color: #e2a11f;
+  pointer-events: auto;
+}
+.head a:hover {
+  color: #ffd36a;
+}
+.hand {
+  position: absolute;
+  z-index: 4;
+  left: calc(var(--side) + env(safe-area-inset-left));
+  top: calc(100dvh - var(--peek) - 26px);
+  width: clamp(300px, 27vw, 420px);
+  transform: translateY(-100%);
+}
+
+/* Nothing of the page is over the opening. */
+.tv[data-world="live"] .head,
+.tv[data-world="live"] .hand {
+  transition: opacity 0.5s;
+}
+.tv[data-world="live"]:not([data-open]) .head,
+.tv[data-world="live"]:not([data-open]) .hand {
+  opacity: 0;
+}
+.tv[data-world="live"] > section[data-ch="0"] {
+  transition: transform 0.6s cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+.tv[data-world="live"]:not([data-open]) > section[data-ch="0"] {
+  transform: translateY(var(--peek));
+}
+
+/* On a channel the picture has the whole window, and the remote lies along
+ * the bottom of it. */
+.tv[data-world="live"]:not([data-on="0"]) .head {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  visibility: hidden;
+}
+.tv:not([data-on="0"]) .hand {
+  left: 50%;
+  top: calc(100dvh - var(--peek) - 18px);
+  width: min(1080px, 100% - var(--side) * 2);
+  transform: translate(-50%, -100%);
+}
+.bar {
+  position: absolute;
+  z-index: 4;
+  top: calc(16px + env(safe-area-inset-top));
+  left: calc(var(--side) + env(safe-area-inset-left));
+}
+.back {
+  min-height: 46px;
+  padding: 0 20px;
+  border: 0;
+  border-radius: 10px;
+  background: linear-gradient(#24837e, #14605d);
+  box-shadow:
+    inset 0 1px 0 #7cc9bd,
+    0 4px 0 #0b3d3c,
+    0 10px 18px -4px rgb(24 6 0 / 0.6);
+  color: #fbf1da;
+  font: 700 17px/1 var(--text);
+  cursor: pointer;
+}
+.back:active {
+  transform: translateY(3px);
+  box-shadow:
+    inset 0 1px 0 #7cc9bd,
+    0 1px 0 #0b3d3c;
+}
+
+/* A tower, with the name over it and the remote at the thumb. */
+@media (max-aspect-ratio: 19/20) {
+  .tv {
+    --peek: 40px;
+    --side: 16px;
+  }
+  .head {
+    width: 100%;
+    padding: calc(14px + env(safe-area-inset-top)) var(--side) 0;
+  }
+  .head h1 {
+    width: auto;
+    font-size: min(calc((100vw - 32px) / 6.85), 104px);
+    white-space: nowrap;
+  }
+  .head ul {
+    gap: 0 18px;
+    margin-top: 6px;
+  }
+  .head a {
+    padding: 3px 0 5px;
+  }
+  .hand,
+  .tv:not([data-on="0"]) .hand {
+    left: 50%;
+    top: calc(100dvh - var(--peek) - 14px);
+    width: min(520px, 100% - 20px);
+    transform: translate(-50%, -100%);
+  }
+  .bar {
+    top: calc(10px + env(safe-area-inset-top));
+  }
+}
+/* A phone on its side. */
+@media (min-aspect-ratio: 19/20) and (max-height: 560px) {
+  .tv {
+    --peek: 26px;
+    --side: 20px;
+  }
+  .head {
+    padding-top: 12px;
+  }
+  .head h1 {
+    font-size: min(5.2vw, 12vh);
+  }
+  .head ul {
+    margin-top: 4px;
+    gap: 0 16px;
+  }
+  .head a {
+    padding: 2px 0;
+  }
+  .hand {
+    top: calc(100dvh - var(--peek) - 12px);
+    width: 36vw;
+    min-width: 272px;
+  }
+}
+
+/* No scene: the room is a picture and the page scrolls on from it. */
+.tv[data-world="flat"] {
+  --peek: 0px;
+}
+.tv[data-world="flat"] .stage {
+  height: auto;
+}
+.tv[data-world="flat"] .stage canvas {
+  display: none;
+}
+@media (max-aspect-ratio: 19/20) {
+  .tv[data-world="flat"] .head {
+    position: static;
+    padding-bottom: 14px;
+  }
+}
+@media (scripting: none) {
+  .tv {
+    --peek: 0px;
+  }
+  .stage {
+    height: auto;
+  }
+  .stage canvas,
+  .hand {
+    display: none;
+  }
+}
+@media (scripting: none) and (max-aspect-ratio: 19/20) {
+  .head {
+    position: static;
+    padding-bottom: 14px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tv[data-world="live"] > section[data-ch="0"] {
+    transition: none;
+  }
+}
