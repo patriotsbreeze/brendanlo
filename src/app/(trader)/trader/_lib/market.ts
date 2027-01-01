@@ -2,6 +2,8 @@ import type { Item } from "./attempts.ts";
 import type { DrillSpec } from "./drills.ts";
 import { rng, type Rng } from "./questions.ts";
 
+export { MARKET_DRILLS } from "./marketDrills.ts";
+
 /* Market-making practice: "make me a market", as SIG, Jane Street, IMC,
  * Optiver, Akuna and others ask it. A round has a hidden number with a known
  * distribution, made of parts that come out one at a time (three dice: die 1,
@@ -357,6 +359,21 @@ export function fairValue(game: Game, told: number, shown: readonly number[], hi
   return w > 0 ? wx / w : publicFair(game, shown);
 }
 
+/** What a game works out the first time it is asked, in small jobs: running them
+ * ahead only fills the caches above, so the first quote does not wait for it. */
+export function warmUp(game: Game): (() => void)[] {
+  const n = game.parts.length;
+  const some = () => outcomes(game)[0].parts;
+  return [
+    () => outcomes(game),
+    ...game.shown.flatMap((k) => [
+      () => publicFair(game, some().slice(0, k)),
+      () => insiderValue(game, some().slice(0, k), some()[n - 1]),
+    ]),
+    () => fairValue(game, 0.5, [], []),
+  ];
+}
+
 /** The values the last part can still be, after the trades in `history`, if the
  * other side is known to have seen it. */
 export function lastCandidates(game: Game, shown: readonly number[], history: readonly Seen[]): number[] {
@@ -618,53 +635,6 @@ function coach(r: RoundResult): string {
 }
 
 /* ------------------------------------------------------------------ drills */
-
-const SCORING = { right: 1, wrong: 0, skip: 0 };
-
-export const MARKET_DRILLS: readonly DrillSpec[] = [
-  {
-    id: "mm-dice",
-    name: "three dice",
-    firm: null,
-    engine: "market",
-    questions: 6,
-    seconds: 10 * 60,
-    scoring: SCORING,
-    skip: "none",
-    options: { style: "dice", level: 1 },
-    blurb:
-      "6 rounds of make-me-a-market on the sum of three dice: quote, see a die, quote again. half the rounds the other side has seen the third die, and you are told which.",
-    target: 0.7,
-  },
-  {
-    id: "mm-cards",
-    name: "five cards",
-    firm: null,
-    engine: "market",
-    questions: 5,
-    seconds: 10 * 60,
-    scoring: SCORING,
-    skip: "none",
-    options: { style: "cards", level: 2 },
-    blurb:
-      "5 rounds on the sum of five cards dealt from ten numbered 1 to 10, no repeats: four quotes a round as three cards come out, against a trader who may have seen the last card.",
-    target: 0.7,
-  },
-  {
-    id: "mm-mixed",
-    name: "mixed markets",
-    firm: null,
-    engine: "market",
-    questions: 6,
-    seconds: 12 * 60,
-    scoring: SCORING,
-    skip: "none",
-    options: { style: "mixed", level: 3 },
-    blurb:
-      "6 rounds across heads in twenty flips, the product of two dice, three dice and five cards. you are not told whether the other side has seen anything: read it from its trades.",
-    target: 0.7,
-  },
-];
 
 /** The games a drill plays. */
 export function gamesIn(spec: DrillSpec): Game[] {

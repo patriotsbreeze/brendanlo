@@ -190,6 +190,21 @@
   margin: 1.25rem 0 0;
 }
 
+/* 44 px to a finger, the same size to the eye */
+.links a,
+.footLinks a,
+.allCommits summary {
+  position: relative;
+}
+
+.links a::after,
+.footLinks a::after,
+.allCommits summary::after {
+  content: "";
+  position: absolute;
+  inset: -11px -4px;
+}
+
 /* ---------------- project sections ---------------- */
 
 /* The bed comes first in the DOM (and so on phones); desktop places the
@@ -245,6 +260,12 @@
   border-bottom: 1px solid var(--rule);
 }
 
+/* one file name in the list is a word wider than a 320 px screen */
+.commits li > * {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 .commits time {
   font-family: var(--font-mono), ui-monospace, monospace;
   font-size: 0.8125rem;
@@ -263,6 +284,10 @@
   text-underline-offset: 3px;
   margin-bottom: 0.75rem;
   width: fit-content;
+}
+
+.allCommits summary:active {
+  text-decoration-thickness: 3px;
 }
 
 .allCommits summary:focus-visible {

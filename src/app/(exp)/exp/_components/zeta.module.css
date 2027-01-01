@@ -147,6 +147,10 @@
   text-underline-offset: 2px;
 }
 
+.panel :global(.link:active) {
+  text-decoration-thickness: 3px;
+}
+
 /* The app sets quit at 13px; here it's 16, the page's floor, and 44 tall. */
 .panel :global(.quit) {
   justify-self: start;
@@ -200,6 +204,11 @@
   text-decoration-thickness: 2px;
   text-underline-offset: 0.15em;
   text-align: center;
+  touch-action: manipulation;
+}
+
+.start:active {
+  text-decoration-thickness: 4px;
 }
 
 .score {

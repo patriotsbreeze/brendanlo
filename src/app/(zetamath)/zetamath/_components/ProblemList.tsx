@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { memo, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import type { Op } from "../_lib/problems";
 import { meanMs, type ProblemTally, type Stats } from "../_lib/stats";
@@ -53,7 +53,7 @@ function countLine(list: readonly ProblemTally[], repeats: number): string {
 
 /** The single facts of one operation in the period: which are slow, which go
  * wrong, which keep coming up, and a trick for each where there is one. */
-export function ProblemList({ stats, op }: { stats: Stats; op: Op }) {
+export const ProblemList = memo(function ProblemList({ stats, op }: { stats: Stats; op: Op }) {
   const [sort, setSort] = useState<Sort>("slow");
   const [repeated, setRepeated] = useState(false);
 
@@ -202,4 +202,4 @@ export function ProblemList({ stats, op }: { stats: Stats; op: Op }) {
       )}
     </>
   );
-}
+});

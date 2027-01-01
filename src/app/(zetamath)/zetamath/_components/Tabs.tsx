@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { canonical, shorten } from "../_lib/hosts";
 import { useRuns } from "./RunsProvider";
+import { useRemembered } from "./useRemembered";
 import { useShortHost } from "./ZLink";
 
 const TABS = [
@@ -21,11 +22,14 @@ export function Tabs() {
   const here = canonical(usePathname());
   const short = useShortHost();
   const { status, account } = useRuns();
+  const remembered = useRemembered();
+  // Until the server says, by who it was last time.
+  const nobody = status === "loading" ? remembered === null : !account;
   return (
     <nav className="tabs" aria-label="zetamath">
       {TABS.map(([href, name]) => (
         <Link key={href} href={short ? shorten(href) : href} aria-current={here === href ? "page" : undefined}>
-          {name === "account" && status !== "loading" && !account ? "log in" : name}
+          {name === "account" && nobody ? "log in" : name}
         </Link>
       ))}
     </nav>

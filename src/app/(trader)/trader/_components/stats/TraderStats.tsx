@@ -1,26 +1,20 @@
 "use client";
 
-import { useSearchParams } from "next/navigation";
-import { useMemo } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { kindRows, type FirmPrep } from "../../_lib/breakdown";
 import {
   counted,
-  DEFAULT_SPAN,
   drillSeries,
   EST_AIM,
   inSpan,
-  isSpan,
   pct,
   RECENT,
   skillRows,
-  SPAN_NAME,
-  SPANS,
   STALE_DAYS,
   streak,
   summary,
   AIM,
   MIN_ANSWERS,
-  type Span,
 } from "../../_lib/stats";
 import { TLink } from "../TLink";
 import { useTrader } from "../TraderProvider";
@@ -31,6 +25,7 @@ import { NextUp } from "./NextUp";
 import { ReadinessList } from "./ReadinessList";
 import { SeriesFigure } from "./SeriesFigure";
 import { SkillTable } from "./SkillTable";
+import { NothingIn, SpanPicker, useSpan } from "./Span";
 import { WeakKindList } from "./WeakKindList";
 import { WeakSpotList } from "./WeakSpotList";
 
@@ -42,17 +37,19 @@ import { WeakSpotList } from "./WeakSpotList";
  * stats cover, worked out on the server. */
 export function TraderStats({ preps }: { preps: readonly FirmPrep[] }) {
   const { status, username, attempts } = useTrader();
-  const params = useSearchParams();
   const today = useToday();
-  const asked = params.get("span");
-  const span: Span = isSpan(asked) ? asked : DEFAULT_SPAN;
+  const [span, show] = useSpan();
 
-  /** The address is the state, so a reload or a link lands on the same view. */
-  const show = (next: Span) => {
-    const q = new URLSearchParams(params.toString());
-    q.set("span", next);
-    window.history.replaceState(null, "", `?${q.toString()}`);
-  };
+  // On a full load of /trader/stats#firms the section comes after the browser has
+  // looked for it, so go there once it is in. Not for someone who has scrolled, nor
+  // when the attempts were here already: then Next has gone to it, or back.
+  const [late] = useState(status === "loading");
+  const landed = useRef(false);
+  useEffect(() => {
+    if (!late || landed.current || status === "loading") return;
+    landed.current = true;
+    if (location.hash === "#firms" && window.scrollY === 0) document.getElementById("firms")?.scrollIntoView();
+  }, [late, status]);
 
   const all = useMemo(() => counted(attempts), [attempts]);
   const shown = useMemo(() => inSpan(attempts, span, today), [attempts, span, today]);
@@ -126,28 +123,10 @@ export function TraderStats({ preps }: { preps: readonly FirmPrep[] }) {
 
       <NextUp attempts={attempts} />
 
-      <div className="filters tsFilters">
-        <div className="spans" role="group" aria-label="period">
-          {SPANS.map((s) => (
-            <button key={s} type="button" className="link" aria-pressed={span === s} onClick={() => show(s)}>
-              {s === "all" ? SPAN_NAME[s] : `last ${SPAN_NAME[s]}`}
-            </button>
-          ))}
-        </div>
-        {left > 0 && (
-          <span className="note">
-            {left} left-out {left === 1 ? "attempt doesn't" : "attempts don't"} count
-          </span>
-        )}
-      </div>
+      <SpanPicker span={span} onPick={show} left={left} />
 
       {shown.length === 0 ? (
-        <p className="lede tsNone">
-          nothing in the last {SPAN_NAME[span]}.{" "}
-          <button type="button" className="link" onClick={() => show("all")}>
-            see all time
-          </button>
-        </p>
+        <NothingIn span={span} onPick={show} />
       ) : (
         <>
           <dl className="stats">

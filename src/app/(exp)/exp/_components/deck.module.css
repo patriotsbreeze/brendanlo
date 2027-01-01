@@ -194,10 +194,17 @@
   text-decoration: underline;
   text-underline-offset: 0.15em;
   cursor: pointer;
+  touch-action: manipulation;
 }
 
+.acts button:active,
 .acts button[aria-pressed="true"] {
   text-decoration-thickness: 3px;
+}
+
+/* pressed again: back to the line it is about to have */
+.acts button[aria-pressed="true"]:active {
+  text-decoration-thickness: auto;
 }
 
 /* no JS: the first six cards, each one a <details> */
@@ -208,6 +215,15 @@
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+/* the same list, for the moment before the deck replaces it: the deck's own
+ * height (a 5:3 card, the gap and its buttons), so the bar under it stays */
+@media (scripting: enabled) {
+  .list {
+    align-content: start;
+    min-height: calc(min(100cqi, 600px) * 0.6 + 60px);
+  }
 }
 
 .row {
@@ -224,6 +240,11 @@
   font-size: 20px;
   line-height: 24px;
   font-variant-numeric: tabular-nums;
+}
+
+.row summary:active {
+  text-decoration: underline;
+  text-decoration-thickness: 3px;
 }
 
 .row[open] {

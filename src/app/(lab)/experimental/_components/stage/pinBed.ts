@@ -190,7 +190,9 @@ export class PinBed {
   onStore = () => {
     if (this.disposed) return;
     this.sync(performance.now(), false);
-    this.invalidate();
+    // sync() sets moving when something this bed shows changed; the store
+    // also carries the other beds' pointers and controls
+    if (this.moving) this.invalidate();
   };
 
   invalidate = () => {
@@ -342,10 +344,11 @@ export class PinBed {
 
   private syncProbe(s: LabState) {
     const probe = s.probe[this.opts.bed];
-    const key = probe ? `${probe.u.toFixed(4)}|${probe.v.toFixed(4)}|${probe.pressed}` : "";
+    const { cols, rows } = this;
+    // by cell, which is all the shader and the dip know of the pointer
+    const key = probe ? `${cellAtUV(probe.u, probe.v, cols, rows)}|${probe.pressed}` : "";
     if (key === this.probeKey) return;
     this.probeKey = key;
-    const { cols, rows } = this;
     this.dip.fill(0);
     const uProbe = this.pinMat.uniforms.uProbe.value as THREE.Vector2;
     if (!probe) {

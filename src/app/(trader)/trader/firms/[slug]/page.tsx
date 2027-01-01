@@ -4,6 +4,7 @@ import { FirmProgress } from "../../_components/FirmProgress";
 import { TLink } from "../../_components/TLink";
 import { firmBySlug, FIRMS } from "../../_content/firms";
 import { drillById, drillsOfFirm } from "../../_lib/drills";
+import { Named } from "./Named";
 
 type Props = { params: Promise<{ slug: string }> };
 
@@ -74,12 +75,20 @@ export default async function FirmPage({ params }: Props) {
           {firm.process.map((s) => (
             <li key={s.stage}>
               <h3>{s.stage}</h3>
-              <p>{s.what}</p>
-              {s.format && <p className="note">{s.format}</p>}
+              <p>
+                <Named text={s.what} />
+              </p>
+              {s.format && (
+                <p className="note">
+                  <Named text={s.format} />
+                </p>
+              )}
               {s.tips && s.tips.length > 0 && (
                 <ul>
                   {s.tips.map((t) => (
-                    <li key={t}>{t}</li>
+                    <li key={t}>
+                      <Named text={t} />
+                    </li>
                   ))}
                 </ul>
               )}
@@ -100,7 +109,9 @@ export default async function FirmPage({ params }: Props) {
                   {t.official && <span className="note"> · {t.official}</span>}
                 </h3>
                 <p className="note">{t.when}</p>
-                <p className="callout">{t.format}</p>
+                <p className="callout">
+                  <Named text={t.format} />
+                </p>
                 <p>
                   {t.covers.map((c) => (
                     <span key={c} className="pill">
@@ -115,7 +126,9 @@ export default async function FirmPage({ params }: Props) {
                     </p>
                     <ol>
                       {t.strategy.map((s) => (
-                        <li key={s}>{s}</li>
+                        <li key={s}>
+                          <Named text={s} />
+                        </li>
                       ))}
                     </ol>
                   </>
@@ -203,7 +216,9 @@ export default async function FirmPage({ params }: Props) {
         <h2>the plan</h2>
         <ol>
           {firm.plan.map((s) => (
-            <li key={s}>{s}</li>
+            <li key={s}>
+              <Named text={s} />
+            </li>
           ))}
         </ol>
       </section>

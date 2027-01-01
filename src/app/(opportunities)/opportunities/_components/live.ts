@@ -83,6 +83,8 @@ export async function saveMark(tab: string, item: string, before: Mark | undefin
 }
 
 let asking = 0;
+/** When the page last asked. */
+let looked = -Infinity;
 async function ask(): Promise<{ state: string; version?: string }> {
   const n = ++asking;
   const at = ++clock;
@@ -109,8 +111,11 @@ export function Live({ version: came }: { version: string }) {
   const path = usePathname();
   useEffect(() => {
     let off = false;
-    const look = async () => {
+    const look = async (e?: Event) => {
       if (document.visibilityState !== "visible") return;
+      // Coming back to the page is told twice, as focus and as being visible.
+      if (e && e.type !== "opp:recheck" && performance.now() - looked < 300) return;
+      looked = performance.now();
       const said = await ask();
       if (off) return;
       // Not a refresh: a new document is the one thing sure to forget everything.

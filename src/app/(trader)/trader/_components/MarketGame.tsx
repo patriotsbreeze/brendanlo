@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { stamp, type Attempt } from "../_lib/attempts";
 import type { DrillSpec } from "../_lib/drills";
 import { guardProgress } from "../_lib/inProgress";
@@ -17,12 +17,15 @@ import {
   sideText,
   signed,
   summarize,
+  warmUp,
   WEIGHTS,
   type Game,
   type Round,
   type RoundResult,
   type Step,
 } from "../_lib/market";
+import { whenIdle } from "../../../(zetamath)/zetamath/_components/whenIdle";
+import { noRepeat } from "./noRepeat";
 import { TLink } from "./TLink";
 import { useTrader } from "./TraderProvider";
 
@@ -77,13 +80,24 @@ export function MarketGame({ spec }: { spec: DrillSpec }) {
   const { record } = useTrader();
   const [phase, setPhase] = useState<Phase>({ at: "intro" });
   const box = useRef<HTMLElement>(null);
+  const startButton = useRef<HTMLButtonElement>(null);
+  /** Back at the rules from a game, so the start button gets the focus. Not on
+   * first load, which would take it from the page. */
+  const quitted = useRef(false);
+  const playing = phase.at === "play";
   const unsaved = phase.at === "play" && phase.saved === null;
 
   const start = useCallback(() => {
     const seed = crypto.getRandomValues(new Uint32Array(1))[0];
     setPhase({ at: "play", rounds: makeRounds(spec, seed), startedAt: performance.now(), saved: null });
-    box.current?.scrollIntoView({ block: "start" });
   }, [spec]);
+
+  // Once the game is drawn: until then the page may be too short to scroll this far.
+  useLayoutEffect(() => {
+    if (playing) box.current?.scrollIntoView({ block: "start" });
+    else if (quitted.current) startButton.current?.focus({ preventScroll: true });
+    quitted.current = false;
+  }, [playing]);
 
   const settle = useCallback(
     (results: RoundResult[], ms: number, outOfTime: boolean, kept: boolean): Done => {
@@ -118,7 +132,10 @@ export function MarketGame({ spec }: { spec: DrillSpec }) {
     setPhase((p) => (p.at === "play" ? { ...p, saved } : p));
   };
 
-  const quit = useCallback(() => setPhase({ at: "intro" }), []);
+  const quit = useCallback(() => {
+    quitted.current = true;
+    setPhase({ at: "intro" });
+  }, []);
 
   // A game in progress is lost if the tab closes or a link is followed, so ask
   // first.
@@ -127,8 +144,8 @@ export function MarketGame({ spec }: { spec: DrillSpec }) {
   }, [unsaved]);
 
   return (
-    <section ref={box} className="mm" aria-label={phase.at === "play" ? `${spec.name}, in progress` : spec.name}>
-      {phase.at === "intro" && <Intro spec={spec} onStart={start} />}
+    <section ref={box} className={playing ? "mm playing" : "mm"} aria-label={playing ? `${spec.name}, in progress` : spec.name}>
+      {phase.at === "intro" && <Intro spec={spec} onStart={start} button={startButton} />}
       {phase.at === "play" && (
         <Play
           key={phase.startedAt}
@@ -159,8 +176,33 @@ export function MarketGame({ spec }: { spec: DrillSpec }) {
 
 // ------------------------------------------------------------------- intro
 
-function Intro({ spec, onStart }: { spec: DrillSpec; onStart: () => void }) {
+function Intro({
+  spec,
+  onStart,
+  button,
+}: {
+  spec: DrillSpec;
+  onStart: () => void;
+  button: React.RefObject<HTMLButtonElement | null>;
+}) {
   const games = gamesIn(spec);
+  // Five cards come out 30,240 ways. Listed while the rules are read, or the first
+  // quote would wait for it. Starting before it is done only leaves the rest to do
+  // then.
+  useEffect(() => {
+    const jobs = gamesIn(spec).flatMap((g) => (g.id === "cards5" ? warmUp(g) : []));
+    let stop = () => {};
+    const next = () => {
+      const job = jobs.shift();
+      if (!job) return;
+      stop = whenIdle(() => {
+        job();
+        next();
+      });
+    };
+    next();
+    return () => stop();
+  }, [spec]);
   const mixed = spec.options.style === "mixed";
   return (
     <div className="mmIntro">
@@ -223,7 +265,7 @@ function Intro({ spec, onStart }: { spec: DrillSpec; onStart: () => void }) {
         </table>
       </div>
       <div className="startRow">
-        <button type="button" className="button" onClick={onStart}>
+        <button ref={button} type="button" className="button" onKeyDown={noRepeat} onClick={onStart}>
           start
         </button>
         <p className="note">prices can have decimals. enter in the bid box moves to the ask.</p>
@@ -262,6 +304,7 @@ function Play({
   const [ask, setAsk] = useState("");
   const [error, setError] = useState("");
   const [left, setLeft] = useState(total);
+  const [quitting, setQuitting] = useState(false);
   const results = useRef<RoundResult[]>([]);
   const stepFrom = useRef(startedAt);
   const quoted = useRef(false);
@@ -285,7 +328,8 @@ function Play({
       if (over.current) return;
       const gone = performance.now() - startedAt;
       if (gone >= total) end();
-      else setLeft(total - gone);
+      // To the second it shows, so that most ticks draw nothing.
+      else setLeft(Math.ceil((total - gone) / 1000) * 1000);
     };
     const interval = setInterval(tick, 250);
     const buzzer = setTimeout(end, Math.max(0, total - (performance.now() - startedAt)));
@@ -294,6 +338,32 @@ function Play({
       clearTimeout(buzzer);
     };
   }, [end, startedAt, total]);
+
+  /** After the last round it is kept already, so there is nothing to quit. */
+  const canQuit = !(review && index + 1 >= rounds.length);
+
+  // Two presses, as in every other drill, by the button or the key.
+  const quit = useCallback(() => {
+    if (quitting) onQuit();
+    else setQuitting(true);
+  }, [quitting, onQuit]);
+
+  useEffect(() => {
+    if (!quitting) return;
+    const t = setTimeout(() => setQuitting(false), 2500);
+    return () => clearTimeout(t);
+  }, [quitting]);
+
+  useEffect(() => {
+    if (!canQuit) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
+      e.preventDefault();
+      quit();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [canQuit, quit]);
 
   // The box to type in next, or the button to go on.
   useEffect(() => {
@@ -419,6 +489,8 @@ function Play({
               ref={bidBox}
               type="text"
               inputMode="decimal"
+              // What enter does here: see onKeyDown.
+              enterKeyHint={ask.trim() ? "go" : "next"}
               autoComplete="off"
               value={bid}
               onChange={(e) => {
@@ -439,6 +511,7 @@ function Play({
               ref={askBox}
               type="text"
               inputMode="decimal"
+              enterKeyHint="go"
               autoComplete="off"
               value={ask}
               onChange={(e) => {
@@ -456,12 +529,14 @@ function Play({
         </form>
       )}
 
-      {/* After the last round it is kept already. */}
-      {!(review && index + 1 >= rounds.length) && (
-        <button type="button" className="link quit" onClick={onQuit}>
-          quit (nothing is kept)
+      {canQuit && (
+        <button type="button" className="link quit" onKeyDown={noRepeat} onClick={quit}>
+          {quitting ? "quit? nothing is kept" : "quit (nothing is kept)"}
         </button>
       )}
+      <span className="srOnly" role="status">
+        {quitting ? "esc or quit again to quit. nothing is kept." : ""}
+      </span>
     </div>
   );
 }

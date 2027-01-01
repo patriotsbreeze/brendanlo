@@ -288,9 +288,9 @@ export default function ExpPage() {
               sus ’26, eagle scout, 2nd @ nyc hackathon, 1x journal of cell biology paper.
             </p>
             <nav aria-label="me elsewhere" className={s.headLinks}>
-              <Link href="/exp/resume" prefetch={false}>
-                resume
-              </Link>
+              {/* prefetched, unlike A's links: it shares this root layout, so
+                  the click opens it at once */}
+              <Link href="/exp/resume">resume</Link>
               <a href="https://github.com/patriotsbreeze">github</a>
               <a href="https://www.linkedin.com/in/brendan-lo-8b0b80247/">linkedin</a>
               {/* Same decoy-string + mailto pattern as the home page. */}

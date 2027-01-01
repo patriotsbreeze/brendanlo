@@ -1,6 +1,6 @@
 import { share, type Attempt } from "./attempts.ts";
 import { drillById, FIRM_DRILLS, focusDrill, type DrillSpec } from "./drills.ts";
-import { MARKET_DRILLS } from "./market.ts";
+import { MARKET_DRILLS } from "./marketDrills.ts";
 import { AREAS, skillIdOf, SKILLS, type Area, type Skill } from "./skills.ts";
 
 /* Everything the stats tab shows, added up from attempts: how each test went
@@ -104,7 +104,9 @@ export function summary(attempts: readonly Attempt[]): Summary {
 /** The middle value, or the mean of the two middle ones; null for none. */
 export function median(values: readonly number[]): number | null {
   if (values.length === 0) return null;
-  const s = [...values].sort((a, b) => a - b);
+  // Typed, so it sorts as numbers without a call for each pair: half the cost of
+  // the sums on a long history.
+  const s = Float64Array.from(values).sort();
   const mid = s.length >> 1;
   return s.length % 2 ? s[mid] : (s[mid - 1] + s[mid]) / 2;
 }

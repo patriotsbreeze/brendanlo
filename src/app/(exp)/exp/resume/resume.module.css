@@ -9,6 +9,11 @@
   gap: 36px;
 }
 
+/* pressed: a heavier line than the hover's 2 px (exp.css) */
+.page a:active {
+  text-decoration-thickness: 3px;
+}
+
 .head {
   display: grid;
   gap: 12px;

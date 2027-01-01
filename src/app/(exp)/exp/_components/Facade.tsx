@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { useLock } from "./Index";
 import s from "./index.module.css";
 
@@ -15,9 +15,16 @@ import s from "./index.module.css";
  * stays on the link. useFacadeOpen() tells anything inside whether it is
  * open (sidewalk's spot check hides itself then).
  *
+ * Until the video's page is in, the frame shows what it replaced (the
+ * checked screen, or the map) behind it, so a press never leaves a blank
+ * box; it is a copy, in the frame's own box, so nothing moves when it goes.
+ *
  * An open video holds its stage against hover (useLock), and when its stage
  * stops being the shown one on desktop (a click or focus on another row) it
  * closes, which unmounts the iframe, so nothing plays behind another stage. */
+
+/** The box's height when it was opened, and a copy of its picture. */
+type Opened = { h: number; pic: Element | null };
 
 type Ctx = {
   href: string;
@@ -25,7 +32,7 @@ type Ctx = {
   title: string;
   preconnect?: string;
   setBox(el: HTMLElement | null): void;
-  open: number | null; // the box's height when it was opened
+  open: Opened | null;
   openIt(): void;
   closable: boolean;
   closeIt(): void;
@@ -40,8 +47,24 @@ function preconnect(origin?: string) {
   const l = document.createElement("link");
   l.rel = "preconnect";
   l.href = origin;
-  l.crossOrigin = "";
   document.head.append(l);
+}
+
+/** What the box shows now, for behind the frame: the street map, or the
+ * picture that is on (the checked screen's; the others take no room). */
+function picture(box: HTMLElement | null): Element | null {
+  const map = box?.querySelector("svg[data-gl-poster]");
+  if (map) {
+    const c = map.cloneNode(true) as Element;
+    ["data-gl-poster", "class", "style", "role", "aria-label"].forEach((n) => c.removeAttribute(n));
+    return c;
+  }
+  const on = [...(box?.querySelectorAll("img") ?? [])].find((i) => i.getClientRects().length && i.complete && i.naturalWidth);
+  if (!on) return null;
+  const c = new Image();
+  c.src = on.currentSrc;
+  c.alt = "";
+  return c;
 }
 
 export function Facade({
@@ -60,7 +83,7 @@ export function Facade({
   children: ReactNode;
 }) {
   const [box, setBox] = useState<HTMLElement | null>(null);
-  const [open, setOpen] = useState<number | null>(null);
+  const [open, setOpen] = useState<Opened | null>(null);
   const closeIt = useCallback(() => setOpen(null), []);
   const ctx: Ctx = {
     href,
@@ -69,7 +92,7 @@ export function Facade({
     preconnect: origin,
     setBox,
     open,
-    openIt: () => setOpen(box?.getBoundingClientRect().height ?? 0),
+    openIt: () => setOpen({ h: box?.getBoundingClientRect().height ?? 0, pic: picture(box) }),
     closable,
     closeIt,
   };
@@ -91,7 +114,15 @@ export function FacadeBox({
   const { open, embed, title, setBox, closeIt } = useContext(FacadeCtx)!;
   const iframe = useRef<HTMLIFrameElement>(null);
   const opened = open !== null;
+  // the opening whose page is in; a new one starts with its picture again
+  const [inFor, setInFor] = useState<Opened | null>(null);
+  const waiting = opened && inFor !== open;
+  const hold = useRef<HTMLDivElement>(null);
   useLock(opened);
+
+  useLayoutEffect(() => {
+    if (waiting && open.pic) hold.current?.replaceChildren(open.pic);
+  }, [waiting, open]);
 
   useEffect(() => {
     if (opened) iframe.current?.focus();
@@ -113,15 +144,18 @@ export function FacadeBox({
   if (opened) {
     return (
       <div className={`${className ?? ""} ${s.frameBox}`} style={style}>
+        {waiting ? <div ref={hold} className={s.hold} aria-hidden="true" /> : null}
         <iframe
           ref={iframe}
           className={s.frame}
           src={embed}
           title={title}
           loading="eager"
+          data-waiting={waiting ? "" : undefined}
+          onLoad={() => setInFor(open)}
           allow="autoplay; encrypted-media; picture-in-picture"
           allowFullScreen
-          style={frame ?? { height: open || undefined }}
+          style={frame ?? { height: open.h || undefined }}
         />
       </div>
     );

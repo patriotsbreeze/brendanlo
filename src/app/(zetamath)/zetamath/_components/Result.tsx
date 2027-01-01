@@ -8,6 +8,9 @@ import { useRuns, type Result as RunResult } from "./RunsProvider";
 import { Tape } from "./Tape";
 import { ZLink } from "./ZLink";
 
+// For Play, which loads this file ahead of time and calls it then.
+export { rankTricks } from "../_lib/tricks";
+
 type Props = { result: RunResult; onAgain: () => void; onSettings: () => void };
 
 const secs = (ms: number) => `${(ms / 1000).toFixed(1)} s`;

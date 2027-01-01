@@ -649,12 +649,17 @@ export function coverage(t: Trick): number {
 
 let ranked: readonly Trick[] | undefined;
 
+/** The tricks, narrowest first. Counting that takes long enough to feel, so a page
+ * that is going to ask trickFor() can call this ahead, while nobody is waiting. */
+export function rankTricks(): readonly Trick[] {
+  return (ranked ??= TRICKS.map((t) => ({ t, share: coverage(t) }))
+    .sort((x, y) => x.share - y.share)
+    .map(({ t }) => t));
+}
+
 /** The narrowest trick that fits: the one that says most about this problem. */
 export function trickFor(p: Problem): Trick | undefined {
-  ranked ??= TRICKS.map((t) => ({ t, share: coverage(t) }))
-    .sort((x, y) => x.share - y.share)
-    .map(({ t }) => t);
-  return ranked.find((t) => t.op === p.op && t.fits(p));
+  return rankTricks().find((t) => t.op === p.op && t.fits(p));
 }
 
 /** A fresh problem the trick fits. Drawn from the real ranges, so a drill feels

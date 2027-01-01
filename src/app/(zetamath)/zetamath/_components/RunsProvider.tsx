@@ -1,7 +1,6 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
-import { unsynced as traderUnsynced } from "../../../(trader)/trader/_lib/browser";
 import { parseAccount, refusalWords, type Account } from "../_lib/accounts";
 import { accountHint, unsynced } from "../_lib/browser";
 import type { GoogleProof } from "../_lib/google";
@@ -32,8 +31,8 @@ type RunsContext = {
    * answers, so answers fetched before may be missing some of them. */
   loads: number;
   /** Asks the server for the runs again: after it said this browser's login is
-   * gone, say. */
-  reload: () => void;
+   * gone, say. Settles once they are in, or could not be had. */
+  reload: () => Promise<void>;
   sync: Sync;
   /** Runs this browser has that the server does not, by username. */
   waiting: Readonly<Record<string, number>>;
@@ -81,16 +80,39 @@ const GOOGLE_API = "/zetamath/api/google";
 /** For a form that asked for this account's password. */
 const passwordWords = (code: string) => (code === "wrong" ? "that's not your password." : refusalWords(code));
 
+/** What changePassword() says when it is the current one that is wrong. */
+export const NOT_CURRENT = "that's not your current password.";
+
 type Reply = { error?: string; [key: string]: unknown };
 
+declare global {
+  interface Window {
+    /** The first ask for the runs, sent by the page itself: see (zetamath)/layout.tsx. */
+    __zmRuns?: Promise<Reply>;
+  }
+}
+
+/** Good for the first load alone: by a later one it is out of date. */
+function askedAhead(): Promise<Reply> | undefined {
+  const reply = window.__zmRuns;
+  delete window.__zmRuns;
+  return reply;
+}
+
+/** Browsers refuse a `keepalive` request much bigger than this (64 KiB, headers
+ * and all). */
+const KEEPALIVE_MAX = 60_000;
+
 async function ask(url: string, method: string, body?: unknown): Promise<Reply> {
+  const json = body === undefined ? undefined : JSON.stringify(body);
   try {
     const res = await fetch(url, {
       method,
       cache: "no-store",
-      ...(body === undefined
-        ? {}
-        : { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }),
+      ...(json === undefined ? {} : { headers: { "Content-Type": "application/json" }, body: json }),
+      // Still sent if the page closes right after the buzzer. Runs only: anything
+      // else is of no use with nobody there for the answer.
+      keepalive: url === RUNS_API && json !== undefined && json.length < KEEPALIVE_MAX,
     });
     const reply = (await res.json()) as Reply;
     return res.ok ? reply : { error: reply.error ?? "unreachable" };
@@ -105,8 +127,16 @@ const parseRuns = (v: unknown): Run[] =>
 /** After a failed save, doubled each time it fails again. */
 const FIRST_WAIT = 15_000;
 const LONGEST_WAIT = 300_000;
+/** After a failed load, doubled the same way. Someone is looking at an empty page. */
+const FIRST_LOAD_WAIT = 3_000;
 
 const byId = (runs: readonly Run[]) => Object.fromEntries(runs.map((r) => [r.id, r]));
+
+/** The counts there already if the new ones say the same, so nothing draws again. */
+function sameCounts(was: Record<string, number>, now: Record<string, number>) {
+  const names = Object.keys(now);
+  return names.length === Object.keys(was).length && names.every((n) => was[n] === now[n]) ? was : now;
+}
 
 export function RunsProvider({ children, runs: wantRuns = true }: { children: React.ReactNode; runs?: boolean }) {
   const [status, setStatus] = useState<RunsContext["status"]>("loading");
@@ -120,6 +150,8 @@ export function RunsProvider({ children, runs: wantRuns = true }: { children: Re
   /** Whose runs `mine` holds, for code that outlives a render. */
   const who = useRef<string | null>(null);
   const flushing = useRef(false);
+  /** Loads that are out now. */
+  const loading = useRef(0);
   /** Counts loads, so that only the newest one's answer is used. */
   const asked = useRef(0);
   /** Saved while the current load is out, so its answer may predate them. */
@@ -127,6 +159,13 @@ export function RunsProvider({ children, runs: wantRuns = true }: { children: Re
   const reload = useRef<() => Promise<void>>(async () => {});
   /** How long until a failed save is tried again. */
   const wait = useRef(FIRST_WAIT);
+  /** The log out that is on its way, so that a second press only waits for it. */
+  const leaving = useRef<Promise<string | null> | null>(null);
+
+  const countWaiting = useCallback(() => {
+    const now = unsynced.counts();
+    setWaiting((was) => sameCounts(was, now));
+  }, []);
 
   const become = useCallback((next: Account | null) => {
     who.current = next?.username ?? null;
@@ -139,7 +178,7 @@ export function RunsProvider({ children, runs: wantRuns = true }: { children: Re
     flushing.current = true;
     try {
       for (;;) {
-        setWaiting(unsynced.counts());
+        countWaiting();
         // Read each time round: someone else may have logged in meanwhile.
         const username = who.current;
         const batch = username === null ? [] : unsynced.of(username).slice(0, 100);
@@ -169,23 +208,11 @@ export function RunsProvider({ children, runs: wantRuns = true }: { children: Re
     } finally {
       flushing.current = false;
     }
-  }, []);
+  }, [countWaiting]);
 
-  const load = useCallback(async () => {
-    const turn = ++asked.current;
-    confirmed.current = {};
-    setWaiting(unsynced.counts());
-    const reply = await ask(wantRuns ? RUNS_API : SESSION_API, "GET");
-    if (turn !== asked.current) return;
-    if (reply.error) {
-      // Could not ask, so go by last time: a run finished now still queues.
-      const last = reply.error === "no_database" ? null : accountHint.get();
-      if (who.current !== (last?.username ?? null)) setMine({});
-      if (last) setMine((now) => ({ ...now, ...byId(unsynced.of(last.username)) }));
-      become(last);
-      setSync("offline");
-      setStatus(reply.error === "no_database" ? "ready" : "error");
-    } else {
+  /** The server said who is logged in, and gave their runs if they were wanted. */
+  const arrived = useCallback(
+    (reply: Reply) => {
       const next = parseAccount(reply.account);
       // What was saved meanwhile went to the account before, if they differ.
       const same = next !== null && next.username === who.current;
@@ -204,14 +231,81 @@ export function RunsProvider({ children, runs: wantRuns = true }: { children: Re
       setLoads((n) => n + 1);
       setStatus("ready");
       void flush();
-    }
-  }, [become, flush, wantRuns]);
+    },
+    [become, flush],
+  );
+
+  const load = useCallback(async () => {
+    const turn = ++asked.current;
+    confirmed.current = {};
+    countWaiting();
+    loading.current++;
+    const reply = await ((wantRuns && askedAhead()) || ask(wantRuns ? RUNS_API : SESSION_API, "GET"));
+    loading.current--;
+    if (turn !== asked.current) return;
+    if (reply.error) {
+      // Could not ask, so go by last time: a run finished now still queues.
+      const last = reply.error === "no_database" ? null : accountHint.get();
+      if (who.current !== (last?.username ?? null)) setMine({});
+      if (last) setMine((now) => ({ ...now, ...byId(unsynced.of(last.username)) }));
+      become(last);
+      setSync("offline");
+      setStatus(reply.error === "no_database" ? "ready" : "error");
+    } else arrived(reply);
+  }, [arrived, become, countWaiting, wantRuns]);
 
   useEffect(() => {
     reload.current = load;
     void load();
     return accountHint.onChange(() => void load());
   }, [load]);
+
+  // Only for the first look (see (zetamath)/layout.tsx): from here on the page
+  // itself shows who is here.
+  useEffect(() => {
+    if (status !== "loading") document.documentElement.removeAttribute("data-known");
+  }, [status]);
+
+  // Another tab's runs, and its ticks, show here as it saves them. Only listens:
+  // two tabs that wrote on hearing each other would never stop.
+  useEffect(
+    () =>
+      unsynced.onChange((queued) => {
+        countWaiting();
+        const own = queued.flatMap((q) => (q.username === who.current ? [q.run] : []));
+        if (own.length === 0) return;
+        // A load that is out now may have been answered before these were saved.
+        for (const r of own) confirmed.current[r.id] = r;
+        setMine((now) => {
+          const next = { ...now };
+          for (const r of own) {
+            // Ticked in a tab that has the run without its answers: keep the ones here.
+            const answers = r.answers ?? now[r.id]?.answers;
+            next[r.id] = answers ? { ...r, answers } : r;
+          }
+          return next;
+        });
+      }),
+    [countWaiting],
+  );
+
+  // A load that failed is tried again by itself while the page is in front. It
+  // sets the next try itself: failing again is no change of `status`.
+  useEffect(() => {
+    if (status !== "error") return;
+    let gap = FIRST_LOAD_WAIT;
+    let timer: ReturnType<typeof setTimeout>;
+    const again = () => {
+      // Out of sight it waits: coming back asks at once, below.
+      if (document.visibilityState === "visible") {
+        if (loading.current === 0) void load();
+        gap = Math.min(gap * 2, LONGEST_WAIT);
+      }
+      timer = setTimeout(again, gap);
+    };
+    timer = setTimeout(again, gap);
+    return () => clearTimeout(timer);
+  }, [status, load]);
 
   useEffect(() => {
     if (status === "loading") return;
@@ -237,13 +331,18 @@ export function RunsProvider({ children, runs: wantRuns = true }: { children: Re
       if (account && unsynced.of(account.username).length > 0) void flush();
       void check();
     };
+    // Brought back by the back button, as it was left. Every page's first load
+    // fires this too, and that has only just asked.
+    const back = (e: PageTransitionEvent) => {
+      if (e.persisted) retry();
+    };
     window.addEventListener("online", retry);
-    window.addEventListener("pageshow", retry);
+    window.addEventListener("pageshow", back);
     document.addEventListener("visibilitychange", retry);
     return () => {
       live = false;
       window.removeEventListener("online", retry);
-      window.removeEventListener("pageshow", retry);
+      window.removeEventListener("pageshow", back);
       document.removeEventListener("visibilitychange", retry);
     };
   }, [account, status, load, flush]);
@@ -265,18 +364,50 @@ export function RunsProvider({ children, runs: wantRuns = true }: { children: Re
     return () => clearTimeout(timer);
   }, [sync, account, flush]);
 
-  /** Logged in now, as `next`: the run that was waiting goes to it. */
+  /** Logged in now, as `next`: the run that was waiting goes to it. The answer to
+   * logging in brings the runs with it, when the server could get them. */
   const entered = useCallback(
-    async (next: Account, run?: Run) => {
-      accountHint.set(next);
+    (reply: Reply, next: Account, run?: Run) => {
       if (run) {
         unsynced.put(run, next.username);
         setResult((now) => (now?.run.id === run.id ? { ...now, keptBy: next.username } : now));
       }
-      await load();
+      // Asked before this, so its answer is about whoever was here then.
+      asked.current++;
+      confirmed.current = {};
+      if (!wantRuns || Array.isArray(reply.runs)) {
+        arrived(reply);
+        return;
+      }
+      become(next);
+      setMine(run ? { [run.id]: run } : {});
+      setStatus("loading");
+      void load();
     },
-    [load],
+    [arrived, become, load, wantRuns],
   );
+
+  /** Nobody is logged in now, and the server said so: nothing to ask it. */
+  const left = useCallback(() => {
+    asked.current++;
+    become(null);
+    setMine({});
+    countWaiting();
+    setSync("idle");
+    setStatus("ready");
+  }, [become, countWaiting]);
+
+  const logOut = useCallback(() => {
+    leaving.current ??= (async () => {
+      const reply = await ask(SESSION_API, "DELETE");
+      leaving.current = null;
+      // The cookie is still good, so still logged in.
+      if (reply.error) return refusalWords(reply.error);
+      left();
+      return null;
+    })();
+    return leaving.current;
+  }, [left]);
 
   /** The same account, changed: with Google linked or not. */
   const changed = useCallback(
@@ -294,19 +425,25 @@ export function RunsProvider({ children, runs: wantRuns = true }: { children: Re
       setMine((now) => ({ ...now, [run.id]: run }));
       unsynced.put(run, username);
       setResult((now) => (now?.run.id === run.id ? { ...now, keptBy: username } : now));
-      setWaiting(unsynced.counts());
+      countWaiting();
       void flush();
     },
-    [flush],
+    [countWaiting, flush],
   );
+
+  // Apart from the rest, which changes with every save: the pages add these up.
+  const runs = useMemo(() => Object.values(mine).sort(oldestFirst), [mine]);
+
+  /** What to send back with a log in. */
+  const want = wantRuns ? "runs" : "account";
 
   const value = useMemo<RunsContext>(
     () => ({
       status,
       account,
-      runs: Object.values(mine).sort(oldestFirst),
+      runs,
       loads,
-      reload: () => void load(),
+      reload: load,
       sync,
       waiting,
       result,
@@ -324,31 +461,24 @@ export function RunsProvider({ children, runs: wantRuns = true }: { children: Re
         if (account && run && run.excluded !== excluded) save({ ...run, excluded }, account.username);
       },
       async enter(how, username, password, run) {
-        const reply = await ask(SESSION_API, "POST", { username, password, create: how === "sign up" });
+        const reply = await ask(SESSION_API, "POST", { username, password, create: how === "sign up", want });
         const next = parseAccount(reply.account);
         if (reply.error || !next) return refusalWords(reply.error);
-        await entered(next, run);
+        entered(reply, next, run);
         return null;
       },
       async enterGoogle(google, username, run) {
-        const reply = await ask(GOOGLE_API, "POST", { google, username });
+        const reply = await ask(GOOGLE_API, "POST", { google, username, want });
         if (reply.error) return { problem: refusalWords(reply.error), again: reply.error === "bad_google" };
         const next = parseAccount(reply.account);
         if (!next) return { problem: null, pick: typeof reply.suggestion === "string" ? reply.suggestion : "" };
-        await entered(next, run);
+        entered(reply, next, run);
         return { problem: null };
       },
-      async logOut() {
-        const reply = await ask(SESSION_API, "DELETE");
-        // The cookie is still good, so still logged in.
-        if (reply.error) return refusalWords(reply.error);
-        accountHint.set(null);
-        await load();
-        return null;
-      },
+      logOut,
       async changePassword(current, next) {
         const reply = await ask(ACCOUNT_API, "POST", { account: account?.username, current, next });
-        if (reply.error === "wrong") return "that's not your current password.";
+        if (reply.error === "wrong") return NOT_CURRENT;
         return reply.error ? refusalWords(reply.error) : null;
       },
       async linkGoogle(google, password) {
@@ -362,6 +492,10 @@ export function RunsProvider({ children, runs: wantRuns = true }: { children: Re
         return reply.error ? passwordWords(reply.error) : changed(reply.account);
       },
       async deleteAccount(proof) {
+        // Trader's queue has to be emptied after, and only this needs its code. Got
+        // first: once the account is gone there is no trying again.
+        const trader = await import("../../../(trader)/trader/_lib/browser").catch(() => null);
+        if (!trader) return refusalWords(undefined);
         const reply = await ask(ACCOUNT_API, "DELETE", {
           account: account?.username,
           ...(typeof proof === "string" ? { password: proof } : { google: proof }),
@@ -371,14 +505,13 @@ export function RunsProvider({ children, runs: wantRuns = true }: { children: Re
         if (account) {
           unsynced.forget(account.username);
           // Trader's queue too, or a new account under this name would get them.
-          traderUnsynced.forget(account.username);
+          trader.unsynced.forget(account.username);
         }
-        accountHint.set(null);
-        await load();
+        left();
         return null;
       },
     }),
-    [status, account, mine, loads, sync, waiting, result, save, load, entered, changed],
+    [status, account, mine, runs, loads, sync, waiting, result, want, save, load, entered, changed, left, logOut],
   );
 
   return <Context value={value}>{children}</Context>;

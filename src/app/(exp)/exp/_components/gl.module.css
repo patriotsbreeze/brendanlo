@@ -206,10 +206,26 @@
   }
 }
 
+/* Pins are out of sight for the few frames between their box going live and
+ * pins.ts placing them: a jump nobody sees is not a layout shift. Both ends
+ * are hidden, since hidden to visible counts as visible from the start.
+ * They keep their size, which pins.ts measures. */
+@keyframes place {
+  from,
+  to {
+    visibility: hidden;
+  }
+}
+
 /* Desktop with the scene live and room for it: each pin beside its point,
  * placed by _gl/pins.ts (--lx --ly, the label's top left), with a leader line. */
 @media (min-width: 960px) {
   @container glbox (min-width: 600px) {
+    [data-gl-live] .pins,
+    [data-gl-live] .pin {
+      animation: place 60ms;
+    }
+
     [data-gl-live] .pins {
       inset: 0;
       max-width: none;

@@ -33,6 +33,7 @@
   text-decoration: underline;
   text-decoration-thickness: 1px;
   text-underline-offset: 0.18em;
+  touch-action: manipulation;
 }
 
 .next {
@@ -45,6 +46,17 @@
 .next:hover,
 .back:hover {
   text-decoration-thickness: 2px;
+}
+
+/* pressed, and while the list it needs is on its way */
+.next:active,
+.next[aria-busy],
+.back:active {
+  text-decoration-thickness: 3px;
+}
+
+.next[aria-busy] {
+  cursor: progress;
 }
 
 .wrap {
@@ -134,6 +146,12 @@
   cursor: pointer;
   color: #0f563d; /* --mp-forest, marketplace.css:2 */
   width: fit-content;
+}
+
+.more summary:active {
+  text-decoration: underline;
+  text-decoration-thickness: 3px;
+  text-underline-offset: 0.18em;
 }
 
 .more ul {

@@ -46,12 +46,25 @@ const API = "/trader/api/attempts";
 
 type Reply = { error?: string; account?: unknown; attempts?: unknown };
 
+/** Long enough for a full account's attempts, about 3.5 MB, on a slow line. Giving
+ * up on a save is safe: sending the same attempts again changes nothing. */
+const PATIENCE = 30_000;
+/** Browsers refuse a `keepalive` request much bigger than this (64 KiB, headers
+ * and all). */
+const KEEPALIVE_MAX = 60_000;
+
 async function ask(method: "GET" | "POST", body?: unknown): Promise<Reply> {
+  const json = body === undefined ? undefined : JSON.stringify(body);
   try {
     const res = await fetch(API, {
       method,
       cache: "no-store",
-      ...(body === undefined ? {} : { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }),
+      ...(json === undefined ? {} : { headers: { "Content-Type": "application/json" }, body: json }),
+      // Still sent if the page closes right after the buzzer.
+      keepalive: json !== undefined && json.length < KEEPALIVE_MAX,
+      // A line that has gone quiet would otherwise hold this for minutes, and every
+      // save after it. Older browsers have no timeout().
+      signal: AbortSignal.timeout?.(PATIENCE),
     });
     const reply = (await res.json()) as Reply;
     return res.ok ? reply : { error: reply.error ?? "unreachable" };
@@ -63,6 +76,8 @@ async function ask(method: "GET" | "POST", body?: unknown): Promise<Reply> {
 /** After a failed save, doubled each time it fails again. */
 const FIRST_WAIT = 15_000;
 const LONGEST_WAIT = 300_000;
+/** After a failed load, doubled the same way. Someone is looking at an empty page. */
+const FIRST_LOAD_WAIT = 3_000;
 
 const byId = (list: readonly Attempt[]) => Object.fromEntries(list.map((a) => [a.id, a]));
 
@@ -77,6 +92,10 @@ export function TraderProvider({ children }: { children: React.ReactNode }) {
   const who = useRef<string | null>(null);
   const flushing = useRef(false);
   const asked = useRef(0);
+  /** A load is out now. */
+  const loading = useRef(false);
+  /** The last load got no attempts, so there is still something to ask for. */
+  const failed = useRef(false);
   /** Saved while the current load is out, so its answer may predate them. */
   const confirmed = useRef<Record<string, Attempt>>({});
   /** How long until a failed save is tried again. */
@@ -123,26 +142,35 @@ export function TraderProvider({ children }: { children: React.ReactNode }) {
 
   const load = useCallback(async () => {
     const turn = ++asked.current;
+    // Trying again for the same account: what is on screen stays until there is an
+    // answer, or the page would flash at every try.
+    const again = failed.current;
+    failed.current = false;
     confirmed.current = {};
     const name = who.current;
     // Good for the first load alone: by a later one it is out of date.
     const ahead = early.current;
     early.current = null;
+    loading.current = name !== null;
     setGuests(guest.all());
-    setSync("idle");
+    if (!again) setSync("idle");
     setWaiting(name === null ? 0 : unsynced.count(name));
     if (name === null) {
       setMine(byId(guest.all()));
       setStatus("ready");
       return;
     }
-    setStatus("loading");
-    // What this browser has first, so the page has something while it asks.
-    setMine(byId(unsynced.of(name)));
+    if (!again) {
+      setStatus("loading");
+      // What this browser has first, so the page has something while it asks.
+      setMine(byId(unsynced.of(name)));
+    }
     let reply = await (ahead ?? ask("GET"));
     if (ahead && (reply.error || parseAccount(reply.account)?.username !== name)) reply = await ask("GET");
     if (turn !== asked.current) return;
+    loading.current = false;
     if (reply.error) {
+      failed.current = reply.error !== "no_database";
       setStatus(reply.error === "no_database" ? "ready" : "error");
       setSync("offline");
       return;
@@ -150,6 +178,7 @@ export function TraderProvider({ children }: { children: React.ReactNode }) {
     // Logged out or in as someone else since the account was checked: check it
     // again, and show and send nothing until then.
     if (parseAccount(reply.account)?.username !== name) {
+      failed.current = true;
       reloadRef.current();
       return;
     }
@@ -164,13 +193,22 @@ export function TraderProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     if (accountStatus === "loading") return;
+    const same = username !== null && username === who.current;
+    // Only the check of who is logged in went from failed to done: their attempts
+    // are here, or on their way.
+    if (same && (loading.current || !failed.current)) return;
+    if (!same) failed.current = false;
     who.current = username;
     void load();
   }, [accountStatus, username, load]);
 
   useEffect(() => {
     const retry = () => {
-      if (document.visibilityState !== "visible") return;
+      if (document.visibilityState !== "visible" || loading.current) return;
+      if (failed.current) {
+        void load();
+        return;
+      }
       if (who.current && unsynced.count(who.current) > 0) void flush();
     };
     window.addEventListener("online", retry);
@@ -179,7 +217,25 @@ export function TraderProvider({ children }: { children: React.ReactNode }) {
       window.removeEventListener("online", retry);
       document.removeEventListener("visibilitychange", retry);
     };
-  }, [flush]);
+  }, [flush, load]);
+
+  // A load that failed is tried again by itself while the page is in front. It
+  // sets the next try itself: failing again is no change of `status`.
+  useEffect(() => {
+    if (status !== "error") return;
+    let gap = FIRST_LOAD_WAIT;
+    let timer: ReturnType<typeof setTimeout>;
+    const again = () => {
+      // Out of sight it waits: coming back asks at once, above.
+      if (document.visibilityState === "visible") {
+        if (!loading.current) void load();
+        gap = Math.min(gap * 2, LONGEST_WAIT);
+      }
+      timer = setTimeout(again, gap);
+    };
+    timer = setTimeout(again, gap);
+    return () => clearTimeout(timer);
+  }, [status, load]);
 
   // A page left open in front gets neither event, so it also tries again by
   // itself. "saving" clears the timer, and the next failure sets a new one. It
@@ -199,11 +255,14 @@ export function TraderProvider({ children }: { children: React.ReactNode }) {
     return () => clearTimeout(timer);
   }, [sync, username, flush]);
 
+  // Apart from the rest, which changes with every save: the stats add these up.
+  const attempts = useMemo(() => Object.values(mine).sort(oldestFirst), [mine]);
+
   const value = useMemo<TraderContext>(
     () => ({
       status: accountStatus === "loading" ? "loading" : status,
       username,
-      attempts: Object.values(mine).sort(oldestFirst),
+      attempts,
       sync,
       waiting,
       guests,
@@ -244,7 +303,7 @@ export function TraderProvider({ children }: { children: React.ReactNode }) {
         void flush();
       },
     }),
-    [accountStatus, status, username, mine, sync, waiting, guests, flush],
+    [accountStatus, status, username, mine, attempts, sync, waiting, guests, flush],
   );
 
   return <Context value={value}>{children}</Context>;

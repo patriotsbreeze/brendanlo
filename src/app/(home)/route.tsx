@@ -1,12 +1,16 @@
 import { Words } from "./_components/Words";
 import { home } from "./_lib/home";
+import { About, plain } from "./_lib/plain";
 
-/** See _lib/home.ts. */
+/** Made once and kept: see _lib/home.ts. */
+export const dynamic = "force-static";
 export const revalidate = 3600;
 
-export default async function Page() {
-  return (
-    <Words page={await home()}>
+export async function GET() {
+  const page = await home();
+  return plain(
+    <About title="hi, i'm brendan lo" description={page.description} owner={page} front />,
+    <Words page={page}>
       {/* Written out so scrapers get the decoy string and humans get a working
         * mailto. This is the only place the address appears. */}
       <p className="footer">
@@ -15,6 +19,6 @@ export default async function Page() {
           brendanlo [at] uchicago [dot] edu
         </a>
       </p>
-    </Words>
+    </Words>,
   );
 }

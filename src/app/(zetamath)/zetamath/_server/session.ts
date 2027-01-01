@@ -1,5 +1,6 @@
 import { cookies, headers } from "next/headers";
 import { after } from "next/server";
+import type { Account } from "../_lib/accounts";
 import { call } from "./db";
 
 /* Who is logged in: a random token in a cookie. The database has its hash.
@@ -75,10 +76,30 @@ export async function token(): Promise<string | null> {
   return old;
 }
 
-export async function keep(value: string): Promise<void> {
+async function keep(value: string): Promise<void> {
   await set(value);
   const old = (await cookies()).get(OLD)?.value;
   if (old) await retire(old, value);
+}
+
+/** Log this browser in, and what to tell it. A page that says what it `want`s next,
+ * "runs" or "account", gets that here instead of having to ask again. One from
+ * before that says nothing, and gets the account as the log-in gave it, as does
+ * one whose answer can't be had: it is logged in all the same, and can ask. */
+export async function start(started: { token: string; account: Account }, want: unknown) {
+  await keep(started.token);
+  if (want === "runs" || want === "account") {
+    try {
+      // Not token(): the cookie is on the reply, not on this request.
+      const said = await call<{ account: Account | null }>(want === "runs" ? "read" : "whoami", {
+        p_token: started.token,
+      });
+      if (said.account) return said;
+    } catch (e) {
+      console.error("zetamath:", e);
+    }
+  }
+  return { account: started.account };
 }
 
 export async function drop(): Promise<void> {

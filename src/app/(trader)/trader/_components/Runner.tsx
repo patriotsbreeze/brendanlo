@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { stamp, type Attempt, type Item } from "../_lib/attempts";
 import type { DrillSpec, Scoring } from "../_lib/drills";
 import { maker, type Asks } from "../_lib/make";
@@ -14,6 +14,7 @@ import {
 import { KIND_TAG } from "../_lib/skills";
 import { ChoiceInput, typing } from "./ChoiceInput";
 import { IntervalInput } from "./IntervalInput";
+import { noRepeat } from "./noRepeat";
 import { NumberInput } from "./NumberInput";
 import { OrderbookInput } from "./OrderbookInput";
 import { RankInput } from "./RankInput";
@@ -427,7 +428,7 @@ function Countdown({
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onCancel();
+      if (e.key === "Escape" && !e.repeat) onCancel();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -442,7 +443,7 @@ function Countdown({
         </p>
       </div>
       <div className="runFoot">
-        <button type="button" className="link quit" onClick={onCancel}>
+        <button type="button" className="link quit" onKeyDown={noRepeat} onClick={onCancel}>
           cancel (esc)
         </button>
       </div>
@@ -548,6 +549,8 @@ function Test({
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       if (e.key === "Escape") {
         e.preventDefault();
+        // Held down is one press.
+        if (e.repeat) return;
         if (quitting) onQuit();
         else setQuitting(true);
         return;
@@ -581,8 +584,18 @@ function Test({
   const back = view.slots.filter((s, i) => s.end === "returned" && i !== cur).length;
   const label = `question ${cur + 1} of ${view.slots.length}${visit > 1 ? ", again" : ""}${back ? ` · ${back} to come back to` : ""}`;
 
+  /** The second click of a double click lands on the next question, which took the
+   * place of the one it was meant for: it neither answers nor skips it. No longer
+   * than that, as guessing fast in one spot near the end is fair. A key press on a
+   * button has no count. */
+  const secondOfTwo = (e: React.MouseEvent) => {
+    if (e.detail < 2 || performance.now() - live.current.shownAt > 200) return;
+    e.preventDefault();
+    e.stopPropagation();
+  };
+
   return (
-    <>
+    <div onClickCapture={secondOfTwo}>
       <RunningBar label={label} clock={clock} shownAt={view.shownAt} />
       <div ref={stage} className="runStage" tabIndex={-1} role="group" aria-labelledby={promptId}>
         <p
@@ -616,18 +629,33 @@ function Test({
             hand in now
           </button>
         )}
-        <button type="button" className="link quit" onClick={() => (quitting ? onQuit() : setQuitting(true))}>
+        <button
+          type="button"
+          className="link quit"
+          onKeyDown={noRepeat}
+          onClick={() => (quitting ? onQuit() : setQuitting(true))}
+        >
           {quitting ? "quit? nothing is kept" : "quit"}
         </button>
         <span className="note" role="status">
           {quitting ? "esc or quit again to quit. nothing is kept." : ""}
         </span>
       </div>
-    </>
+    </div>
   );
 }
 
-function Intro({ spec, asks, onStart }: { spec: DrillSpec; asks: Asks; onStart: () => void }) {
+function Intro({
+  spec,
+  asks,
+  onStart,
+  button,
+}: {
+  spec: DrillSpec;
+  asks: Asks;
+  onStart: () => void;
+  button: React.RefObject<HTMLButtonElement | null>;
+}) {
   const keys = [
     asks.chosen ? "1–9 pick a choice" : "",
     asks.typed ? "enter sends a typed answer (3/8 and 25% are fine)" : "",
@@ -644,7 +672,7 @@ function Intro({ spec, asks, onStart }: { spec: DrillSpec; asks: Asks; onStart: 
       </ul>
       <p className="note">keys: {keys.join(", ")}.</p>
       <div className="startRow">
-        <button type="button" className="button" onClick={onStart}>
+        <button ref={button} type="button" className="button" onKeyDown={noRepeat} onClick={onStart}>
           start
         </button>
         <p className="note">press start, s or enter. three seconds, then the first question.</p>
@@ -666,17 +694,25 @@ export function Runner({ spec, engine, asks }: { spec: DrillSpec; engine: Engine
   const { record } = useTrader();
   const [phase, setPhase] = useState<Phase>({ at: "intro" });
   const box = useRef<HTMLElement>(null);
+  const startButton = useRef<HTMLButtonElement>(null);
+  /** Back at the rules from a test, so the start button gets the focus. Not on
+   * first load, which would take it from the page. */
+  const quitted = useRef(false);
   const at = phase.at;
 
   const start = useCallback(() => {
     const seed = crypto.getRandomValues(new Uint32Array(1))[0];
     setPhase({ at: "countdown", seed });
-    const el = box.current;
-    if (el) {
-      el.scrollIntoView({ block: "start" });
-      el.focus({ preventScroll: true });
-    }
+    box.current?.focus({ preventScroll: true });
   }, []);
+
+  // Once the countdown is drawn: until then the page may be too short to scroll this
+  // far, and on a phone the keyboard would cover the answer.
+  useLayoutEffect(() => {
+    if (at === "countdown") box.current?.scrollIntoView({ block: "start" });
+    if (at === "intro" && quitted.current) startButton.current?.focus({ preventScroll: true });
+    quitted.current = false;
+  }, [at]);
 
   const total = spec.seconds * 1000;
   const per = spec.perQuestion ? spec.perQuestion * 1000 : null;
@@ -692,7 +728,10 @@ export function Runner({ spec, engine, asks }: { spec: DrillSpec; engine: Engine
     [total, per],
   );
 
-  const toIntro = useCallback(() => setPhase({ at: "intro" }), []);
+  const toIntro = useCallback(() => {
+    quitted.current = true;
+    setPhase({ at: "intro" });
+  }, []);
 
   const finish = useCallback(
     (live: Live) => {
@@ -737,7 +776,7 @@ export function Runner({ spec, engine, asks }: { spec: DrillSpec; engine: Engine
       tabIndex={-1}
       aria-label={running ? `${spec.name}, in progress` : spec.name}
     >
-      {phase.at === "intro" && <Intro spec={spec} asks={asks} onStart={start} />}
+      {phase.at === "intro" && <Intro spec={spec} asks={asks} onStart={start} button={startButton} />}
       {phase.at === "countdown" && (
         <Countdown
           spec={spec}

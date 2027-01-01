@@ -1,7 +1,7 @@
 import { call } from "../../(zetamath)/zetamath/_server/db";
 import type { R } from "../coerce";
 import { madeLists, overlay, type Edit } from "../edits";
-import { docsFor, rowsFor, type Change, type Mark } from "../server";
+import { docsFor, quietly, rowsFor, type Change, type Mark } from "../server";
 import { DOCS, isTab, TABS, type MadeList, type Tab } from "../types";
 
 /* The lists as one agent sees them, for one request. Every read asks the database
@@ -13,6 +13,8 @@ export class Lists {
   readonly #token: string;
   #edits: Promise<Edit[]> | null = null;
   #docs: ReturnType<typeof docsFor> | null = null;
+  /** As uploaded, which doesn't change during a request: edits go on top, later. */
+  readonly #files = new Map<Tab, Promise<Row[]>>();
 
   constructor(token: string) {
     this.#token = token;
@@ -31,8 +33,19 @@ export class Lists {
     return [...TABS, ...(await this.made()).map((l) => ({ tab: l.slug, name: l.title, href: `/opportunities/list/${l.slug}` }))];
   }
 
-  async #file(tab: Tab): Promise<Row[]> {
-    return (await rowsFor(this.#token, DOCS[tab], (this.#docs ??= docsFor(this.#token)))) as Row[];
+  #file(tab: Tab): Promise<Row[]> {
+    let file = this.#files.get(tab);
+    if (!file) {
+      file = rowsFor(this.#token, DOCS[tab], (this.#docs ??= docsFor(this.#token))) as Promise<Row[]>;
+      this.#files.set(tab, file);
+    }
+    return file;
+  }
+
+  /** Starts on every list, for a tool that will want them all: they don't have to wait
+   * to hear which others have been made. */
+  ahead(): void {
+    for (const { tab } of TABS) quietly(this.#file(tab));
   }
 
   /** Whether there is such a tab, without reading what is on it. */

@@ -1,6 +1,15 @@
 "use client";
 
-import { useId, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
+import {
+  memo,
+  useCallback,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type PointerEvent,
+} from "react";
 import { OP_SIGN, type Op } from "../_lib/problems";
 import { grid, type Bucket, type Cell, type Grid, type Stats } from "../_lib/stats";
 import { opWord, secs, solvedText } from "./statsKit";
@@ -129,7 +138,7 @@ function next(at: Layout["at"], i: number, j: number, di: number, dj: number): P
   return null;
 }
 
-export function ProblemMap({ stats, op }: { stats: Stats; op: Op }) {
+export const ProblemMap = memo(function ProblemMap({ stats, op }: { stats: Stats; op: Op }) {
   const map = useMemo(() => grid(stats, op), [stats, op]);
   const view = useMemo(() => (map ? layout(map) : null), [map]);
   const [pinned, setPinned] = useState<string | null>(null);
@@ -153,6 +162,25 @@ export function ProblemMap({ stats, op }: { stats: Stats; op: Op }) {
     setOpen(null);
   }
 
+  // Scrolled into view by hand: scrollIntoView keeps to the scroll-padding, so
+  // a cell is not left in under the sticky row labels. focus() alone may not.
+  const focus = useCallback((key: string) => {
+    const el = buttons.current.get(key);
+    if (!el) return;
+    el.focus({ preventScroll: true });
+    el.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, []);
+  const found = useCallback((key: string, el: HTMLButtonElement | null) => {
+    if (el) buttons.current.set(key, el);
+    else buttons.current.delete(key);
+  }, []);
+  // Only a mouse previews on hover. A tap goes straight to a pick.
+  const enter = useCallback((e: PointerEvent, key: string) => {
+    if (e.pointerType !== "mouse") return;
+    hovered.current = key;
+    setPreview(key);
+  }, []);
+
   if (!map || !view) return <p className="note">no {opWord(op)} answers were kept in this period.</p>;
 
   const has = (key: string | null) => (key !== null && view.places.has(key) ? key : null);
@@ -163,36 +191,6 @@ export function ProblemMap({ stats, op }: { stats: Stats; op: Op }) {
   const axis = AXIS[op];
   const slow = view.slowest;
 
-  // Scrolled into view by hand: scrollIntoView keeps to the scroll-padding, so
-  // a cell is not left in under the sticky row labels. focus() alone may not.
-  const focus = (key: string) => {
-    const el = buttons.current.get(key);
-    if (!el) return;
-    el.focus({ preventScroll: true });
-    el.scrollIntoView({ block: "nearest", inline: "nearest" });
-  };
-
-  const onKey = (e: KeyboardEvent<HTMLButtonElement>, p: Place) => {
-    if (e.key === "Escape") {
-      setPinned(null);
-      return;
-    }
-    const move = MOVES[e.key];
-    let to: Place | null = null;
-    if (move) to = next(view.at, p.i, p.j, move[0], move[1]);
-    else if (e.key === "Home") to = next(view.at, p.i, -1, 0, 1);
-    else if (e.key === "End") to = next(view.at, p.i, map.cols.length, 0, -1);
-    else return;
-    e.preventDefault();
-    if (to) focus(to.key);
-  };
-
-  // Only a mouse previews on hover. A tap goes straight to a pick.
-  const enter = (e: PointerEvent, key: string) => {
-    if (e.pointerType !== "mouse") return;
-    hovered.current = key;
-    setPreview(key);
-  };
   // A cell focused since then keeps its preview.
   const leave = (e: PointerEvent) => {
     if (e.pointerType !== "mouse") return;
@@ -246,44 +244,19 @@ export function ProblemMap({ stats, op }: { stats: Stats; op: Op }) {
               ))}
             </tr>
           </thead>
-          <tbody>
-            {map.rows.map((r, i) => (
-              <tr key={label(r)}>
-                <th scope="row">{label(r)}</th>
-                {map.cols.map((c, j) => {
-                  const p = view.at[i][j];
-                  if (!p) return <td key={label(c)} />;
-                  const { n } = p.cell;
-                  return (
-                    <td key={label(c)}>
-                      <button
-                        type="button"
-                        ref={(el) => {
-                          if (el) buttons.current.set(p.key, el);
-                          else buttons.current.delete(p.key);
-                        }}
-                        className={`pmCell pmS${shade(p.mean, view.lo, view.hi)}${n === 1 ? " pmOnce" : ""}`}
-                        tabIndex={p.key === home ? 0 : -1}
-                        aria-pressed={p.key === picked}
-                        aria-controls={panel}
-                        aria-label={`${p.said}: ${tenths(p.mean)} seconds a problem, ${n} ${n === 1 ? "answer" : "answers"}`}
-                        onPointerEnter={(e) => enter(e, p.key)}
-                        onFocus={() => {
-                          setPreview(p.key);
-                          setCursor(p.key);
-                        }}
-                        onBlur={() => setPreview((k) => (k === p.key ? null : k))}
-                        onClick={() => setPinned((k) => (k === p.key ? null : p.key))}
-                        onKeyDown={(e) => onKey(e, p)}
-                      >
-                        {tenths(p.mean)}
-                      </button>
-                    </td>
-                  );
-                })}
-              </tr>
-            ))}
-          </tbody>
+          <Cells
+            map={map}
+            view={view}
+            home={home}
+            picked={picked}
+            panel={panel}
+            found={found}
+            focus={focus}
+            enter={enter}
+            setPinned={setPinned}
+            setPreview={setPreview}
+            setCursor={setCursor}
+          />
         </table>
       </div>
 
@@ -320,7 +293,91 @@ export function ProblemMap({ stats, op }: { stats: Stats; op: Op }) {
       </div>
     </>
   );
-}
+});
+
+type SetKey = (next: string | null | ((now: string | null) => string | null)) => void;
+
+/** The map itself, apart from what a hover shows under it: with a hundred cells,
+ * that is too much to draw again each time the mouse comes over another. */
+const Cells = memo(function Cells({
+  map,
+  view,
+  home,
+  picked,
+  panel,
+  found,
+  focus,
+  enter,
+  setPinned,
+  setPreview,
+  setCursor,
+}: {
+  map: Grid;
+  view: Layout;
+  /** The cell Tab lands on. */
+  home: string;
+  picked: string | null;
+  panel: string;
+  found: (key: string, el: HTMLButtonElement | null) => void;
+  focus: (key: string) => void;
+  enter: (e: PointerEvent, key: string) => void;
+  setPinned: SetKey;
+  setPreview: SetKey;
+  setCursor: SetKey;
+}) {
+  const onKey = (e: KeyboardEvent<HTMLButtonElement>, p: Place) => {
+    if (e.key === "Escape") {
+      setPinned(null);
+      return;
+    }
+    const move = MOVES[e.key];
+    let to: Place | null = null;
+    if (move) to = next(view.at, p.i, p.j, move[0], move[1]);
+    else if (e.key === "Home") to = next(view.at, p.i, -1, 0, 1);
+    else if (e.key === "End") to = next(view.at, p.i, map.cols.length, 0, -1);
+    else return;
+    e.preventDefault();
+    if (to) focus(to.key);
+  };
+
+  return (
+    <tbody>
+      {map.rows.map((r, i) => (
+        <tr key={label(r)}>
+          <th scope="row">{label(r)}</th>
+          {map.cols.map((c, j) => {
+            const p = view.at[i][j];
+            if (!p) return <td key={label(c)} />;
+            const { n } = p.cell;
+            return (
+              <td key={label(c)}>
+                <button
+                  type="button"
+                  ref={(el) => found(p.key, el)}
+                  className={`pmCell pmS${shade(p.mean, view.lo, view.hi)}${n === 1 ? " pmOnce" : ""}`}
+                  tabIndex={p.key === home ? 0 : -1}
+                  aria-pressed={p.key === picked}
+                  aria-controls={panel}
+                  aria-label={`${p.said}: ${tenths(p.mean)} seconds a problem, ${n} ${n === 1 ? "answer" : "answers"}`}
+                  onPointerEnter={(e) => enter(e, p.key)}
+                  onFocus={() => {
+                    setPreview(p.key);
+                    setCursor(p.key);
+                  }}
+                  onBlur={() => setPreview((k) => (k === p.key ? null : k))}
+                  onClick={() => setPinned((k) => (k === p.key ? null : p.key))}
+                  onKeyDown={(e) => onKey(e, p)}
+                >
+                  {tenths(p.mean)}
+                </button>
+              </td>
+            );
+          })}
+        </tr>
+      ))}
+    </tbody>
+  );
+});
 
 function Details({
   place,

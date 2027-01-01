@@ -1,5 +1,6 @@
 "use client";
 
+import { memo } from "react";
 import { OP_NAME, OPS, type Op } from "../_lib/problems";
 import type { Run } from "../_lib/runs";
 import { meanMs, missRate, opTally, trend, type Period, type Stats } from "../_lib/stats";
@@ -8,11 +9,12 @@ import { pace, pct, secs } from "./statsKit";
 
 /** Each operation in the period: how many, how fast, how clean, against the
  * period before, and a line through the period. */
-export function OpTable({
+export const OpTable = memo(function OpTable({
   stats,
   before,
   runs,
   period,
+  noMisses,
 }: {
   stats: Stats;
   /** The period before with runs in it, if there is one. */
@@ -20,6 +22,8 @@ export function OpTable({
   /** The runs in the period, oldest first. */
   runs: readonly Run[];
   period: Period;
+  /** What to put for wrong first while the answers, which alone say it, are not in. */
+  noMisses?: string;
 }) {
   const ops = OPS.filter((op) => stats.ops[op]);
   if (ops.length === 0) {
@@ -61,7 +65,7 @@ export function OpTable({
                   {secs(mean)}
                 </td>
                 {before && <td className="note">{prior ? pace(mean, meanMs(prior)) : "–"}</td>}
-                <td className="right">{pct(missRate(t))}</td>
+                <td className="right">{noMisses ?? pct(missRate(t))}</td>
                 {points.length > 1 && (
                   <td>
                     <Spark
@@ -80,7 +84,7 @@ export function OpTable({
       </table>
     </div>
   );
-}
+});
 
 const W = 132;
 const H = 26;

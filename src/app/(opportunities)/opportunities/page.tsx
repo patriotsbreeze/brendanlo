@@ -22,7 +22,7 @@ export default async function Page() {
         </h2>
         <div className="tiles">
           {TABS.map(({ tab, name, href }) => (
-            <OLink key={tab} className="tile" href={href}>
+            <OLink prefetch={false} key={tab} className="tile" href={href}>
               <b>{d.counts[tab]}</b>
               <span>
                 {name}
@@ -32,7 +32,7 @@ export default async function Page() {
             </OLink>
           ))}
           {made.map((l) => (
-            <OLink key={l.slug} className="tile" href={`/opportunities/list/${l.slug}`}>
+            <OLink prefetch={false} key={l.slug} className="tile" href={`/opportunities/list/${l.slug}`}>
               <b>{l.title}</b>
               <span>{l.lede ?? "made by your agent"}</span>
             </OLink>

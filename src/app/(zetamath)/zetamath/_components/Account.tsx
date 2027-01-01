@@ -1,14 +1,36 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
-import { cleanUsername, USERNAME, type Account } from "../_lib/accounts";
+import { flushSync } from "react-dom";
+import { cleanUsername, PASSWORD_MIN, refusalWords, USERNAME, type Account } from "../_lib/accounts";
 import type { GoogleProof } from "../_lib/google";
 import type { Run } from "../_lib/runs";
+import { count } from "./AccountLine";
 import { emailIn, GoogleButton, googleOn } from "./Google";
-import { useRuns } from "./RunsProvider";
-import { ZLink } from "./ZLink";
+import { ReloadWords } from "./ReloadWords";
+import { NOT_CURRENT, useRuns } from "./RunsProvider";
+import { usePress } from "./usePress";
 
 type Mode = "log in" | "sign up";
+type Box = "username" | "password";
+
+const BAD_USERNAME = refusalWords("bad_username");
+const BAD_PASSWORD = refusalWords("bad_password");
+const TAKEN = refusalWords("taken");
+
+/** What the server would say about these, said without asking it. Only for new ones:
+ * an account there already may have a name from before these rules. */
+const badUsername = (typed: string) => (USERNAME.test(cleanUsername(typed)) ? null : BAD_USERNAME);
+const badPassword = (typed: string) => (typed.length < PASSWORD_MIN ? BAD_PASSWORD : null);
+
+/** The box to go back to after a refusal, told by its words, which are all that
+ * the forms get. */
+const boxFor = (problem: string): Box =>
+  [BAD_USERNAME, TAKEN, refusalWords("busy")].includes(problem) ? "username" : "password";
+
+/** Whether it is what was typed that was refused. The site being busy is not. */
+const isAboutBox = (problem: string) =>
+  [BAD_USERNAME, TAKEN, BAD_PASSWORD, refusalWords("wrong")].includes(problem);
 
 /** Log in or sign up, on the account tab or under a finished run. */
 export function EnterForm({ save }: { save?: Run }) {
@@ -20,17 +42,32 @@ export function EnterForm({ save }: { save?: Run }) {
   const [error, setError] = useState<string | null>(null);
   /** Signed in with a Google account that has no account here yet. */
   const [newGoogle, setNewGoogle] = useState<GoogleProof | null>(null);
-  const field = useRef<HTMLInputElement>(null);
+  /** The box the refusal is about, until it is edited. */
+  const [invalid, setInvalid] = useState<Box | null>(null);
+  const usernameBox = useRef<HTMLInputElement>(null);
+  const passwordBox = useRef<HTMLInputElement>(null);
   const id = useId();
   const signUp = mode === "sign up";
 
+  const refused = (problem: string, box: Box = boxFor(problem)) => {
+    setError(problem);
+    setInvalid(isAboutBox(problem) ? box : null);
+    (box === "username" ? usernameBox : passwordBox).current?.focus();
+  };
+
   const withGoogle = async (google: GoogleProof, name?: string) => {
+    const bad = name === undefined ? null : badUsername(name);
+    if (bad) return refused(bad);
     setBusy(true);
     const said = await enterGoogle(google, name, save);
     // On success the parent stops rendering this form.
     setBusy(false);
     setError(said.problem);
-    if (said.again) setNewGoogle(null);
+    if (said.problem && name !== undefined) {
+      // Google's button has to be pressed again, so back to the form it is on.
+      if (said.again) flushSync(() => setNewGoogle(null));
+      refused(said.problem, "username");
+    }
     if (said.pick === undefined) return;
     // A name typed already beats one made from the email address.
     if (!USERNAME.test(cleanUsername(username))) setUsername(said.pick);
@@ -41,6 +78,7 @@ export function EnterForm({ save }: { save?: Run }) {
     return (
       <form
         className="fields"
+        aria-busy={busy}
         onSubmit={(e) => {
           e.preventDefault();
           void withGoogle(newGoogle, username);
@@ -52,6 +90,7 @@ export function EnterForm({ save }: { save?: Run }) {
         </p>
         <label htmlFor={`${id}-g`}>username</label>
         <input
+          ref={usernameBox}
           id={`${id}-g`}
           type="text"
           name="username"
@@ -63,7 +102,11 @@ export function EnterForm({ save }: { save?: Run }) {
           required
           autoFocus
           value={username}
-          onChange={(e) => setUsername(e.target.value)}
+          onChange={(e) => {
+            setUsername(e.target.value);
+            setInvalid(null);
+          }}
+          aria-invalid={invalid === "username" || undefined}
           aria-describedby={`${id}-gn`}
         />
         <p className="note wide" id={`${id}-gn`}>
@@ -82,9 +125,12 @@ export function EnterForm({ save }: { save?: Run }) {
           <button
             type="button"
             className="link"
+            aria-disabled={busy || undefined}
             onClick={() => {
+              if (busy) return;
               setNewGoogle(null);
               setError(null);
+              setInvalid(null);
             }}
           >
             back
@@ -97,8 +143,11 @@ export function EnterForm({ save }: { save?: Run }) {
   return (
     <form
       className="fields"
+      aria-busy={busy}
       onSubmit={async (e) => {
         e.preventDefault();
+        const bad = signUp ? (badUsername(username) ?? badPassword(password)) : null;
+        if (bad) return refused(bad);
         setBusy(true);
         const problem = await enter(mode, username, password, save);
         // On success the parent stops rendering this form.
@@ -106,11 +155,12 @@ export function EnterForm({ save }: { save?: Run }) {
         setError(problem);
         if (!problem) return;
         if (!signUp) setPassword("");
-        field.current?.focus();
+        refused(problem);
       }}
     >
       <label htmlFor={`${id}-u`}>username</label>
       <input
+        ref={usernameBox}
         id={`${id}-u`}
         type="text"
         name="username"
@@ -122,18 +172,26 @@ export function EnterForm({ save }: { save?: Run }) {
         required
         autoFocus={save !== undefined}
         value={username}
-        onChange={(e) => setUsername(e.target.value)}
+        onChange={(e) => {
+          setUsername(e.target.value);
+          setInvalid(null);
+        }}
+        aria-invalid={invalid === "username" || undefined}
       />
       <label htmlFor={`${id}-p`}>password</label>
       <input
-        ref={field}
+        ref={passwordBox}
         id={`${id}-p`}
         type="password"
         name="password"
         autoComplete={signUp ? "new-password" : "current-password"}
         required
         value={password}
-        onChange={(e) => setPassword(e.target.value)}
+        onChange={(e) => {
+          setPassword(e.target.value);
+          setInvalid(null);
+        }}
+        aria-invalid={invalid === "password" || undefined}
         aria-describedby={signUp ? `${id}-rules` : undefined}
       />
       {signUp && (
@@ -154,9 +212,12 @@ export function EnterForm({ save }: { save?: Run }) {
         <button
           type="button"
           className="link"
+          aria-disabled={busy || undefined}
           onClick={() => {
+            if (busy) return;
             setMode(signUp ? "log in" : "sign up");
             setError(null);
+            setInvalid(null);
           }}
         >
           {signUp ? "i have an account" : "make an account"}
@@ -200,17 +261,18 @@ export function AccountPage() {
   const { status, account, runs, waiting, logOut } = useRuns();
   const [problem, setProblem] = useState<string | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
+  const press = usePress(async () => setProblem(await logOut()));
   const name = account?.username ?? null;
   const shown = useRef<string | null | undefined>(undefined);
 
   // The form that logged you in or out is gone, so say where you are now.
   useEffect(() => {
-    if (status === "loading") return;
+    if (status === "loading" && name === null) return;
     if (shown.current !== undefined && shown.current !== name) heading.current?.focus();
     shown.current = name;
   }, [status, name]);
 
-  if (status === "loading") return <p className="lede holding">loading…</p>;
+  if (!account && status === "loading") return <p className="lede holding">loading…</p>;
 
   if (!account) {
     return (
@@ -227,6 +289,18 @@ export function AccountPage() {
     );
   }
 
+  // Just logged in, and all there is to go by is the name.
+  if (status === "loading") {
+    return (
+      <div className="holding">
+        <h1 ref={heading} tabIndex={-1}>
+          {account.username}
+        </h1>
+        <p className="lede">loading…</p>
+      </div>
+    );
+  }
+
   const recorded = runs.length - (waiting[account.username] ?? 0);
   return (
     <div className="holding">
@@ -234,17 +308,18 @@ export function AccountPage() {
         {account.username}
       </h1>
       <p className="lede">
-        {status === "error"
-          ? "couldn't load your runs. reload to try again. "
-          : `${count(Math.max(0, recorded))} recorded. `}
+        {status === "error" ? (
+          <>
+            {"couldn't load your runs. "}
+            <ReloadWords />{" "}
+          </>
+        ) : (
+          `${count(Math.max(0, recorded))} recorded. `
+        )}
         nobody else can open your graphs.
       </p>
       <div className="startRow accountRow">
-        <button
-          type="button"
-          className="button small"
-          onClick={async () => setProblem(await logOut())}
-        >
+        <button type="button" className="button small" {...press}>
           log out
         </button>
         {problem && (
@@ -269,6 +344,8 @@ function GoogleLink({ account }: { account: Account }) {
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [said, setSaid] = useState<{ ok: boolean; words: string } | null>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const box = useRef<HTMLInputElement>(null);
   const id = useId();
 
   const reset = () => {
@@ -280,7 +357,9 @@ function GoogleLink({ account }: { account: Account }) {
   const asking = google !== null || unlinking;
   return (
     <section className="accountPart">
-      <h2>google</h2>
+      <h2 ref={heading} tabIndex={-1}>
+        google
+      </h2>
       {account.google ? (
         <p>
           a google account is linked, and can log in to this one.{" "}
@@ -316,6 +395,7 @@ function GoogleLink({ account }: { account: Account }) {
       {asking && (
         <form
           className="fields"
+          aria-busy={busy}
           onSubmit={async (e) => {
             e.preventDefault();
             setBusy(true);
@@ -324,12 +404,18 @@ function GoogleLink({ account }: { account: Account }) {
               : { problem: await unlinkGoogle(password) };
             setBusy(false);
             setPassword("");
-            if (!problem || again) reset();
             setSaid(
               problem
                 ? { ok: false, words: problem }
                 : { ok: true, words: google ? "linked." : "unlinked. every other browser is logged out." },
             );
+            // The button pressed is off, or gone, and focus with it.
+            if (problem && !again) {
+              box.current?.focus();
+            } else {
+              reset();
+              heading.current?.focus();
+            }
           }}
         >
           <p className="wide">
@@ -340,6 +426,7 @@ function GoogleLink({ account }: { account: Account }) {
           <input type="text" name="username" autoComplete="username" value={account.username} readOnly hidden />
           <label htmlFor={`${id}-p`}>password</label>
           <input
+            ref={box}
             id={`${id}-p`}
             type="password"
             autoComplete="current-password"
@@ -360,7 +447,9 @@ function GoogleLink({ account }: { account: Account }) {
             <button
               type="button"
               className="link"
+              aria-disabled={busy || undefined}
               onClick={() => {
+                if (busy) return;
                 reset();
                 setSaid(null);
               }}
@@ -385,47 +474,77 @@ function ChangePassword({ username }: { username: string }) {
   const [next, setNext] = useState("");
   const [busy, setBusy] = useState(false);
   const [said, setSaid] = useState<{ ok: boolean; words: string } | null>(null);
+  /** The box the refusal is about, until one is edited. */
+  const [invalid, setInvalid] = useState<"current" | "new" | null>(null);
+  const currentBox = useRef<HTMLInputElement>(null);
+  const nextBox = useRef<HTMLInputElement>(null);
+  const button = useRef<HTMLButtonElement>(null);
   const id = useId();
+
+  const refused = (problem: string) => {
+    const box = problem === BAD_PASSWORD ? "new" : "current";
+    setSaid({ ok: false, words: problem });
+    setInvalid(problem === BAD_PASSWORD || problem === NOT_CURRENT ? box : null);
+    (box === "new" ? nextBox : currentBox).current?.focus();
+  };
+
   return (
     <section className="accountPart">
       <h2>change password</h2>
       <form
         className="fields"
+        aria-busy={busy}
         onSubmit={async (e) => {
           e.preventDefault();
+          const bad = badPassword(next);
+          if (bad) return refused(bad);
           setBusy(true);
           const problem = await changePassword(current, next);
-          setBusy(false);
-          setSaid(
-            problem
-              ? { ok: false, words: problem }
-              : { ok: true, words: "changed. every other browser is logged out." },
-          );
-          if (!problem) {
+          if (problem) {
+            setBusy(false);
+            refused(problem);
+            return;
+          }
+          // Drawn first: a button that is still off can't take the focus back.
+          flushSync(() => {
+            setBusy(false);
+            setSaid({ ok: true, words: "changed. every other browser is logged out." });
+            setInvalid(null);
             setCurrent("");
             setNext("");
-          }
+          });
+          button.current?.focus();
         }}
       >
         {/* So a password manager knows which login this is. */}
         <input type="text" name="username" autoComplete="username" value={username} readOnly hidden />
         <label htmlFor={`${id}-c`}>current</label>
         <input
+          ref={currentBox}
           id={`${id}-c`}
           type="password"
           autoComplete="current-password"
           required
           value={current}
-          onChange={(e) => setCurrent(e.target.value)}
+          onChange={(e) => {
+            setCurrent(e.target.value);
+            setInvalid(null);
+          }}
+          aria-invalid={invalid === "current" || undefined}
         />
         <label htmlFor={`${id}-n`}>new</label>
         <input
+          ref={nextBox}
           id={`${id}-n`}
           type="password"
           autoComplete="new-password"
           required
           value={next}
-          onChange={(e) => setNext(e.target.value)}
+          onChange={(e) => {
+            setNext(e.target.value);
+            setInvalid(null);
+          }}
+          aria-invalid={invalid === "new" || undefined}
           aria-describedby={`${id}-r`}
         />
         <p className="note wide" id={`${id}-r`}>
@@ -437,7 +556,7 @@ function ChangePassword({ username }: { username: string }) {
           </p>
         )}
         <div className="wide">
-          <button type="submit" className="button small" disabled={busy}>
+          <button ref={button} type="submit" className="button small" disabled={busy}>
             change password
           </button>
         </div>
@@ -454,6 +573,7 @@ function DeleteAccount({ password: hasPassword }: { password: boolean }) {
   const [google, setGoogle] = useState<GoogleProof | null>(null);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  const box = useRef<HTMLInputElement>(null);
   const id = useId();
   return (
     <section className="accountPart">
@@ -465,6 +585,7 @@ function DeleteAccount({ password: hasPassword }: { password: boolean }) {
       ) : (
         <form
           className="fields"
+          aria-busy={busy}
           onSubmit={async (e) => {
             e.preventDefault();
             if (!hasPassword && !google) return;
@@ -474,6 +595,7 @@ function DeleteAccount({ password: hasPassword }: { password: boolean }) {
             setProblem(said);
             setPassword("");
             setGoogle(null);
+            if (said) box.current?.focus();
           }}
         >
           <p className="wide">
@@ -484,6 +606,7 @@ function DeleteAccount({ password: hasPassword }: { password: boolean }) {
             <>
               <label htmlFor={`${id}-d`}>password</label>
               <input
+                ref={box}
                 id={`${id}-d`}
                 type="password"
                 autoComplete="current-password"
@@ -515,7 +638,9 @@ function DeleteAccount({ password: hasPassword }: { password: boolean }) {
             <button
               type="button"
               className="link"
+              aria-disabled={busy || undefined}
               onClick={() => {
+                if (busy) return;
                 setOpen(false);
                 setPassword("");
                 setGoogle(null);
@@ -528,55 +653,5 @@ function DeleteAccount({ password: hasPassword }: { password: boolean }) {
         </form>
       )}
     </section>
-  );
-}
-
-const SYNC_NOTE = {
-  idle: null,
-  saving: null,
-  offline: "couldn't save yet, will retry",
-  full: "this account has all the runs it can hold",
-} as const;
-
-const count = (n: number) => (n === 1 ? "1 run" : `${n} runs`);
-
-/** Footer line: who is playing, and whether their runs are safe. */
-export function AccountLine() {
-  const { account, status, sync, waiting, logOut } = useRuns();
-  const [problem, setProblem] = useState<string | null>(null);
-  if (status === "loading") return <div>&nbsp;</div>;
-  const others = Object.entries(waiting).filter(([name, n]) => n > 0 && name !== account?.username);
-  const own = account ? (waiting[account.username] ?? 0) : 0;
-  return (
-    <div className="accountLine">
-      {account ? (
-        <span>
-          logged in as <ZLink href="/zetamath/account">{account.username}</ZLink>, runs are recorded.{" "}
-          <button type="button" className="link" onClick={async () => setProblem(await logOut())}>
-            log out
-          </button>
-          {problem && (
-            <span className="problemNote" role="alert">
-              {" "}
-              {problem}
-            </span>
-          )}
-        </span>
-      ) : (
-        <ZLink href="/zetamath/account">log in or sign up</ZLink>
-      )}
-      {own > 0 && SYNC_NOTE[sync] && (
-        <span className="note" role="status">
-          {" "}
-          {SYNC_NOTE[sync]}. {count(own)} kept in this browser.
-        </span>
-      )}
-      {others.map(([name, n]) => (
-        <span className="note" key={name}>
-          {" "}
-          {count(n)} here will be saved when {name} logs in.
-        </span>
-      ))}
-    </div>
   );
 }

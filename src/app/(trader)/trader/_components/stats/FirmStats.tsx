@@ -4,7 +4,7 @@ import { useMemo } from "react";
 import { share } from "../../_lib/attempts";
 import { kindRows, onlySkills, type FirmPrep } from "../../_lib/breakdown";
 import { drillById, type DrillSpec } from "../../_lib/drills";
-import { MARKET_DRILLS } from "../../_lib/market";
+import { MARKET_DRILLS } from "../../_lib/marketDrills";
 import {
   AIM,
   counted,

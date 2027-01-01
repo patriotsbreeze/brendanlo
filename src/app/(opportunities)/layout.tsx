@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import "../(zetamath)/zetamath.css";
 import "../_owner/owner.css";
+import "./opportunities.css";
 
 /* Its own root layout, on zetamath's stylesheet like /trader and /admin. Private,
  * so never indexed. */

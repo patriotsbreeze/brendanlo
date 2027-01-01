@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useLayoutEffect, useRef, useState, useSyncExternalStore, type PointerEvent } from "react";
+import { flushSync } from "react-dom";
 import type { DeckCard } from "../_data/index";
 import { SETTLE_MS, spring } from "../_lib/hand";
 import d from "./deck.module.css";
@@ -11,7 +12,9 @@ import ZetaRound from "./ZetaRound";
  * on the card) flips it about its long edge to the trick's title and its
  * worked steps, 240 ms. A sideways drag past 40% of the card's width, or
  * "next card", deals it off on the page's spring (_lib/hand.ts) and the
- * next one is on top; under 40% it springs back. "play a round" swaps the
+ * next one is on top; under 40% it springs back. A press while a card is
+ * on its way out never waits for it: the card lands at once, and the press
+ * acts on the new top card. "play a round" swaps the
  * deck for the real 30-second round in place, and quitting it (esc) puts
  * the deck back.
  *
@@ -47,7 +50,17 @@ export default function Deck({ cards }: { cards: DeckCard[] }) {
   const back = useRef(false);
   // the top card's motion: its x (px) and velocity (px/s), the running
   // spring's frame, and a press in progress
-  const m = useRef({ x: 0, v: 0, raf: 0, hold: null as Hold | null, dragged: false, dealing: false, again: false });
+  const m = useRef({
+    x: 0,
+    v: 0,
+    raf: 0,
+    hold: null as Hold | null,
+    dragged: false,
+    dealing: false,
+    again: false,
+    /** where the last press on the pile went down */
+    at: [0, 0] as [number, number],
+  });
   const n = cards.length;
 
   const reduced = () => window.matchMedia(REDUCE).matches;
@@ -130,6 +143,19 @@ export default function Deck({ cards }: { cards: DeckCard[] }) {
     [next, settle],
   );
 
+  /** Turn the top card over. With one still leaving, that one lands now and
+   * the card that was under it turns: in two commits, so it is seen to turn. */
+  const flip = () => {
+    if (!m.current.dealing) {
+      setFlipped((f) => !f);
+      return;
+    }
+    stop();
+    flushSync(next);
+    void card.current?.offsetWidth; // its face, before it turns
+    setFlipped(true);
+  };
+
   // the new top card starts clean; a deal asked for mid-flight starts here
   useLayoutEffect(() => {
     place(0);
@@ -182,8 +208,6 @@ export default function Deck({ cards }: { cards: DeckCard[] }) {
   const onDown = (e: PointerEvent<HTMLDivElement>) => {
     if (!e.isPrimary || e.button !== 0 || reduced()) return;
     const s = m.current;
-    // a finger's drag ends with no click, so the flag can still be up
-    s.dragged = false;
     if (s.dealing) return;
     // a card springing back is caught where it is
     stop();
@@ -236,7 +260,27 @@ export default function Deck({ cards }: { cards: DeckCard[] }) {
 
   return (
     <div className={d.deck}>
-      <div className={d.pile}>
+      <div
+        className={d.pile}
+        onPointerDown={(e) => {
+          const s = m.current;
+          // a finger's drag ends with no click, so the flag can still be up
+          s.dragged = false;
+          s.at = [e.clientX, e.clientY];
+        }}
+        onClick={(e) => {
+          // here and not on the top card: while that one leaves, a tap lands
+          // on the card it uncovers
+          const s = m.current;
+          if (s.dragged) {
+            s.dragged = false;
+            return;
+          }
+          // a drag begun while a card was leaving moved nothing, and is no tap
+          if (Math.hypot(e.clientX - s.at[0], e.clientY - s.at[1]) >= SLOP) return;
+          flip();
+        }}
+      >
         {Array.from({ length: UNDER }, (_, k) => UNDER - k).map((k) => (
           // the next card's face is drawn, for when the top one leaves;
           // the two under it are only edges
@@ -261,13 +305,6 @@ export default function Deck({ cards }: { cards: DeckCard[] }) {
           onPointerMove={onMove}
           onPointerUp={onUp}
           onPointerCancel={onUp}
-          onClick={() => {
-            if (m.current.dragged) {
-              m.current.dragged = false;
-              return;
-            }
-            if (!m.current.dealing) setFlipped((f) => !f);
-          }}
         >
           <div className={d.inner}>
             <div className={d.front}>
@@ -280,7 +317,7 @@ export default function Deck({ cards }: { cards: DeckCard[] }) {
         </div>
       </div>
       <p className={d.acts}>
-        <button type="button" aria-pressed={flipped} onClick={() => !m.current.dealing && setFlipped((f) => !f)}>
+        <button type="button" aria-pressed={flipped} onClick={flip}>
           show the trick
         </button>
         <button type="button" onClick={() => deal(1)}>

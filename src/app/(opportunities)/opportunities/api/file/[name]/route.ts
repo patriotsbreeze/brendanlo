@@ -16,6 +16,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ name
     return new Response(new Uint8Array(file.bytes), {
       headers: {
         "Content-Type": file.type,
+        "Content-Length": String(file.bytes.length),
         "Content-Disposition": `${download ? "attachment" : "inline"}; filename="BrendanLo_${name}"`,
         "Cache-Control": "private, no-store",
         "X-Robots-Tag": "noindex",

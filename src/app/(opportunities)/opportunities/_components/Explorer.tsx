@@ -1,8 +1,11 @@
 "use client";
 
-import { memo, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { usePathname } from "next/navigation";
+import { memo, useCallback, useContext, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { markOptions, newIn } from "../../../_owner/types";
 import { marksOf, saveMark as save, useDay, useMarksVersion, type Mark, type Marks } from "./live";
+import { sound, type Saved } from "./saved";
+import { SavedContext } from "./SavedContext";
 
 /* One list with search, filters, sorting and the owner's marks: every tab is one
  * of these with its own columns. Filters are chips: any of a group's chips
@@ -53,29 +56,33 @@ const CHIPS = 14;
 const UNMARKED = "unmarked";
 /** A row can have a note and no status: that is kept as "none". */
 const statusOf = (mark: Mark | undefined) => (mark && mark.status !== "none" ? mark.status : null);
-type Saved = { q: string; on: Record<string, string[]>; sort: string; desc: boolean; hideSkip: boolean };
 
-/** What this browser had last time on a tab, keeping only what still makes sense. */
-function load(tab: string, sorts: readonly { key: string }[]): Partial<Saved> {
+/** What this browser had last time on a tab. */
+function load(tab: string): Partial<Saved> {
   try {
-    const s = JSON.parse(localStorage.getItem(`opp.${tab}`) ?? "{}") as Partial<Saved>;
-    return {
-      ...(typeof s.q === "string" && { q: s.q }),
-      ...(s.on && typeof s.on === "object" && { on: s.on }),
-      ...(typeof s.sort === "string" && (s.sort === "_added" || sorts.some((x) => x.key === s.sort)) && { sort: s.sort }),
-      ...(typeof s.desc === "boolean" && { desc: s.desc }),
-      ...(typeof s.hideSkip === "boolean" && { hideSkip: s.hideSkip }),
-    };
+    return sound(localStorage.getItem(`opp.${tab}`)) ?? {};
   } catch {
     return {};
   }
 }
 
+/** Rows shown on each tab, for coming back to it. */
+const places = new Map<string, number>();
+/** The page that back or forward is bringing up. */
+let back: string | null = null;
+if (typeof window !== "undefined") addEventListener("popstate", () => (back = location.pathname));
+
 const never = () => () => {};
 
-function store(tab: string, s: Saved) {
+/** Also in a cookie for this page alone, which the layout draws a reload from. */
+function store(tab: string, path: string, s: Saved) {
   try {
-    localStorage.setItem(`opp.${tab}`, JSON.stringify(s));
+    const said = JSON.stringify(s);
+    localStorage.setItem(`opp.${tab}`, said);
+    const value = encodeURIComponent(said);
+    // Too long for a cookie: none, rather than an old one that says something else.
+    const fits = value.length < 3000;
+    document.cookie = `opp.${tab}=${fits ? value : ""}; path=${path}; max-age=${fits ? 34_560_000 : 0}; samesite=strict${location.protocol === "https:" ? "; secure" : ""}`;
   } catch {
     // Private window: forget it.
   }
@@ -90,10 +97,12 @@ function compare(a: number | string | null | undefined, b: number | string | nul
 }
 
 export function Explorer<T extends Dated>(p: Props<T>) {
-  // Arriving by a tab click the saved filters are there from the first draw. Only a
-  // page the server drew has to start as the server had it, and then change.
+  // Arriving by a tab click the saved filters are there from the first draw. A page
+  // the server drew has to start as the server had it: by the cookie, if one came.
+  const came = useContext(SavedContext)[p.tab];
+  const path = usePathname();
   const drawn = useSyncExternalStore(never, () => false, () => true);
-  const [first] = useState(() => (drawn ? null : load(p.tab, p.sorts)));
+  const [first] = useState(() => (drawn ? (came ?? null) : load(p.tab)));
   const [q, setQ] = useState(first?.q ?? "");
   const [on, setOn] = useState<Record<string, string[]>>(() =>
     first?.on ?? Object.fromEntries(p.filters.filter((f) => f.initial).map((f) => [f.key, [...(f.initial ?? [])]])),
@@ -101,7 +110,16 @@ export function Explorer<T extends Dated>(p: Props<T>) {
   const [sort, setSort] = useState(first?.sort ?? p.sorts[0]?.key ?? "");
   const [desc, setDesc] = useState(first?.desc ?? p.sorts[0]?.desc ?? false);
   const [hideSkip, setHideSkip] = useState(first?.hideSkip ?? true);
-  const [shown, setShown] = useState(PAGE);
+  // Coming back, as many rows as there were, or the place it was left at isn't there.
+  // By path, not just "went back": that may have been to a page with no list.
+  const [shown, setShown] = useState(() => (!drawn && back === path && places.get(p.tab)) || PAGE);
+  useEffect(() => {
+    back = null;
+    return () => void (back = null);
+  }, []);
+  useEffect(() => {
+    places.set(p.tab, shown);
+  }, [p.tab, shown]);
   const heard = useMarksVersion();
   const marks = useMemo(() => {
     void heard;
@@ -110,10 +128,10 @@ export function Explorer<T extends Dated>(p: Props<T>) {
   const [ready, setReady] = useState(first !== null);
   const [wide, setWide] = useState<Record<string, boolean>>({});
 
-  // The same once hydrated, for a page the server drew.
+  // The same once hydrated, for a page the server drew with no cookie to go by.
   useEffect(() => {
     if (first) return;
-    const s = load(p.tab, p.sorts);
+    const s = load(p.tab);
     if (s.q !== undefined) setQ(s.q);
     if (s.on) setOn(s.on);
     if (s.sort !== undefined) setSort(s.sort);
@@ -142,25 +160,28 @@ export function Explorer<T extends Dated>(p: Props<T>) {
     return () => removeEventListener("hashchange", read);
   }, []);
   useEffect(() => {
-    if (ready) store(p.tab, { q, on, sort, desc, hideSkip });
-  }, [ready, p.tab, q, on, sort, desc, hideSkip]);
+    if (ready) store(p.tab, path, { q, on, sort, desc, hideSkip });
+  }, [ready, p.tab, path, q, on, sort, desc, hideSkip]);
 
+  const { tab, items, text, id: idOf } = p;
   const markFilter: Filter<T> = useMemo(
     () => ({
       key: "_mark",
       label: "my status",
-      values: (t: T) => [statusOf(marks[p.id(t)]) ?? UNMARKED],
-      order: [UNMARKED, ...markOptions(p.tab)],
+      values: (t: T) => [statusOf(marks[idOf(t)]) ?? UNMARKED],
+      order: [UNMARKED, ...markOptions(tab)],
     }),
-    [marks, p],
+    [marks, idOf, tab],
   );
   // Only where some are and some aren't: a tab that is all new has nothing to say.
   const isNew = useMemo(() => newIn(p.items), [p.items]);
   const someNew = useMemo(() => p.items.some(isNew), [p.items, isNew]);
-  const filters = useMemo(() => {
+  const fixed = useMemo(() => {
     const added: Filter<T> = { key: "_new", label: "added", values: (t) => [isNew(t) ? "new" : "before"], order: ["new", "before"], names: { new: "new this week" } };
-    return someNew ? [added, ...p.filters, markFilter] : [...p.filters, markFilter];
-  }, [p.filters, markFilter, isNew, someNew]);
+    return someNew ? [added, ...p.filters] : p.filters;
+  }, [p.filters, isNew, someNew]);
+  // Marks last, here and in `values`: a change to one asks nothing else of the rows again.
+  const filters = useMemo(() => [...fixed, markFilter], [fixed, markFilter]);
   const sorts = useMemo(
     () => (someNew ? [...p.sorts, { key: "_added", label: "newest here", value: (t: T) => t.added, desc: true }] : p.sorts),
     [p.sorts, someNew],
@@ -177,13 +198,13 @@ export function Explorer<T extends Dated>(p: Props<T>) {
   // Everything a filter, a search or a sort asks of a row, worked out once a day:
   // "due in 3 days" is one of them.
   const day = useDay();
-  const values = useMemo(() => {
+  const steady = useMemo(() => {
     void day;
-    return filters.map((f) => p.items.map((t) => f.values(t)));
-  }, [filters, p.items, day]);
+    return fixed.map((f) => items.map((t) => f.values(t)));
+  }, [fixed, items, day]);
+  const values = useMemo(() => [...steady, items.map((t) => markFilter.values(t))], [steady, items, markFilter]);
   const words = useMemo(() => view.q.toLowerCase().split(/\s+/).filter(Boolean), [view.q]);
   const searching = words.length > 0;
-  const { items, text, id: idOf } = p;
   const hays = useMemo(() => (searching ? items.map((t) => text(t).toLowerCase()) : null), [searching, items, text]);
 
   const pick = (key: string, d: boolean) => {
@@ -246,8 +267,31 @@ export function Explorer<T extends Dated>(p: Props<T>) {
     return { list, chips };
   }, [view, linked, items, idOf, filters, values, hays, words, order, marks]);
 
+  // Keyboard focus that would fall to the top of the page, as what had it goes away.
+  const search = useRef<HTMLInputElement>(null);
+  const cards = useRef<HTMLUListElement>(null);
+  /** The row whose mark is being changed from inside it, and where it is. */
+  const leaving = useRef<{ id: string; at: number } | null>(null);
+  /** Rows there were when the last "show more" was pressed by keyboard. */
+  const grown = useRef<number | null>(null);
+  useLayoutEffect(() => {
+    const rows = [...(cards.current?.children ?? [])];
+    let next: Element | undefined;
+    const gone = leaving.current;
+    if (gone && !rows.some((row) => row.id === gone.id)) {
+      leaving.current = null;
+      next = rows[Math.min(gone.at, rows.length - 1)];
+    } else if (grown.current !== null && rows.length > grown.current) {
+      next = rows[grown.current];
+      grown.current = null;
+    }
+    // Only if it did fall: it may be somewhere else already.
+    if ((document.activeElement ?? document.body) === document.body) next?.querySelector("summary")?.focus({ preventScroll: true });
+  }, [list, view.shown]);
+
   /** Looking for something else now: the row it was opened at goes back in line. */
   const moveOn = () => {
+    grown.current = null;
     setLinked(null);
     setShown(PAGE);
   };
@@ -260,10 +304,17 @@ export function Explorer<T extends Dated>(p: Props<T>) {
     });
   };
 
-  const tab = p.tab;
   const saveMark = useCallback(async (item: string, before: Mark | undefined, change: Partial<Mark>) => {
+    const at = [...(cards.current?.children ?? [])].findIndex((row) => row.id === item);
+    const row = cards.current?.children[at];
+    const here = row?.contains(document.activeElement) ? { id: item, at } : null;
+    if (here) leaving.current = here;
     const ok = await save(tab, item, before, change);
-    if (!ok) alert("couldn't save that mark. try again.");
+    // Kept only this long, or a filter changed later would move the focus.
+    if (leaving.current === here) leaving.current = null;
+    // The row says so itself, if it is still the same one and open. One that left and
+    // came back is new, and knows nothing of it.
+    if (!ok && !(row?.isConnected && row.querySelector("details")?.open)) alert("couldn't save that mark. try again.");
     return ok;
   }, [tab]);
 
@@ -297,6 +348,7 @@ export function Explorer<T extends Dated>(p: Props<T>) {
       <div className="toolbar">
         <div className="toolbarRow">
           <input
+            ref={search}
             type="search"
             placeholder={`search ${p.items.length} ${p.noun}`}
             value={q}
@@ -335,7 +387,9 @@ export function Explorer<T extends Dated>(p: Props<T>) {
             <button
               type="button"
               className="link tiny"
-              onClick={() => {
+              onClick={(e) => {
+                // This button goes. Only by keyboard: on a phone it would open the keyboard.
+                if (e.currentTarget.matches(":focus-visible")) search.current?.focus();
                 moveOn();
                 setOn({});
                 setQ("");
@@ -357,7 +411,7 @@ export function Explorer<T extends Dated>(p: Props<T>) {
         )}
       </div>
       <p className="countLine">
-        <span>
+        <span role="status">
           {list.length} of {p.items.length} {p.noun}
         </span>
         <span>click a row for details</span>
@@ -365,7 +419,7 @@ export function Explorer<T extends Dated>(p: Props<T>) {
       {p.items.length === 0 ? (
         <div className="empty">{p.empty ?? "nothing here yet."}</div>
       ) : (
-        <ul className="cards">
+        <ul className="cards" ref={cards}>
           {list.slice(0, view.shown).map((t) => {
             const id = idOf(t);
             return (
@@ -376,7 +430,11 @@ export function Explorer<T extends Dated>(p: Props<T>) {
       )}
       {list.length > view.shown && (
         <p>
-          <button type="button" className="button small" onClick={() => setShown((n) => n + PAGE * 2)}>
+          <button type="button" className="button small" onClick={(e) => {
+            // The last of them, and this button goes: on to the first new row.
+            if (list.length <= view.shown + PAGE * 2 && e.currentTarget.matches(":focus-visible")) grown.current = view.shown;
+            setShown((n) => n + PAGE * 2);
+          }}>
             show more ({list.length - view.shown} left)
           </button>
         </p>
@@ -442,11 +500,21 @@ function MarkEditor({
   const status = mark?.status ?? "none";
   // Being saved, but not known to be: the mark says it already, and goes back if that fails.
   const sending = useRef<string | null>(null);
+  // Said here if a save fails, by the last one sent.
+  const [failed, setFailed] = useState(false);
+  const sent = useRef(0);
+  const send = async (change: Partial<Mark>) => {
+    const n = ++sent.current;
+    setFailed(false);
+    const ok = await onSave(change);
+    if (n === sent.current) setFailed(!ok);
+    return ok;
+  };
   const keep = async () => {
     if (draft === null || draft === sending.current) return;
     if (draft !== (mark?.note ?? "")) {
       sending.current = draft;
-      const saved = await onSave({ note: draft });
+      const saved = await send({ note: draft });
       if (sending.current === draft) sending.current = null;
       if (!saved) return;
     }
@@ -472,7 +540,7 @@ function MarkEditor({
     <div className="markRow">
       <label className="muted tiny">
         my status{" "}
-        <select value={status} onChange={(e) => void onSave({ status: e.target.value })}>
+        <select value={status} onChange={(e) => void send({ status: e.target.value })}>
           <option value="none">—</option>
           {markOptions(tab).map((m) => (
             <option key={m} value={m}>
@@ -486,9 +554,24 @@ function MarkEditor({
         placeholder="note (saved when you leave the box)"
         value={note}
         maxLength={2000}
-        onChange={(e) => setDraft(e.target.value)}
+        enterKeyHint="done"
+        onChange={(e) => {
+          setDraft(e.target.value);
+          setFailed(false);
+        }}
         onBlur={() => void keep()}
+        onKeyDown={(e) => {
+          if (e.key !== "Enter" || e.nativeEvent.isComposing) return;
+          // On a phone, leaving the box also puts the keyboard away.
+          if (matchMedia("(pointer: coarse)").matches) e.currentTarget.blur();
+          else void keep();
+        }}
       />
+      {failed && (
+        <p className="problemNote" role="alert">
+          couldn&rsquo;t save that mark. try again.
+        </p>
+      )}
     </div>
   );
 }
@@ -496,21 +579,30 @@ function MarkEditor({
 /** Copies text, and says so for a moment. */
 export function Copy({ text, label = "copy" }: { text: string; label?: string }) {
   const [done, setDone] = useState(false);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(timer.current), []);
   return (
-    <button
-      type="button"
-      className="chip"
-      onClick={async () => {
-        try {
-          await navigator.clipboard.writeText(text);
-          setDone(true);
-          setTimeout(() => setDone(false), 1500);
-        } catch {
-          alert("couldn't copy. select the text instead.");
-        }
-      }}
-    >
-      {done ? "copied" : label}
-    </button>
+    <>
+      <button
+        type="button"
+        className="chip copy"
+        onClick={async () => {
+          try {
+            await navigator.clipboard.writeText(text);
+            setDone(true);
+            clearTimeout(timer.current);
+            timer.current = setTimeout(() => setDone(false), 1500);
+          } catch {
+            alert("couldn't copy. select the text instead.");
+          }
+        }}
+      >
+        <span className={done ? "off" : undefined}>{label}</span>
+        <span className={done ? undefined : "off"}>copied</span>
+      </button>
+      <span className="srOnly" role="status">
+        {done && "copied"}
+      </span>
+    </>
   );
 }

@@ -43,6 +43,15 @@
   width: min(100%, 420px);
 }
 
+/* the street map: square corners, as wide as its box */
+.still[data-map] img {
+  display: block;
+  width: 100%;
+  max-height: none;
+  border-radius: 0;
+  background: #17241e;
+}
+
 @media (min-width: 960px) {
   .pin {
     grid-template-columns: minmax(0, 480px) 1fr;
@@ -172,6 +181,7 @@
     text-decoration: underline;
     text-decoration-thickness: 2px;
   }
+  .ruler a:active,
   .ruler a[aria-current] {
     background: var(--ink);
     color: #ffffff;

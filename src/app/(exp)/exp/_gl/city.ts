@@ -1,4 +1,5 @@
 import type { Fog, InstancedMesh, Intersection, Vector2, Vector3 } from "three";
+import { loadSidewalk, type Sidewalk as Data } from "../_lib/sidewalk";
 import { arrival } from "./carry";
 import type * as Kit from "./kit";
 import type { SceneBase } from "./later";
@@ -28,7 +29,6 @@ import type { Bleed, FrameInfo, GlScene, SceneCfg, SceneCtx } from "./types";
  * map units (the page decides the answer, SpotCheck.tsx). */
 
 type Cfg = Extract<SceneCfg, { id: "sidewalk" }>;
-type Data = typeof import("../_data/sidewalk.json");
 
 // Sidewalk's STATUS_COLOR, src/components/marketplace/StreetRulesMap.jsx:26-31,
 // the same as street.module.css
@@ -584,8 +584,7 @@ export function createCity(kit: typeof Kit, ctx: SceneCtx, cfg: Cfg, { scene, ca
 
   let readyP: Promise<void> | null = null;
   function ready() {
-    readyP ??= Promise.all([import("../_data/sidewalk.json"), import("./spot")]).then(([m, s]) => {
-      const d = (m.default ?? m) as Data;
+    readyP ??= Promise.all([loadSidewalk(), import("./spot")]).then(([d, s]) => {
       build(d);
       sp = s.createSpot(kit, {
         ctx,

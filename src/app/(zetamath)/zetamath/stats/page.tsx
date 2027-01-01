@@ -12,7 +12,7 @@ export const metadata: Metadata = {
 export default function Page() {
   // The view is in the address, which is only known in the browser.
   return (
-    <Suspense fallback={<p className="lede holding">loading runs…</p>}>
+    <Suspense fallback={<p className="lede holding roomy">loading runs…</p>}>
       <Stats />
     </Suspense>
   );

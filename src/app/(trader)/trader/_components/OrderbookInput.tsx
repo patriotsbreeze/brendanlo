@@ -60,7 +60,11 @@ export function OrderbookInput({ q, onAnswer, locked }: { q: OrderbookQ; onAnswe
           {fruits.map((f, j) => (
             <li key={f} className={net[j] < 0 ? "short" : undefined}>
               {f} <b>{signed(net[j])}</b>
-              {net[j] < 0 && " short"}
+              {/* Its room is kept, or the line would wrap, and the submit button move,
+                  as trades go in. */}
+              <span className={net[j] < 0 ? undefined : "obNotShort"} aria-hidden={net[j] >= 0}>
+                {" short"}
+              </span>
             </li>
           ))}
         </ul>

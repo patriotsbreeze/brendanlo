@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRuns } from "../../../(zetamath)/zetamath/_components/RunsProvider";
+import { usePress } from "../../../(zetamath)/zetamath/_components/usePress";
 import { useTrader } from "./TraderProvider";
 import { TLink } from "./TLink";
 
@@ -20,13 +21,17 @@ export function AccountLine() {
   const { account, status, logOut } = useRuns();
   const { sync, waiting } = useTrader();
   const [problem, setProblem] = useState<string | null>(null);
+  const press = usePress(async () => {
+    setProblem(null);
+    setProblem(await logOut());
+  });
   if (status === "loading") return <div>&nbsp;</div>;
   return (
     <div className="accountLine">
       {account ? (
         <span>
           logged in as <TLink href="/trader/account">{account.username}</TLink> (the same account as zetamath).{" "}
-          <button type="button" className="link" onClick={async () => setProblem(await logOut())}>
+          <button type="button" className="link" {...press}>
             log out
           </button>
           {problem && (

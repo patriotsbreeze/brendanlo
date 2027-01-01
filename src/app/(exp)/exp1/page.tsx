@@ -6,7 +6,8 @@ import { rowsNear } from "../_world/street";
 import PushPad from "../exp/_components/PushPad";
 import { COURT, HEALTHAR, SIDEWALK, VIZ } from "../exp/_data/facts";
 import { PROJECTS, type Project } from "../exp/_data/index";
-import StreetMap, { RULES, SOURCE } from "../exp/_components/StreetMap";
+import { RULES, SOURCE } from "../exp/_components/StreetMap";
+import streets from "../exp/_data/sidewalk.json";
 import Clock from "./_components/Clock";
 import Pull from "./_components/Pull";
 import x from "./_components/pull.module.css";
@@ -74,7 +75,16 @@ function Still({ p }: { p: Project }) {
   if (k.type === "sidewalk")
     return (
       <div className={x.still} data-map="">
-        <StreetMap />
+        {/* a file of its own (streets.svg/route.ts), asked for only where it shows */}
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src="/exp1/streets.svg"
+          width={streets.frame.w}
+          height={streets.frame.h}
+          loading="lazy"
+          decoding="async"
+          alt="map of manhattan up to 86th street and downtown brooklyn, with each restricted street drawn in its status color"
+        />
       </div>
     );
   if (k.type !== "device") return null;

@@ -6,6 +6,10 @@ import { canonicalOpp, shortenOpp } from "../../../_owner/hosts";
 import { askedAhead, OLink, useOppHost } from "../../../_owner/OLink";
 import { recheck } from "./live";
 import type { MadeList } from "../../../_owner/types";
+// Not used here: with these in what every tab loads, the tabs share one copy of them
+// instead of each bringing its own.
+import "./Explorer";
+import "./kit";
 
 const TABS = [
   ["/opportunities", "overview"],
@@ -23,12 +27,17 @@ const TABS = [
 
 const saving = () => (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData === true;
 
+/** Bytes. The first answer for each address is only which layouts it has, a few hundred;
+ * the smallest page is twice this. */
+const PAGE_SIZE = 1500;
+
 /** One request for this page answered, or given up on: a kept page asks for nothing. */
 function answered(href: string) {
   const path = new URL(href, location.origin).pathname;
   return new Promise<void>((resolve) => {
     const seen = new PerformanceObserver((l) => {
-      if (l.getEntries().some((e) => e.name.includes("_rsc=") && new URL(e.name).pathname === path)) end();
+      const whole = (e: PerformanceEntry) => (e as PerformanceResourceTiming).decodedBodySize > PAGE_SIZE;
+      if (l.getEntries().some((e) => e.name.includes("_rsc=") && new URL(e.name).pathname === path && whole(e))) end();
     });
     const late = setTimeout(end, 4000);
     function end() {
@@ -83,13 +92,14 @@ function useWarm(hrefs: string[], version: string) {
 export function OppTabs({ made, version }: { made: MadeList[]; version: string }) {
   const here = canonicalOpp(usePathname());
   const tabs = [...TABS, ...made.map((l) => [`/opportunities/list/${l.slug}`, l.title] as const)];
-  useWarm(tabs.map(([href]) => href), version);
+  // And the other half of research, which has no tab of its own.
+  useWarm([...tabs.map(([href]) => href), "/opportunities/research?view=nasa"], version);
   return (
     <nav className="tabs" aria-label="opportunities">
       {tabs.map(([href, name]) => {
         const current = href === "/opportunities" ? here === href : here === href || here.startsWith(`${href}/`);
         return (
-          <OLink key={href} href={href} onClick={current ? recheck : undefined} aria-current={current ? "page" : undefined}>
+          <OLink prefetch={false} key={href} href={href} onClick={current ? recheck : undefined} aria-current={current ? "page" : undefined}>
             {name}
           </OLink>
         );

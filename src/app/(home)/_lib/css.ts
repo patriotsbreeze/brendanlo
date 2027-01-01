@@ -1,6 +1,8 @@
-/* One stylesheet, no CSS modules. The page is a single column of text, so the
- * whole thing fits in ~120 lines and there is nothing to scope. */
+/* The styles of the home page, /p/<name> and the 404. The page is a single column of
+ * text, so the whole thing is one short sheet with nothing to scope, and it is sent
+ * inside the page: nothing else has to arrive before the words can be drawn. */
 
+const source = `
 :root {
   --bg: #ffffff;
   --ink: #000000;
@@ -82,8 +84,17 @@ a {
   transition: opacity 0.15s ease;
 }
 
-a:hover {
-  opacity: 0.55;
+/* Only with a mouse: a phone keeps :hover on whatever was tapped last. */
+@media (hover: hover) {
+  a:hover {
+    opacity: 0.55;
+  }
+}
+
+/* A press shows at once, and fades back. */
+a:active {
+  opacity: 0.35;
+  transition: none;
 }
 
 a:focus-visible {
@@ -108,6 +119,21 @@ a:focus-visible {
 
 .links {
   margin-bottom: 14px;
+}
+
+/* Room for a finger around these short links, 40px tall in all, without moving
+ * anything. More below than above: when the row wraps, later links lie on top, and
+ * reaching further up would cover the middle of the ones in the line above. */
+.links a,
+.footer a {
+  position: relative;
+}
+
+.links a::after,
+.footer a::after {
+  content: "";
+  position: absolute;
+  inset: -8px -5px -14px;
 }
 
 /* Separator between the inline link list items. A real character rather than a
@@ -162,3 +188,10 @@ li > ul > li:last-child {
     transition: none;
   }
 }
+`;
+
+/** Without the comments and the line breaks. */
+export const CSS = source
+  .replace(/\/\*[\s\S]*?\*\//g, "")
+  .replace(/\s+/g, " ")
+  .trim();

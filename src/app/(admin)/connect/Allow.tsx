@@ -1,19 +1,24 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { refusalWords } from "../../(zetamath)/zetamath/_lib/accounts";
 import { SCOPES, type Ask, type Scope } from "../../_owner/agent/oauth";
 
 export function Allow({ ask, username, label }: { ask: Ask; username: string; label: string }) {
   const [name, setName] = useState(label);
   const [scopes, setScopes] = useState<readonly Scope[]>(ask.scopes);
-  const [busy, setBusy] = useState(false);
+  /** Which was pressed. Not `disabled`, which would drop the focus from it, and the
+   * ref so that a second press never gets out before that is drawn. */
+  const [busy, setBusy] = useState<"allow" | "no" | null>(null);
+  const out = useRef(false);
   const [problem, setProblem] = useState<string | null>(null);
   const to = new URL(ask.redirect);
   const local = to.protocol === "http:";
 
   async function answer(allow: boolean) {
-    setBusy(true);
+    if (out.current) return;
+    out.current = true;
+    setBusy(allow ? "allow" : "no");
     setProblem(null);
     try {
       const res = await fetch("/connect/allow", {
@@ -30,7 +35,8 @@ export function Allow({ ask, username, label }: { ask: Ask; username: string; la
     } catch {
       setProblem(refusalWords("unreachable"));
     }
-    setBusy(false);
+    out.current = false;
+    setBusy(null);
   }
 
   return (
@@ -46,7 +52,7 @@ export function Allow({ ask, username, label }: { ask: Ask; username: string; la
           void answer(true);
         }}
       >
-        <fieldset disabled={busy}>
+        <fieldset disabled={busy !== null}>
           <legend>let it</legend>
           {ask.scopes.map((s) => (
             <label key={s} className="check">
@@ -61,7 +67,7 @@ export function Allow({ ask, username, label }: { ask: Ask; username: string; la
         </fieldset>
         <label className="field">
           call it
-          <input type="text" value={name} maxLength={60} required disabled={busy} onChange={(e) => setName(e.target.value)} />
+          <input type="text" value={name} maxLength={60} required readOnly={busy !== null} onChange={(e) => setName(e.target.value)} />
         </label>
         <p className="muted">
           it can&rsquo;t see your resume, transcript or password, or apply to anything. everything it changes is on /admin, where
@@ -71,14 +77,30 @@ export function Allow({ ask, username, label }: { ask: Ask; username: string; la
           only allow this if you just pressed connect in your own claude. if a link brought you here, press no.
         </p>
         <p className="allowRow">
-          <button type="submit" className="button" disabled={busy || scopes.length === 0 || name.trim() === ""}>
+          <button
+            type="submit"
+            className="button"
+            disabled={scopes.length === 0 || name.trim() === ""}
+            aria-disabled={busy !== null || undefined}
+            aria-busy={busy === "allow" || undefined}
+          >
             allow
           </button>
-          <button type="button" className="link" disabled={busy} onClick={() => void answer(false)}>
+          <button
+            type="button"
+            className="link"
+            aria-disabled={busy !== null || undefined}
+            aria-busy={busy === "no" || undefined}
+            onClick={() => void answer(false)}
+          >
             no
           </button>
         </p>
-        {problem && <p className="problemNote">{problem}</p>}
+        {problem && (
+          <p className="problemNote" role="alert">
+            {problem}
+          </p>
+        )}
       </form>
     </section>
   );

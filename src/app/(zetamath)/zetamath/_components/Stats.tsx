@@ -1,7 +1,15 @@
 "use client";
 
 import { useSearchParams } from "next/navigation";
-import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  startTransition,
+  useCallback,
+  useEffect,
+  useMemo,
+  useOptimistic,
+  useRef,
+  useState,
+} from "react";
 import { describeKey, OP_NAME, OPS, STANDARD_KEY, type Op } from "../_lib/problems";
 import { dayKey, dayToMs } from "../_lib/runs";
 import {
@@ -14,15 +22,19 @@ import {
   weakSpots,
   within,
   type Span,
+  type Stats as Tallied,
 } from "../_lib/stats";
+import { rankTricks } from "../_lib/tricks";
 import { EnterForm } from "./Account";
-import { Stat } from "./Graphs";
 import { KindTable } from "./KindTable";
 import { OpTable } from "./OpTable";
 import { ProblemList } from "./ProblemList";
 import { ProblemMap } from "./ProblemMap";
+import { ReloadWords } from "./ReloadWords";
 import { useRuns } from "./RunsProvider";
+import { Stat } from "./Stat";
 import { WeakSpots } from "./WeakSpots";
+import { whenIdle } from "./whenIdle";
 import { paceNote, pct, periodLabel, secs, versusLabel } from "./statsKit";
 import { useAnswers } from "./useAnswers";
 import { ZLink } from "./ZLink";
@@ -30,6 +42,9 @@ import { ZLink } from "./ZLink";
 const SPAN_WORDS: Record<Span, string> = { day: "day", week: "week", month: "month", all: "all time" };
 
 const ALL_SETTINGS = "all";
+
+/** Holds a figure's place while the answers that say it are not in. */
+const BLANK = "\u00a0";
 
 /** What the address says to show, checked, because anyone can type one. */
 type View = { span: Span; day: string | null; settings: string; op: Op | null };
@@ -52,17 +67,39 @@ export function Stats() {
   const { status, account, runs, loads, reload } = useRuns();
   const params = useSearchParams();
   const [today] = useState(() => dayKey(Date.now()));
-  const view = readView(params);
+  const view = useMemo(() => readView(params), [params]);
+  // The view just picked, for the pickers alone: adding a period up can take a
+  // moment, and the mark is not to wait for it. Everything else goes by the address.
+  const [pick, setPick] = useOptimistic(view, (was: View, next: Partial<View>) => ({ ...was, ...next }));
 
   /** The address is the state, so a reload or a link lands on the same view. */
-  const show = (next: Partial<View>) => {
-    const q = new URLSearchParams(params.toString());
-    for (const [key, value] of Object.entries(next)) {
-      if (value === null || value === undefined) q.delete(key);
-      else q.set(key, value);
-    }
-    window.history.replaceState(null, "", `?${q.toString()}`);
-  };
+  const show = useCallback(
+    (next: Partial<View>) =>
+      startTransition(() => {
+        setPick(next);
+        // The address as it is now, or two quick presses would undo each other.
+        const q = new URLSearchParams(window.location.search);
+        for (const [key, value] of Object.entries(next)) {
+          if (value === null || value === undefined) q.delete(key);
+          else q.set(key, value);
+        }
+        window.history.replaceState(null, "", `?${q.toString()}`);
+      }),
+    [setPick],
+  );
+  const lookCloser = useCallback(
+    (op: Op) => {
+      show({ op });
+      // Down to it, and focus too, so a keyboard carries on from there.
+      const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+      document.getElementById("closer")?.scrollIntoView({ behavior: still ? "auto" : "smooth" });
+      document.getElementById("closer-kinds")?.focus({ preventScroll: true });
+    },
+    [show],
+  );
+
+  // Ahead of the answers, which it would otherwise hold up.
+  useEffect(() => whenIdle(rankTricks), []);
 
   // The login form is gone once it works, so move to what took its place.
   const heading = useRef<HTMLHeadingElement>(null);
@@ -81,7 +118,8 @@ export function Stats() {
       a === STANDARD_KEY ? -1 : b === STANDARD_KEY ? 1 : m - n,
     );
   }, [runs]);
-  const settings = kinds.some(([key]) => key === view.settings) ? view.settings : ALL_SETTINGS;
+  const known = (key: string) => (kinds.some(([k]) => k === key) ? key : ALL_SETTINGS);
+  const settings = known(view.settings);
 
   // Left-out runs stay out here too: they were left out for a reason.
   const counted = useMemo(
@@ -104,22 +142,26 @@ export function Stats() {
   const then = useAnswers(name, loads, reload, prior, shownBefore);
   const inPeriod = now.runs;
   const stats = useMemo(() => tally(inPeriod), [inPeriod]);
-  // The period before only gives comparisons, so without its answers the one
-  // shown goes on without them.
+  // The period before only gives comparisons. How fast it went comes with the runs,
+  // so that is known before its answers are. Without them the one shown goes on alone.
   const thenFailed = then.state === "error";
   const priorStats = useMemo(
     () => (prior && !thenFailed ? tally(then.runs) : null),
     [prior, thenFailed, then.runs],
   );
-  const answers =
-    now.state === "error"
-      ? "error"
-      : [now.state, then.state].includes("loading")
-        ? "loading"
-        : "ready";
-  const spots = useMemo(() => weakSpots(stats), [stats]);
 
-  if (status === "loading") return <p className="lede holding">loading runs…</p>;
+  // What only answers can tell, from weak spots on down. While the next period's are
+  // on their way, the last ones stay up, dimmed, so the page is never emptied under
+  // whoever is reading it. By account: nobody sees what someone else's page showed.
+  const [held, setHeld] = useState<{ who: string | null; stats: Tallied } | null>(null);
+  if (now.state === "ready" && stats.runs > 0) {
+    if (held?.stats !== stats || held.who !== name) setHeld({ who: name, stats });
+  } else if (held && held.who !== name) setHeld(null);
+  const waiting = now.state === "loading";
+  const lower = now.state === "ready" ? stats : waiting && held?.who === name ? held.stats : null;
+  const spots = useMemo(() => (lower ? weakSpots(lower) : []), [lower]);
+
+  if (status === "loading") return <p className="lede holding roomy">loading runs…</p>;
 
   if (!account && status === "ready") {
     return (
@@ -144,7 +186,10 @@ export function Stats() {
         </h1>
         <p className="lede">
           {status === "error" ? (
-            "the database didn't answer. reload to try again."
+            <>
+              {"the database didn't answer. "}
+              <ReloadWords />
+            </>
           ) : allOut ? (
             <>
               put some back on the <ZLink href="/zetamath/graphs">graphs tab</ZLink> to see them here.
@@ -171,13 +216,27 @@ export function Stats() {
   // Typed in from a score sheet: a score, and no times at all.
   const untimed = inPeriod.filter((r) => r.score > 0 && Object.keys(r.ops).length === 0).length;
   const older = inPeriod.filter((r) => !r.answers && Object.keys(r.ops).length > 0).length;
+  // How often a wrong digit went in is in the answers alone.
+  const noMisses = waiting ? BLANK : now.state === "error" ? "–" : undefined;
+  const priorMisses = then.state === "ready" && pastTotal ? missRate(pastTotal) : null;
   // Looked at closer: the one picked, or where the worst weak spot is, or the
   // slowest operation.
-  const closerOps = OPS.filter((o) => stats.answered[o]);
+  const closerOps = OPS.filter((o) => lower?.answered[o]);
   const slowestOp = [...closerOps].sort(
-    (a, b) => (meanMs(stats.answered[b]!) ?? 0) - (meanMs(stats.answered[a]!) ?? 0),
+    (a, b) => (meanMs(lower!.answered[b]!) ?? 0) - (meanMs(lower!.answered[a]!) ?? 0),
   )[0];
-  const op = view.op && closerOps.includes(view.op) ? view.op : (spots[0]?.kind.kind.op ?? slowestOp);
+  const closer = (o: Op | null) =>
+    o && closerOps.includes(o) ? o : (spots[0]?.kind.kind.op ?? slowestOp);
+  const op = closer(view.op);
+
+  /** One period back or on, from where the address is now: a second quick press
+   * goes on from the first. */
+  const step = (by: -1 | 1) => {
+    const at = readView(new URLSearchParams(window.location.search));
+    const from = periodOf(at.span, at.day ?? played.at(-1) ?? today);
+    const day = by < 0 ? played.findLast((d) => d < from.from) : played.find((d) => d > from.to);
+    if (day) show({ day });
+  };
 
   return (
     <>
@@ -186,7 +245,7 @@ export function Stats() {
       </h1>
       {status === "error" && (
         <p role="status" className="note loadNote">
-          couldn&rsquo;t load the recorded runs, so some may be missing. reload to try again.
+          couldn&rsquo;t load the recorded runs, so some may be missing. <ReloadWords />
         </p>
       )}
 
@@ -197,7 +256,7 @@ export function Stats() {
               key={s}
               type="button"
               className="link"
-              aria-pressed={view.span === s}
+              aria-pressed={pick.span === s}
               onClick={() => show({ span: s })}
             >
               {SPAN_WORDS[s]}
@@ -207,7 +266,7 @@ export function Stats() {
         {kinds.length > 1 && (
           <label>
             <span className="srOnly">settings</span>
-            <select value={settings} onChange={(e) => show({ settings: e.target.value })}>
+            <select value={known(pick.settings)} onChange={(e) => show({ settings: e.target.value })}>
               <option value={ALL_SETTINGS}>
                 every setting ({kinds.reduce((n, [, m]) => n + m, 0)})
               </option>
@@ -229,7 +288,7 @@ export function Stats() {
             // Not disabled: that would drop the focus of whoever just stepped here.
             aria-disabled={!earlier}
             aria-label={earlier ? `back to ${periodLabel(earlier, today)}` : "nothing earlier"}
-            onClick={() => earlierDay && show({ day: earlierDay })}
+            onClick={() => step(-1)}
           >
             ‹
           </button>
@@ -241,7 +300,7 @@ export function Stats() {
             className="link step"
             aria-disabled={!later}
             aria-label={later ? `on to ${periodLabel(later, today)}` : "nothing later"}
-            onClick={() => laterDay && show({ day: laterDay })}
+            onClick={() => step(1)}
           >
             ›
           </button>
@@ -259,17 +318,6 @@ export function Stats() {
               go to the last day played
             </button>
           )}
-        </p>
-      ) : answers === "loading" ? (
-        <p role="status" className="lede holding">
-          loading answers…
-        </p>
-      ) : answers === "error" ? (
-        <p role="status" className="lede holding">
-          couldn&rsquo;t load the answers for these runs.{" "}
-          <button type="button" className="link" onClick={now.retry}>
-            try again
-          </button>
         </p>
       ) : (
         <>
@@ -301,13 +349,15 @@ export function Stats() {
             />
             <Stat
               label="wrong first"
-              value={pct(missRate(total))}
+              value={noMisses ?? pct(missRate(total))}
               note={
-                missRate(total) === null
-                  ? "not kept for these runs"
-                  : prior && pastTotal && missRate(pastTotal) !== null
-                    ? `${pct(missRate(pastTotal))} for ${versusLabel(prior, period)}`
-                    : `of ${total.checked} answers`
+                noMisses
+                  ? BLANK
+                  : missRate(total) === null
+                    ? "not kept for these runs"
+                    : prior && priorMisses !== null
+                      ? `${pct(priorMisses)} for ${versusLabel(prior, period)}`
+                      : `of ${total.checked} answers`
               }
             />
             <Stat
@@ -319,87 +369,99 @@ export function Stats() {
 
           <section className="statPart">
             <h2>by operation</h2>
-            <OpTable stats={stats} before={priorStats} runs={inPeriod} period={period} />
+            <OpTable stats={stats} before={priorStats} runs={inPeriod} period={period} noMisses={noMisses} />
             <p className="caption">
               wrong first is how often a wrong digit went in before the right answer.
               {prior && priorStats ? ` before is ${versusLabel(prior, period)}.` : ""}
-              {older > 0 &&
+              {!noMisses &&
+                older > 0 &&
                 ` ${older} of these runs ${older === 1 ? "is" : "are"} from before every answer was kept, so ${older === 1 ? "it counts" : "they count"} in the times above and nowhere below.`}
               {untimed > 0 &&
                 ` ${untimed} ${untimed === 1 ? "was" : "were"} typed in by hand, with no times, so ${untimed === 1 ? "it counts" : "they count"} only in solved and best run.`}
             </p>
           </section>
 
-          <section className="statPart">
-            <h2>weak spots</h2>
-            <WeakSpots
-              stats={stats}
-              onPick={(o) => {
-                show({ op: o });
-                // Down to it, and focus too, so a keyboard carries on from there.
-                const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
-                document.getElementById("closer")?.scrollIntoView({ behavior: still ? "auto" : "smooth" });
-                document.getElementById("closer-kinds")?.focus({ preventScroll: true });
-              }}
-            />
-            {spots.length > 0 && (
-              <p className="caption">
-                kinds of problem clearly slower than the rest of their operation, slowest first. a
-                kind needs a few answers to be listed, and would still be slow without its slowest
-                one, so a single bad answer can&rsquo;t put it here. what it costs is the time it
-                adds to an average run.
+          {now.state === "error" ? (
+            <p role="status" className="lede holding">
+              couldn&rsquo;t load the answers for these runs.{" "}
+              <button type="button" className="link" onClick={now.retry}>
+                try again
+              </button>
+            </p>
+          ) : !lower ? (
+            <p role="status" className="lede holding roomy">
+              loading answers…
+            </p>
+          ) : (
+            <div className="lower">
+              <p role="status" className="note lowerNote">
+                {waiting && "loading answers…"}
               </p>
-            )}
-          </section>
+              <div className={waiting ? "stale" : undefined} aria-busy={waiting}>
+                <section className="statPart">
+                  <h2>weak spots</h2>
+                  <WeakSpots stats={lower} spots={spots} onPick={lookCloser} />
+                  {spots.length > 0 && (
+                    <p className="caption">
+                      kinds of problem clearly slower than the rest of their operation, slowest first. a
+                      kind needs a few answers to be listed, and would still be slow without its slowest
+                      one, so a single bad answer can&rsquo;t put it here. what it costs is the time it
+                      adds to an average run.
+                    </p>
+                  )}
+                </section>
 
-          {op && (
-            <div id="closer" className="closer">
-              <div className="closerBar">
-                <span className="note">look closer at</span>
-                <div className="spans" role="group" aria-label="operation to look closer at">
-                  {closerOps.map((o) => (
-                    <button
-                      key={o}
-                      type="button"
-                      className="link"
-                      aria-pressed={o === op}
-                      onClick={() => show({ op: o })}
-                    >
-                      {OP_NAME[o]}
-                    </button>
-                  ))}
-                </div>
+                {op && (
+                  <div id="closer" className="closer">
+                    <div className="closerBar">
+                      <span className="note">look closer at</span>
+                      <div className="spans" role="group" aria-label="operation to look closer at">
+                        {closerOps.map((o) => (
+                          <button
+                            key={o}
+                            type="button"
+                            className="link"
+                            aria-pressed={o === closer(pick.op)}
+                            onClick={() => show({ op: o })}
+                          >
+                            {OP_NAME[o]}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    <section className="statPart">
+                      <h2 id="closer-kinds" tabIndex={-1}>
+                        {OP_NAME[op]}, by kind of problem
+                      </h2>
+                      <KindTable stats={lower} op={op} />
+                      <p className="caption">
+                        the line through the bars is the average for {OP_NAME[op]}. +18% is 18% slower than
+                        that average. red is clearly slower, with enough answers to say so.
+                      </p>
+                    </section>
+
+                    <section className="statPart">
+                      <h2>where the time goes in {OP_NAME[op]}</h2>
+                      <ProblemMap stats={lower} op={op} />
+                      <p className="caption">
+                        every problem in its place by the two numbers the game picked, and the seconds it
+                        took on average. the darker, the slower.
+                      </p>
+                    </section>
+
+                    <section className="statPart">
+                      <h2>{OP_NAME[op]} problems, one by one</h2>
+                      <ProblemList stats={lower} op={op} />
+                      <p className="caption">
+                        red marks a problem that came up more than once and took at least 1.5 times your
+                        average for {OP_NAME[op]}.
+                        wrong first counts its answers that had a wrong digit go in before the right one.
+                      </p>
+                    </section>
+                  </div>
+                )}
               </div>
-
-              <section className="statPart">
-                <h2 id="closer-kinds" tabIndex={-1}>
-                  {OP_NAME[op]}, by kind of problem
-                </h2>
-                <KindTable stats={stats} op={op} />
-                <p className="caption">
-                  the line through the bars is the average for {OP_NAME[op]}. +18% is 18% slower than
-                  that average. red is clearly slower, with enough answers to say so.
-                </p>
-              </section>
-
-              <section className="statPart">
-                <h2>where the time goes in {OP_NAME[op]}</h2>
-                <ProblemMap stats={stats} op={op} />
-                <p className="caption">
-                  every problem in its place by the two numbers the game picked, and the seconds it
-                  took on average. the darker, the slower.
-                </p>
-              </section>
-
-              <section className="statPart">
-                <h2>{OP_NAME[op]} problems, one by one</h2>
-                <ProblemList stats={stats} op={op} />
-                <p className="caption">
-                  red marks a problem that came up more than once and took at least 1.5 times your
-                  average for {OP_NAME[op]}.
-                  wrong first counts its answers that had a wrong digit go in before the right one.
-                </p>
-              </section>
             </div>
           )}
         </>

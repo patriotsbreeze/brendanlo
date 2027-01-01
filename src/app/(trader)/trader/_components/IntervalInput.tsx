@@ -86,6 +86,8 @@ export function IntervalInput({ q, onAnswer, locked }: Props) {
             ref={loBox}
             id={`${id}-lo`}
             type="text"
+            // What enter does here: see onKeyDown.
+            enterKeyHint={hi.trim() ? "go" : "next"}
             autoComplete="off"
             autoCapitalize="off"
             spellCheck={false}
@@ -112,6 +114,7 @@ export function IntervalInput({ q, onAnswer, locked }: Props) {
             ref={hiBox}
             id={`${id}-hi`}
             type="text"
+            enterKeyHint="go"
             autoComplete="off"
             autoCapitalize="off"
             spellCheck={false}

@@ -353,8 +353,23 @@ export function createPull(
     else last = 0;
   }
 
-  const ro = new ResizeObserver(layout);
+  // setSize empties the canvas, so a resize is drawn at once and never
+  // flashes bare; before the first picture there is nothing to keep
+  const ro = new ResizeObserver(() => {
+    layout();
+    if (!ready || dead) return;
+    cancelAnimationFrame(raf);
+    last = 0;
+    tick(performance.now());
+  });
   ro.observe(canvas);
+  // Off screen (the page scrolled on to the smaller projects) the pointer
+  // moves nothing. A move of the camera already under way still finishes, so
+  // scrolling back never replays it. This only gates the pointer; it is no
+  // scroll reveal.
+  let seen = true;
+  const eye = new IntersectionObserver((es) => (seen = es[es.length - 1].isIntersecting));
+  eye.observe(canvas);
   const vis = () => {
     last = 0;
     wake();
@@ -376,11 +391,13 @@ export function createPull(
   const chestAt = new Vector3();
   return {
     set(v) {
+      // the same view again (scrolling past the last shot) asks for no frame
+      if (v.intro === view.intro && v.i === view.i && v.hold === view.hold && v.go === view.go) return;
       view = v;
       wake();
     },
     point(x, y) {
-      if (o.reduced) return;
+      if (o.reduced || !seen) return;
       P.tx = x;
       P.ty = y;
       wake();
@@ -404,6 +421,7 @@ export function createPull(
       dead = true;
       cancelAnimationFrame(raf);
       ro.disconnect();
+      eye.disconnect();
       document.removeEventListener("visibilitychange", vis);
       canvas.removeEventListener("webglcontextlost", lost);
       for (const x of [court, plate, body, scrap, cart, blocks, city, ring, shots]) x.dispose();

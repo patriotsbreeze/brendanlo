@@ -374,6 +374,21 @@ export function createEngine(opts: EngineOpts): Engine {
     return { l: px("--bl"), t: px("--bt"), r: px("--br"), b: px("--bb") + px("--kb"), keep };
   }
 
+  // the drawing buffer's size and pixel ratio as last set, and whether the
+  // canvas is showing the current scene's drawn picture (from attach's first
+  // frame to the next attach or detach)
+  let size = "";
+  let shown = false;
+
+  /** Draw now, not on the next frame, through tick so the pins move with it. */
+  function redraw() {
+    cancelAnimationFrame(raf);
+    raf = 0;
+    last = 0; // a first frame again: it is never sampled, so no way back here
+    probing = false;
+    tick(performance.now());
+  }
+
   function resize() {
     if (!current) return;
     const cw = canvas.clientWidth;
@@ -384,11 +399,20 @@ export function createEngine(opts: EngineOpts): Engine {
     if (nw < 2 || nh < 2) return;
     w = nw;
     h = nh;
-    renderer.setPixelRatio(dpr);
-    renderer.setSize(cw, ch, false);
+    // setSize empties the buffer even at the size it has, so only when it changed
+    const key = `${cw}x${ch}@${dpr}`;
+    const emptied = key !== size;
+    if (emptied) {
+      size = key;
+      renderer.setPixelRatio(dpr);
+      renderer.setSize(cw, ch, false);
+    }
     current.layout(w, h, bl);
     renderer.shadowMap.needsUpdate = true;
-    invalidate();
+    // an emptied canvas on screen is drawn again before it is painted, so
+    // dragging a window edge never flashes the stage's bare field
+    if (emptied && shown) redraw();
+    else invalidate();
   }
 
   const ro = new ResizeObserver(() => resize());
@@ -399,6 +423,8 @@ export function createEngine(opts: EngineOpts): Engine {
     e.preventDefault();
     cancelAnimationFrame(raf);
     raf = 0;
+    size = "";
+    shown = false;
     opts.onLost();
   };
   const onRestored = () => opts.onRestored();
@@ -423,6 +449,7 @@ export function createEngine(opts: EngineOpts): Engine {
       box.prepend(canvas);
       if (current !== s) current?.leave?.();
       current = s;
+      shown = false;
       last = 0;
       ring.length = 0;
       resize();
@@ -443,6 +470,7 @@ export function createEngine(opts: EngineOpts): Engine {
       raf = 0;
       last = 0;
       tick(performance.now());
+      shown = true;
       return true;
     },
     detach() {
@@ -455,6 +483,7 @@ export function createEngine(opts: EngineOpts): Engine {
       held = probing = false;
       current?.leave?.();
       current = null;
+      shown = false;
       canvas.remove();
     },
     point(nx, ny) {
