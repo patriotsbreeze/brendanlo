@@ -93,10 +93,18 @@ export function makeStage(env: WorldEnv, o: StageOptions = {}) {
   let slow = 0;
   let counted = 0;
   let strikes = 0;
+  let crawl = false; // the frame before this one took over 400 ms too
   function pace(ms: number) {
-    if (!backoff || ms > 400) return; // a hitch or a hidden tab says nothing
-    counted++;
-    if (ms > 42) slow++;
+    if (!backoff) return;
+    // One long frame is a hitch or a hidden tab, and says nothing. Two together are
+    // a machine that can't keep up: each counts for more, as there are so few.
+    const long = ms > 400;
+    const was = crawl;
+    crawl = long;
+    if (long && !was) return;
+    const n = long ? 5 : 1;
+    counted += n;
+    if (ms > 42) slow += n;
     if (counted < 45) return;
     const bad = slow > 33;
     counted = slow = 0;

@@ -159,7 +159,51 @@ export function poster(narrow: boolean): { w: number; h: number; letters: Placed
   return { w, h: (rows.length - 1) * ROW + H, letters, rows: rows.length };
 }
 
+/** Two brass wires over the first row, on a peg a letter, falling to the
+ * right. y is the marble's middle, from that row's floor. */
+export function rail(p: { letters: Placed[] }) {
+  const over = p.letters.filter((l) => l.row === 0);
+  const end = over[over.length - 1];
+  const a: Pt = [0.55, 4.72];
+  const b: Pt = [end.x + end.w - 0.36, 3.62];
+  const at = (x: number) => a[1] + ((b[1] - a[1]) * (x - a[0])) / (b[0] - a[0]);
+  const pegs = over.map((l, i) => l.x + (i === over.length - 1 ? l.w - 0.36 : l.char === "A" ? 1.35 : 0.4));
+  /** Where a small arm holds the marble until the page is scrolled. */
+  const gate = over[2].x + over[2].w - 0.1;
+  return { a, b, at, pegs, gate };
+}
+
 const n2 = (n: number) => String(Math.round(n * 100) / 100);
+const n3 = (n: number) => String(Math.round(n * 1000) / 1000);
+/** The curves above are short straight lines, for the saw. Drawn flat and big
+ * those corners show, so a run of points is joined with a curve through them
+ * (Catmull-Rom) wherever it bends only a little. */
+function smooth(o: Pt[]) {
+  const n = o.length;
+  const at = (i: number) => o[(i + n) % n];
+  const soft = (i: number) => {
+    const [a, b, c] = [at(i - 1), at(i), at(i + 1)];
+    const u = Math.atan2(b[1] - a[1], b[0] - a[0]);
+    const v = Math.atan2(c[1] - b[1], c[0] - b[0]);
+    const turn = Math.abs(Math.atan2(Math.sin(v - u), Math.cos(v - u)));
+    return turn > 1e-3 && turn < 0.3;
+  };
+  let d = `M${n2(at(0)[0])} ${n2(H - at(0)[1])}`;
+  for (let i = 0; i < n; i++) {
+    const [a, b, c, e] = [at(i - 1), at(i), at(i + 1), at(i + 2)];
+    const [p, q] = [soft(i), soft(i + 1)];
+    const len = Math.hypot(c[0] - b[0], c[1] - b[1]);
+    if ((!p && !q) || len > 0.5) {
+      d += `L${n2(c[0])} ${n2(H - c[1])}`;
+      continue;
+    }
+    // at the end of a curve the line leaves the way the curve was going
+    const t1 = p ? [(c[0] - a[0]) / 6, (c[1] - a[1]) / 6] : [(c[0] - b[0]) / 3, (c[1] - b[1]) / 3];
+    const t2 = q ? [(e[0] - b[0]) / 6, (e[1] - b[1]) / 6] : [(c[0] - b[0]) / 3, (c[1] - b[1]) / 3];
+    const k = (t: number[]) => Math.min(1, (len * 0.42) / (Math.hypot(t[0], t[1]) || 1));
+    d += `C${n3(b[0] + t1[0] * k(t1))} ${n3(H - b[1] - t1[1] * k(t1))} ${n3(c[0] - t2[0] * k(t2))} ${n3(H - c[1] + t2[1] * k(t2))} ${n3(c[0])} ${n3(H - c[1])}`;
+  }
+  return `${d}Z`;
+}
 /** A block as an SVG path, y down, for a letter whose top left is 0, 0. */
-export const pathOf = (b: Block) =>
-  [b.outline, ...(b.holes ?? [])].map((o) => `M${o.map(([x, y]) => `${n2(x)} ${n2(H - y)}`).join("L")}Z`).join("");
+export const pathOf = (b: Block) => [b.outline, ...(b.holes ?? [])].map(smooth).join("");

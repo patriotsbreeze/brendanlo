@@ -97,17 +97,17 @@ export function connect(el: HTMLElement, world: () => RibbonWorld | null) {
       if (!id) return;
       q(`[data-stop="${id}"]`)?.setAttribute("data-on", "");
       const part = stretchOf(id);
-      const link = q(`[data-go="${part}"]`);
+      const link = q(`nav [data-go="${part}"]`);
       const here = q("[data-here]");
       if (link && here) here.textContent = link.dataset.name ?? "";
-      el.querySelectorAll("[data-go][aria-current]").forEach((a) => a !== link && a.removeAttribute("aria-current"));
+      el.querySelectorAll("nav [data-go][aria-current]").forEach((a) => a !== link && a.removeAttribute("aria-current"));
       link?.setAttribute("aria-current", "true");
     },
     along(stop, part) {
       const b = q("[data-buckle]");
       if (!b) return;
       void stop;
-      const i = Math.min(el.querySelectorAll("[data-go]").length - 1, Math.floor(part));
+      const i = Math.min(el.querySelectorAll("nav [data-go]").length - 1, Math.floor(part));
       b.style.setProperty("--x", part.toFixed(3));
       b.style.setProperty("--y", (waveAt(i, part - i + 0.5) / 32).toFixed(3));
     },

@@ -629,7 +629,7 @@ export async function sidewalk(o: Tools): Promise<Shop> {
   let first = 0;
   return {
     id: "sidewalk",
-    stop: { id: "sidewalk", at: [7 - 1.2, 1.78, -17.25], w: 5.7, h: 3.5, yaw: -78, pitch: 3, slim: { at: [7 - 1.6, 1.62, -17.7], w: 3.75, h: 3.0, yaw: -80, pitch: 3 } },
+    stop: { id: "sidewalk", at: [7 - 1.2, 1.78, -17.25], w: 5.7, h: 3.5, yaw: -78, pitch: 3, slim: { at: [7 - 1.6, 1.82, -17.7], w: 3.75, h: 3.0, yaw: -80, pitch: 3 } },
     hits: [target(spin, BW + 0.2, BH + 0.3, 0.2, [0, 0, 0.05], "menu"), target(lot.group, 2.6, 1.4, 1.1, [CX, 0.8, CZ], "cart"), target(bag, 0.4, 0.5, 0.3, [0, 0.2, 0], "bag"), ...pins.map((p) => p.hit)],
     tap(key, n) {
       if (key === "menu") {

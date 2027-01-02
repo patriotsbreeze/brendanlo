@@ -1,5 +1,6 @@
 import { Matrix4, Vector3 as V3, type Mesh, type PerspectiveCamera, type Vector3 } from "three";
 import type { Bench, Role } from "./bench";
+import { RIGHT, type StopId } from "../_lib/look";
 import { monotone } from "./curve";
 
 /* The camera. A shot says which parts of a machine to hold and which way to
@@ -15,9 +16,11 @@ const DEG = Math.PI / 180;
 const FOV = 24;
 export type Pose = { x: number; y: number; z: number; az: number; el: number; /** pixels to a unit, at the point */ ppu: number; /** where on the screen the point sits */ sx: number; sy: number; fov: number };
 
-export function region(W: number, H: number, narrow: boolean, wide: number) {
+export function region(W: number, H: number, narrow: boolean, wide: number, id?: StopId) {
   if (narrow) return { x: 12, y: 72, w: W - 24, h: H * 0.955 - 72 };
-  const l = W < 1000 ? 0.45 : 0.415;
+  const l = W < 1000 ? 0.45 : id === "takes" ? 0.36 : 0.415;
+  // the buttons at the foot stay at the left, so a machine there ends above them
+  if (id && RIGHT.has(id)) return { x: W * 0.035, y: 82, w: (W * (1 - l) - 34) * 0.97, h: H - 82 - 92 };
   return wide ? { x: W * 0.045, y: 86, w: W * 0.91, h: H - 86 - 34 } : { x: W * l, y: 82, w: W * (1 - l) - 34, h: H - 82 - 34 };
 }
 
@@ -40,7 +43,7 @@ export function outline(b: Bench) {
 
 export function fitted(k: Key, W: number, H: number, narrow: boolean): Pose {
   const pts = k.at ?? (k.fit ?? ["machine", "screen", "drum"]).flatMap((r) => k.bench.outline[r]);
-  const r = region(W, H, narrow, k.wide ?? 0);
+  const r = region(W, H, narrow, k.wide ?? 0, k.bench.id);
   const el = k.el * DEG;
   const az = k.az * DEG;
   const dir = new V3(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el));

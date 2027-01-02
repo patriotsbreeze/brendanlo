@@ -326,7 +326,9 @@ export async function create(env: WorldEnv, o: Options) {
     },
   });
 
-  const go = (ch: number, item?: number, cut = false) => {
+  // channel 8 starts on a thing there is a picture of
+  const shown = o.small.findIndex((_, i) => `small${i}` in o.pics);
+  const go = (ch: number, item = ch === 8 && shown > 0 ? shown : undefined, cut = false) => {
     const s = setFor(ch, item);
     point(null);
     dir.go(s, makeShow(ch, ctx, { auto: false, item }), cut, () => new Screen(stage, s.show, 16, 16), () => {

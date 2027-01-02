@@ -8,7 +8,7 @@ import s from "./block.module.css";
  * yellow. Where they don't fit, one sign opens the lot. Plain links to the
  * sections, so Back works and so does no script. */
 
-export default function Nav({ stops, here, sound, onSound, live }: { stops: { id: StopId; name: string }[]; here: StopId; sound: boolean; onSound(): void; live: boolean }) {
+export default function Nav({ stops, here, sound, onSound, live }: { stops: { id: StopId; name: string }[]; here?: StopId; sound: boolean; onSound(): void; live: boolean }) {
   const [open, setOpen] = useState(false);
   const more = useRef<HTMLButtonElement>(null);
   useEffect(() => {

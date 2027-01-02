@@ -178,7 +178,8 @@ export function makePrints(shared: Shared, light: Light) {
           vec3 dye = t.a > 0.0 ? t.rgb / t.a : vec3(0.0);
           float sheen = uSheen;
           if (dot(n, v) < 0.0 && uPeel > 0.0) { n = -n; dye = uBack; t.a = 1.0; sheen = 1.0; }
-          float shade = uPeel >= 1.0 ? 1.0 : lit(vAt, n, 0.0);
+          // a shadow falls on a print too, but never so deep that it can't be read
+          float shade = uPeel >= 1.0 ? 1.0 : mix(0.62, 1.0, lit(vAt, n, 0.0));
           vec3 c = satin(dye, n, normalize(vT), v, shade, sheen);
           c += dye * uGlow;
           a *= t.a;

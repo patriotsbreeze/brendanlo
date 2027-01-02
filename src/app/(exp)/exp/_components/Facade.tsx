@@ -125,7 +125,14 @@ export function FacadeBox({
   }, [waiting, open]);
 
   useEffect(() => {
-    if (opened) iframe.current?.focus();
+    const f = iframe.current;
+    if (!opened || !f) return;
+    f.focus();
+    // on a phone the video is much shorter than the picture it replaced, and
+    // can land above the link that was pressed, out of view: bring it back
+    const r = f.getBoundingClientRect();
+    const seen = Math.min(r.bottom, window.innerHeight) - Math.max(r.top, 0);
+    if (seen < r.height / 2) f.scrollIntoView({ block: "center" });
   }, [opened]);
 
   // desktop: the stage switched away closes the video (Index.tsx sets

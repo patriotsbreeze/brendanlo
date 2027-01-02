@@ -328,6 +328,7 @@
   padding: 0;
   max-width: none;
 }
+/* their gaps would push the foot of the page down */
 [data-world="live"] :is(.stamps, .takes) {
-  position: static;
+  display: contents;
 }

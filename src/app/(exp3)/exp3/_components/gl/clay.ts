@@ -26,20 +26,38 @@ export const rod = (x: number, y: number, z: number, ax: number, ay: number, az:
   return Math.hypot(x - ax - dx * t, y - ay - dy * t, z - az - dz * t) - (r0 + (r1 - r0) * t);
 };
 
+/** The fields are not exact distances: how much faster than one to one they may change. */
+const SLACK = 3;
+
 export function mold(f: Field, lo: [number, number, number], hi: [number, number, number], step: number): BufferGeometry {
   const n = lo.map((a, i) => Math.ceil((hi[i] - a) / step) + 1);
   const [nx, ny, nz] = n;
   const v = new Float32Array(nx * ny * nz);
   const at = (i: number, j: number, k: number) => i + nx * (j + ny * k);
-  for (let k = 0; k < nz; k++) for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) v[at(i, j, k)] = f(lo[0] + i * step, lo[1] + j * step, lo[2] + k * step);
+  // most of the grid is nowhere near the surface: ask once in the middle of
+  // each block, and only go point by point where the surface could be in it
+  const B = 4;
+  const far = (((B - 1) / 2) * Math.sqrt(3) + 1) * step * SLACK;
+  for (let k = 0; k < nz; k += B)
+    for (let j = 0; j < ny; j += B)
+      for (let i = 0; i < nx; i += B) {
+        const h = (B - 1) / 2;
+        const mid = f(lo[0] + (i + h) * step, lo[1] + (j + h) * step, lo[2] + (k + h) * step);
+        const skip = Math.abs(mid) > far;
+        for (let c = k; c < Math.min(k + B, nz); c++)
+          for (let b = j; b < Math.min(j + B, ny); b++)
+            for (let a = i; a < Math.min(i + B, nx); a++) v[at(a, b, c)] = skip ? mid : f(lo[0] + a * step, lo[1] + b * step, lo[2] + c * step);
+      }
   const cell = new Int32Array(nx * ny * nz).fill(-1);
   const pos: number[] = [];
   const nor: number[] = [];
   const idx: number[] = [];
   const E: [number, number][] = [[0, 1], [2, 3], [4, 5], [6, 7], [0, 2], [1, 3], [4, 6], [5, 7], [0, 4], [1, 5], [2, 6], [3, 7]];
+  // the slope from four points round this one, which is two fewer than in pairs
   const grad = (x: number, y: number, z: number) => {
     const e = step * 0.35;
-    const g = [f(x + e, y, z) - f(x - e, y, z), f(x, y + e, z) - f(x, y - e, z), f(x, y, z + e) - f(x, y, z - e)];
+    const [p, q, r, s] = [f(x + e, y - e, z - e), f(x - e, y - e, z + e), f(x - e, y + e, z - e), f(x + e, y + e, z + e)];
+    const g = [p - q - r + s, r - p - q + s, q - p - r + s];
     const l = Math.hypot(g[0], g[1], g[2]) || 1;
     return [g[0] / l, g[1] / l, g[2] / l];
   };
@@ -67,8 +85,8 @@ export function mold(f: Field, lo: [number, number, number], hi: [number, number
         for (let r = 0; r < 2; r++) {
           const d = Math.max(-step * 0.6, Math.min(step * 0.6, f(p[0], p[1], p[2])));
           p = [p[0] - g[0] * d, p[1] - g[1] * d, p[2] - g[2] * d];
-          g = grad(p[0], p[1], p[2]);
         }
+        g = grad(p[0], p[1], p[2]);
         cell[at(i, j, k)] = pos.length / 3;
         pos.push(p[0], p[1], p[2]);
         nor.push(g[0], g[1], g[2]);

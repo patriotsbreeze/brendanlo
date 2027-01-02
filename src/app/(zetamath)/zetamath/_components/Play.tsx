@@ -56,7 +56,11 @@ export function Play() {
   // the tricks in order for its "a faster way".
   const playing = round !== null;
   useEffect(() => {
-    if (playing) return;
+    if (playing) {
+      // Started before the idle moment came.
+      void loadResult();
+      return;
+    }
     let live = true;
     let stop = whenIdle(() => {
       void loadResult().then(() => {
@@ -69,10 +73,7 @@ export function Play() {
     };
   }, [playing]);
 
-  const start = useCallback((on: Settings) => {
-    setRound(fresh(on));
-    void loadResult();
-  }, []);
+  const start = (on: Settings) => setRound(fresh(on));
   // A press from before the page could answer it. Every one of those is run again
   // once it can, and only the first is to start a round.
   const startLate = useCallback(() => {

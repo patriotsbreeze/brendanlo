@@ -80,10 +80,10 @@ export function takes(kit: Kit, said: string[]): Stop {
     return { g, face };
   });
 
-  // things you pass
+  // things you pass; the palms keep behind the signs, clear of the words at left
   const trees = said.flatMap((_, i) => [
-    { x: i * STEP + 6.6, z: -2.6 - (i % 2) * 1.4, h: 4.6 + (i % 3) * 0.5, turn: i * 1.9 },
-    { x: i * STEP - 4.4, z: -4.6, h: 3.8, turn: i * 2.3 + 1 },
+    { x: i * STEP + 4.4, z: -3 - (i % 2) * 1.4, h: 4.6 + (i % 3) * 0.5, turn: i * 1.9 },
+    { x: i * STEP - 2, z: -4.2, h: 4.2, turn: i * 2.3 + 1 },
   ]);
   for (const t of trees) shades.pool(t.x, t.z, 0.55, 0.55, "#7d1440", 0.6);
   const palm = palms(look, trees);

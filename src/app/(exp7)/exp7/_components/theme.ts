@@ -11,3 +11,6 @@ export const THEME: Record<string, { ground: string; ink: string; pop: string }>
   takes: { ground: "#f4849c", ink: "#4a0d30", pop: "#ffbb22" },
   club: { ground: "#fff0dc", ink: "#4a0d30", pop: "#ffbb22" },
 };
+
+/** The plaza's color at each stop; pink where it isn't said. */
+export const COAT: Record<string, "pink" | "sky" | "yellow"> = { vizweight: "sky", sidewalk: "yellow", "pickle-ai": "sky", resource: "yellow", trading: "sky", club: "sky" };

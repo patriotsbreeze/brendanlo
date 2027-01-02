@@ -9,7 +9,7 @@ import Run from "./_components/Run";
 import s from "./_components/run.module.css";
 import Screens from "./_components/Screens";
 import TakeList from "./_components/TakeList";
-import { LOOKS, type StopId } from "./_lib/look";
+import { LOOKS, RIGHT, type StopId } from "./_lib/look";
 
 /* /exp5, the marble run: his projects as one long wooden toy. Every word is
  * here, from the server, in order; _components/Run puts the toy behind them,
@@ -34,7 +34,7 @@ const whole = (t: string) =>
 
 function Stop({ id, flow, children }: { id: StopId; flow?: boolean; children: ReactNode }) {
   return (
-    <section id={id} className={s.stop} data-stop={id} data-flow={flow ? "" : undefined} style={look(id)}>
+    <section id={id} className={s.stop} data-stop={id} data-flow={flow ? "" : undefined} data-side={RIGHT.has(id) ? "right" : undefined} style={look(id)}>
       {children}
     </section>
   );
@@ -74,7 +74,7 @@ function Tale({ p }: { p: Story }) {
 export default function Page() {
   return (
     <Run
-      shots={Object.fromEntries([...STORIES.map((p) => [p.id, p.shots.map((x) => x.small.src)]), ["smaller", SMALLER.map((x) => (x.pic ? card(x.pic) : ""))]])}
+      shots={Object.fromEntries([...STORIES.map((p) => [p.id, p.shots.map((x) => x.small.src)]), ["smaller", SMALLER.map((x) => (x.pic ? card(x.pic) : ""))], ["smaller-names", SMALLER.map((x) => x.name)]])}
       takes={TAKES.map((t) => t.text)}
       names={[...STORIES.map((p) => ({ id: p.id as StopId, name: p.name === "Zetamath and Trader" ? "Zetamath, Trader" : p.name })), { id: "smaller", name: "Smaller things" }, { id: "takes", name: "Takes" }]}
     >

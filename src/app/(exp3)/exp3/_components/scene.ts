@@ -29,17 +29,29 @@ import type { Pack, StopId, Street, Talk } from "./talk";
 /** After this long with nobody touching anything the wind drops and drawing stops. */
 const RESTLESS = 25;
 
+/** Frames this long mean there is no graphics card behind them, or none to speak of. */
+const CRAWL = 200;
+/** A turn for the page between two big pieces of work, so the opening keeps moving and a press gets through. */
+const breathe = () => new Promise<void>((f) => setTimeout(f));
+
 type Thing = { shop: Shop; key: string; n: number } | { pane: Pane } | { poke: number } | { phone: true };
 
 export async function create(env: WorldEnv, pack: Pack, talk: Talk): Promise<Street> {
   const stage = makeStage(env, { fov: 40, near: 0.15, far: 420, tone: NoToneMapping, shadows: env.tier !== "low", room: 0.55 });
   const { scene, renderer, camera } = stage;
+  // drawn by the processor: start with the light version, not after a minute of waiting
+  const gl = renderer.getContext();
+  const card = gl.getExtension("WEBGL_debug_renderer_info");
+  const patient = /[?&]backoff=off\b/.test(window.location.search);
+  let plain = !patient && /swiftshader|llvmpipe|software|basic render/i.test(card ? String(gl.getParameter(card.UNMASKED_RENDERER_WEBGL)) : "");
+  const low = env.tier === "low" || plain;
+  if (low) renderer.shadowMap.enabled = false;
   const [sign, fat, deco, round, hand] = await Promise.all([face(env.root, "--sign", 800), face(env.root, "--fat", 400), face(env.root, "--deco", 400), face(env.root, "--round", 400), face(env.root, "--hand", 400)]);
   shared.uBrush.value = brush();
   shared.uWind.value = env.reduced ? 0 : 1;
   const root = new Group();
   scene.add(root, camera);
-  const kit: Kit = { stage, street: root, skin: paint(), bulbs: [], glows: [], panes: [], fonts: { sign, fat, deco, round, hand }, low: env.tier === "low" };
+  const kit: Kit = { stage, street: root, skin: paint(), bulbs: [], glows: [], panes: [], fonts: { sign, fat, deco, round, hand }, low };
 
   // ---- the street
   root.add(sky());
@@ -68,7 +80,10 @@ export async function create(env: WorldEnv, pack: Pack, talk: Talk): Promise<Str
     go: talk.go,
   };
   const shops: (Shop & { lamp: number })[] = [];
-  for (const { make, lamp } of SHOPS) shops.push(Object.assign(await make(tools), { lamp }));
+  for (const { make, lamp } of SHOPS) {
+    await breathe();
+    shops.push(Object.assign(await make(tools), { lamp }));
+  }
   bulbs(kit, kit.skin);
   const panes = windows(kit);
   const others = critters(kit, { reduced: env.reduced, sound });
@@ -76,7 +91,7 @@ export async function create(env: WorldEnv, pack: Pack, talk: Talk): Promise<Str
 
   // ---- the last of the sun
   const sun = new DirectionalLight(0xffffff, 1);
-  sun.castShadow = env.tier !== "low";
+  sun.castShadow = !low;
   sun.shadow.mapSize.set(2048, 1024);
   Object.assign(sun.shadow.camera, { left: -15, right: 15, top: 13, bottom: -4, near: 1, far: 90 });
   sun.shadow.bias = -0.0006;
@@ -190,10 +205,33 @@ export async function create(env: WorldEnv, pack: Pack, talk: Talk): Promise<Str
 
   // ---- each frame
   const near = lamps(kit);
-  const glass = env.tier === "low" ? null : mirror(stage, [road]);
+  const glass = low ? null : mirror(stage, [road]);
+  glass?.compile();
+  // fewer pixels and no reflections where frames crawl: the kit only counts
+  // frames that are slow, not ones slower than that
+  const lighten = () => renderer.setPixelRatio(window.innerWidth < 768 ? 1 : 0.6);
+  const unsize = stage.onResize(() => plain && lighten());
+  let crawled = 0;
+  let before = 0;
+  let going = false;
+  const pace = () => {
+    if (plain || patient) return;
+    const now = performance.now();
+    const ms = now - before;
+    before = now;
+    // (the first frames also load every picture, a hidden tab is not a slow one, and
+    // after a rest there is no frame to count from)
+    if (!going || renderer.info.render.frame < 8 || ms > 4000) return;
+    crawled = ms > CRAWL ? crawled + 1 : 0;
+    if (crawled < 3) return;
+    plain = true;
+    shared.uMirrorOn.value = 0;
+    lighten();
+  };
   const v = new Vector3();
   let free: null | (() => void) = null;
   stage.frame((dt, t) => {
+    pace();
     still += dt;
     if (!env.reduced) shared.uWind.value = Math.max(0, Math.min(1, (RESTLESS - still) / 4));
     shared.uTime.value = t;
@@ -222,14 +260,15 @@ export async function create(env: WorldEnv, pack: Pack, talk: Talk): Promise<Str
       sun.position.copy(sun.target.position).addScaledVector(SUN, 55);
       renderer.shadowMap.needsUpdate = true;
     }
-    return live && still < RESTLESS * 3;
+    going = live && still < RESTLESS * 3;
+    return going;
   });
   let bare = false;
   stage.drawWith(() => {
     // the phone is in your hand, not in the puddles
     const held = phone.root.visible;
     phone.root.visible = false;
-    glass?.draw();
+    if (!plain) glass?.draw();
     phone.root.visible = held && !bare;
     renderer.render(scene, camera);
   });
@@ -305,6 +344,7 @@ export async function create(env: WorldEnv, pack: Pack, talk: Talk): Promise<Str
       for (const k of kinds) env.canvas.removeEventListener(k, stroll);
       for (const k of stirs) window.removeEventListener(k, stir);
       unpoint();
+      unsize();
       walk.dispose();
       glass?.dispose();
       phone.dispose();

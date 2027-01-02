@@ -85,6 +85,18 @@
 .play {
   margin-top: 26px;
 }
+/* on the yellow plaza a yellow button would be lost */
+.root[data-coat="yellow"] .see {
+  color: var(--white);
+  background: var(--plum);
+  box-shadow: 0 6px 0 #260416;
+}
+.root[data-coat="yellow"] .see:active {
+  box-shadow: 0 1px 0 #260416;
+}
+.root[data-coat="yellow"] .see:focus-visible {
+  box-shadow: 0 0 0 3px var(--white);
+}
 /* no scene, no course to play */
 .play[data-flat],
 .root[data-world="flat"] .play:not([data-flat]) {
@@ -205,6 +217,7 @@
   border-radius: 9px;
   padding: 12px 16px;
 }
+.root:not([data-keyed]) .putt,
 .putt:not(:focus-visible) {
   opacity: 0;
   pointer-events: none;
@@ -368,6 +381,12 @@
 .root[data-world="live"] .takes .acts {
   grid-area: 3 / 1;
   align-self: start;
+}
+/* they only take focus on the way to their buttons */
+.takes li:focus-visible,
+.club:focus-visible {
+  outline: none;
+  box-shadow: none;
 }
 /* the sign in the scene says it; here it's for ears */
 .root[data-world="live"] .takes > ol > li > p:first-child {

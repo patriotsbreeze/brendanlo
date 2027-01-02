@@ -57,6 +57,16 @@ const SETS: Partial<Record<StopId, (q: Said) => Act[]>> = {
   ],
 };
 
+/** What a hand can do in the picture, until the shop has something to say. */
+const HINTS: Partial<Record<StopId, string>> = {
+  vizweight: "Or drag fruit onto the scale.",
+  sidewalk: "Or tap the menu board.",
+  healthar: "Or press the chest in the window.",
+  "pickle-ai": "Or tap the player in yellow.",
+  resource: "Or tap anything out front.",
+  proteus: "Or drag the tag onto the lock.",
+};
+
 export function Buttons({ id, acts }: { id: StopId; acts: Act[] }) {
   const street = useStreet();
   return (
@@ -91,7 +101,7 @@ export function Controls({ id }: { id: StopId }) {
     <div className={s.controls}>
       {id === "trading" ? <Answer /> : acts && <Buttons id={id} acts={acts} />}
       <p className={s.said} aria-live="polite">
-        {id === "trading" ? (q.step === "right" ? q.text : "Or slide the beads on the counter.") : q.text}
+        {id === "trading" ? (q.step === "right" ? q.text : "Or slide the beads on the counter.") : (q.text ?? HINTS[id])}
       </p>
     </div>
   );

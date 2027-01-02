@@ -158,6 +158,11 @@
   text-decoration-thickness: 0.07em;
   text-underline-offset: 0.16em;
 }
+.again {
+  display: inline-block;
+  margin-top: 1.6rem;
+  text-decoration: none;
+}
 .versions a[aria-current] {
   text-decoration: none;
 }
@@ -444,7 +449,7 @@
 }
 /* it starts under the last of the ribbon, not a whole screen later */
 [data-world="live"] .endname {
-  margin-top: -38lvh;
+  margin-top: -44lvh;
 }
 
 @media (max-width: 767px), (max-aspect-ratio: 4/5) {
@@ -453,6 +458,15 @@
     right: var(--pad);
     width: auto;
     bottom: calc(5.4rem + env(safe-area-inset-bottom));
+  }
+  /* only a few words of a take fit on the ribbon at once: here it is whole */
+  [data-world="live"] .take .said {
+    font-size: clamp(1.7rem, 8.4vw, 2.3rem);
+  }
+  /* and its reasons, opened, stay under the ribbon */
+  [data-world="live"] .take {
+    max-height: calc(44dvh - 5.4rem);
+    overflow-y: auto;
   }
   [data-world="live"] .stop[data-open] .slot {
     left: var(--pad);

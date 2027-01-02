@@ -24,7 +24,30 @@
   z-index: 5;
   pointer-events: none;
 }
+/* the beam the signs hang on. It drops in once there is a plate to pass under it. */
+.head::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: calc(66px + env(safe-area-inset-top));
+  /* not quite solid: over a solid strip Chrome trims the canvas behind it and
+     draws what is left that much too high */
+  background: rgb(20 35 58 / 0.99);
+  border-bottom: 4px solid rgb(11 22 38 / 0.99);
+  translate: 0 -100%;
+  transition: translate 0.35s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.root:not([data-here="start"]) .head::before,
+.root[data-world="flat"] .head::before {
+  translate: none;
+}
+@media (scripting: none) {
+  .head::before {
+    translate: none;
+  }
+}
 .nav {
+  position: relative;
   display: flex;
   align-items: flex-start;
   gap: 8px;
@@ -70,8 +93,8 @@
 }
 .sound {
   margin-left: auto;
-  background: var(--ink);
-  box-shadow: 0 3px 0 #0b1626;
+  background: var(--steel);
+  box-shadow: 0 3px 0 #2c4150;
 }
 .sound[aria-pressed="true"] {
   background: var(--enamel);
@@ -105,6 +128,14 @@
     overflow-y: auto;
     overscroll-behavior: contain;
     pointer-events: auto;
+  }
+  /* the page steps back while you choose */
+  .nav[data-open]::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    background: rgb(20 35 58 / 0.82);
   }
   .nav li:nth-child(even) {
     margin-left: 14px;
@@ -629,11 +660,16 @@
     height: 150dvh;
     padding: 0 var(--edge);
   }
+  /* stays in its corner while you walk in under the arch, clear of the name */
+  .root:not([data-world="flat"]) .front {
+    position: sticky;
+    top: 0;
+    display: flex;
+    align-items: flex-end;
+    height: 100dvh;
+    padding-bottom: 34px;
+  }
   .root:not([data-world="flat"]) .intro {
-    position: absolute;
-    left: var(--edge);
-    top: calc(100dvh - 34px);
-    translate: 0 -100%;
     width: 440px;
     padding: 18px 20px 22px;
   }
@@ -816,11 +852,13 @@
       height: auto;
       padding: 60dvh 0 46dvh;
     }
-    .root:not([data-world="flat"]) .intro {
+    .root:not([data-world="flat"]) .front {
       position: relative;
-      left: 0;
-      top: 0;
-      translate: none;
+      display: block;
+      height: auto;
+      padding: 0;
+    }
+    .root:not([data-world="flat"]) .intro {
       width: auto;
       border-radius: 14px 14px 0 0;
       padding: 20px 18px 26px;
@@ -865,6 +903,9 @@
     }
     .root:not([data-world="flat"]) .long .plate {
       padding-bottom: calc(40px + env(safe-area-inset-bottom));
+    }
+    .root:not([data-world="flat"]) .takes {
+      margin-top: 8px;
     }
     /* what to press comes straight after the name, under your thumb */
     .root:not([data-world="flat"]) .plate {

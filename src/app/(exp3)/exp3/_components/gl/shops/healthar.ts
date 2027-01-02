@@ -271,7 +271,7 @@ export async function healthar(o: Tools): Promise<Shop> {
   let lead = 0;
   return {
     id: "healthar",
-    stop: { id: "healthar", at: [-7 + 0.35, 2.1, -26.35], w: 6.4, h: 3.7, yaw: 80, pitch: 3, slim: { at: [-7 + 0.1, 1.95, -25.55], w: 4.15, h: 3.6, yaw: 86, pitch: 4 } },
+    stop: { id: "healthar", at: [-7 + 0.35, 2.1, -26.35], w: 6.4, h: 3.7, yaw: 80, pitch: 3, slim: { at: [-7 + 0.1, 1.95, -25.3], w: 4.6, h: 3.6, yaw: 86, pitch: 4 } },
     hits: [target(t.group, 0.56, 1.08, 0.3, [0, 0.1, 0.0], "chest"), target(lot.group, 1.5, 1.5, 0.6, CR, "cross")],
     tap: (key) => {
       if (key === "cross") {

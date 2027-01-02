@@ -375,7 +375,12 @@ export function RunsProvider({ children, runs: wantRuns = true }: { children: Re
       // Asked before this, so its answer is about whoever was here then.
       asked.current++;
       confirmed.current = {};
-      if (!wantRuns || Array.isArray(reply.runs)) {
+      // When it could not, it says only the name: whether there is a password, and
+      // Google, is left out then, and parseAccount() would be guessing.
+      const whole = wantRuns
+        ? Array.isArray(reply.runs)
+        : Object.hasOwn(reply.account as object, "password");
+      if (whole) {
         arrived(reply);
         return;
       }

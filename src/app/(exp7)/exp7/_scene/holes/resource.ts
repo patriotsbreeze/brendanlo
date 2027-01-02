@@ -15,7 +15,6 @@ import { box, circle, join } from "../shape";
 
 const STEEL = "#cfd4dc";
 const BRASS = "#e3a94a";
-const COPPER = "#d2774a";
 
 function gear(r: number, teeth: number, paint: string, hub: string, holes: number) {
   const s = new Shape();
@@ -101,10 +100,10 @@ export function resource(kit: Kit): Hole {
 
   const gearA = new Group();
   gearA.position.set(A.x, 0, A.z);
-  gearA.add(gear(A.r, 14, BRASS, C.red, 6).mesh(look.metal));
+  gearA.add(gear(A.r, 14, C.yellow, C.red, 6).mesh(look.gloss));
   const gearB = new Group();
   gearB.position.set(B.x, 0, B.z);
-  gearB.add(gear(B.r, 11, COPPER, C.blue, 5).mesh(look.metal));
+  gearB.add(gear(B.r, 11, C.red, C.blue, 5).mesh(look.gloss));
 
   // a coil spring with a red cap
   const coil = new Group();
@@ -199,7 +198,7 @@ export function resource(kit: Kit): Hole {
   const sign = billboard(kit, kit.shots.resource ?? [], -0.9, -7.6, 0.42, 4.4, 1800 / 1260, C.red);
   shades.pool(-0.9, -7.6, 1.8, 0.6, "#7d1440", 0.7);
   const trees = [
-    { x: -4.4, z: -4.4, h: 4.2, turn: 0.9 },
+    { x: -5.1, z: -3.9, h: 4.0, turn: 0.9 },
     { x: 6.3, z: -0.8, h: 3.6, turn: 2.6 },
   ];
   for (const t of trees) shades.pool(t.x, t.z, 0.5, 0.5, "#7d1440", 0.65);

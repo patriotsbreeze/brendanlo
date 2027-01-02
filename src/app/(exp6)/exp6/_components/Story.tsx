@@ -12,6 +12,7 @@ const LEN: Record<string, number> = { vizweight: 3.95, sidewalk: 3.5, healthar: 
 
 export default function Story({ story: s, style, odd }: { story: Told; style: CSSProperties; odd: boolean }) {
   const play = PLAYS[s.id];
+  const sheets = [play.tab, ...(play.sheets ?? s.shots.map((h) => h.label))];
   return (
     <section id={s.id} data-stop={s.id} className={`${f.stretch} ${f.story} ${x.stop} ${odd ? f.odd : ""}`} style={style}>
       <i className={f.fold} aria-hidden="true" />
@@ -31,9 +32,9 @@ export default function Story({ story: s, style, odd }: { story: Told; style: CS
           <div className={`${x.play} ${x.live}`} data-play-of={s.id}>
             {play.controls}
           </div>
-          {s.shots.length + 1 > 1 && (
+          {sheets.length > 1 && (
             <div className={`${x.sheets} ${x.live}`} role="group" aria-label="What is on the sheet">
-              {[play.tab, ...(play.sheets ?? s.shots.map((h) => h.label))].map((label, i) => (
+              {sheets.map((label, i) => (
                 <button key={label} type="button" data-sheet={i} aria-pressed={i === 0}>
                   {label}
                 </button>

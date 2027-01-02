@@ -35,7 +35,7 @@ function Sidewalk() {
           Tamales
         </text>
         {menu.map(([n, p], i) => (
-          <g key={n} fill={DARK} fontSize="29">
+          <g key={n} fill={DARK} fontSize="25">
             <text x="60" y={224 + i * 36}>
               {n}
             </text>

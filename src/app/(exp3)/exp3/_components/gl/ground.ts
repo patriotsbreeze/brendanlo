@@ -76,6 +76,12 @@ export function mirror(stage: Stage, hide: Object3D[]) {
     target.setSize(Math.max(8, Math.round(w * k)), Math.max(8, Math.round(h * k)));
   });
   return {
+    /** Start on this picture's shaders (three makes a second set for it) with the rest, not at the first frame. */
+    compile() {
+      stage.renderer.setRenderTarget(target);
+      stage.renderer.compile(stage.scene, stage.camera);
+      stage.renderer.setRenderTarget(null);
+    },
     draw() {
       const { renderer, scene, camera } = stage;
       camera.updateMatrixWorld();

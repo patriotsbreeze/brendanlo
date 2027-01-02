@@ -11,10 +11,11 @@ import s from "./run.module.css";
 
 const useSaid = (id: StopId): Said => useNews().said[id] ?? {};
 
-function Do({ id, name, value, children }: { id: StopId; name: string; value?: number; children: ReactNode }) {
+/** wide: as wide as its longest words, when they change. */
+function Do({ id, name, value, wide, children }: { id: StopId; name: string; value?: number; wide?: boolean; children: ReactNode }) {
   const { world } = useRun();
   return (
-    <button type="button" className={s.block} onClick={() => world.current?.act(id, name, value)}>
+    <button type="button" className={wide ? `${s.block} ${s.even}` : s.block} onClick={() => world.current?.act(id, name, value)}>
       {children}
     </button>
   );
@@ -30,12 +31,11 @@ function VizWeight() {
   const n = useSaid("vizweight");
   return (
     <>
-      <Do id="vizweight" name="apple">
-        {n.apple === false ? "Put the apple back" : "Eat the apple"}
-      </Do>
-      <Do id="vizweight" name="banana">
-        {n.banana === false ? "Put the banana back" : "Eat the banana"}
-      </Do>
+      {(["apple", "banana"] as const).map((f) => (
+        <Do key={f} id="vizweight" name={f} wide>
+          {n[f] === "plate" ? `Eat the ${f}` : n[f] === "eaten" ? `Put the ${f} back` : `Drop the ${f}`}
+        </Do>
+      ))}
     </>
   );
 }

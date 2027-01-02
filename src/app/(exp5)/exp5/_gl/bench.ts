@@ -78,6 +78,11 @@ export class Bench {
   get now() {
     return this.path.t - this.t0;
   }
+  /** On a phone: how far up a part may be now (0 to 1), so that a picture
+   * holds whole things only. */
+  room?: (role: Role, t: number) => number;
+  /** Keeps the dark under its feet in step. */
+  feet?: () => void;
   say(what: Said) {
     this.s.say(this.id, what);
   }
@@ -159,11 +164,13 @@ export class Bench {
       const late = p.late + Math.abs(at.x) * 0.02;
       const born = jump !== undefined ? (jump > 0 ? clamp((jump - 0.12 - late) / 0.62) : 1) : this.drum ? clamp((t - reach(p.far) + 0.05 - p.late) / 0.62) : 1;
       const from = Math.hypot(at.x + this.group.position.x - sinks.x, at.z + this.group.position.z - sinks.z);
-      const gone = jump !== undefined && jump <= 0 ? clamp(-jump / 0.18) : clamp((out - 0.08 - reach(from) * 0.8 - p.late * 0.5) / 0.42);
+      const gone = jump !== undefined && jump <= 0 ? clamp(-jump / 0.18) : clamp((out - 0.08 - reach(from) * 0.38 - p.late * 0.5) / 0.32);
       const y = -p.h * (1 - (born < 1 ? back(born) : 1)) - p.h * gone * gone;
-      p.pop.position.y = Math.min(y, p.h * 0.06);
-      p.pop.visible = born > 0.001 && gone < 1;
+      const room = this.room?.(p.role, t) ?? 1;
+      p.pop.position.y = Math.min(y, p.h * 0.06) - p.h * (1 - room) ** 2;
+      p.pop.visible = born > 0.001 && gone < 1 && room > 0;
     }
+    this.feet?.();
   }
   sway(dt: number): boolean {
     let more = false;

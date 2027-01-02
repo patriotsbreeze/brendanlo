@@ -17,7 +17,7 @@ export function protein(b: Bench): Machine {
   const { path } = b;
   const X = -0.9;
   const Z = -0.2;
-  const BEAD = 0.4;
+  const BEAD = 0.345;
 
   const coil = (from: Vector3, to: Vector3, turns: number, r: number, phase: number) => {
     const ax = to.clone().sub(from);
@@ -30,7 +30,7 @@ export function protein(b: Bench): Machine {
     });
   };
   /** Beads threaded on a line, with the brass they are threaded on. */
-  const thread = (pts: Vector3[], paint: (i: number) => Paint, gap = 0.74): Geo[] => {
+  const thread = (pts: Vector3[], paint: (i: number) => Paint, gap = 0.71): Geo[] => {
     const c = new CatmullRomCurve3(pts, false, "centripetal");
     c.arcLengthDivisions = 400;
     const n = Math.max(2, Math.round(c.getLength() / gap));
@@ -38,7 +38,8 @@ export function protein(b: Bench): Machine {
     const p = new Vector3();
     for (let i = 0; i <= n; i++) {
       c.getPointAt(i / n, p);
-      out.push(at(ball(BEAD, { paint: paint(i) }, 22), p.x, p.y, p.z));
+      // one in six was never painted
+      out.push(at(ball(BEAD, i % 6 === 4 ? { bare: "all" } : { paint: paint(i) }, 22), p.x, p.y, p.z));
     }
     return out;
   };
@@ -47,7 +48,7 @@ export function protein(b: Bench): Machine {
     [
       at(turned([[0, 0], [3.1, 0], [3.2, 0.12], [3.2, 0.42], [3.05, 0.56], [0, 0.56]], { paint: "cobalt", bare: (n) => n.y < -0.9 }, { seg: 64, ease: 0.1 }), 0, 0, 0),
       ...[[-1.4, 0.2], [1.4, 0.2], [0, -1.2]].map(([x, z]) => at(rod(0.11, 1.5), x, 0.5, z)),
-      ...thread(coil(new Vector3(-2, 2.0, -0.9), new Vector3(2, 2.0, -0.9), 4, 0.62, 0), () => "cream"),
+      ...thread(coil(new Vector3(-2, 2.0, -0.9), new Vector3(2, 2.0, -0.9), 4, 0.68, 0), () => "cream"),
       ...thread([new Vector3(-2, 2.6, -0.9), new Vector3(-2.5, 1.9, 0.1), new Vector3(-1.6, 1.55, 0.7), new Vector3(-0.8, 1.9, 0.35), new Vector3(0, 1.75, 0.0), new Vector3(0.9, 1.9, 0.3), new Vector3(1.7, 1.55, 0.7), new Vector3(2.5, 1.9, 0.1)], (i) => (i % 3 ? "pink" : "navy")),
     ],
     { x: X, z: Z, h: 7, tap: () => nudge(base, 10) },
@@ -61,11 +62,16 @@ export function protein(b: Bench): Machine {
   const jaw = (s: 1 | -1, paint: Paint) => {
     const g = b.piece(
       [
-        ...thread(coil(new Vector3(s * 1.55, 0.1, 0), new Vector3(s * 1.42, 3.9, 0.1), 4, 0.6, s > 0 ? 0.4 : 2.2), () => paint),
+        ...thread(coil(new Vector3(s * 1.72, 0.1, 0), new Vector3(s * 1.66, 3.9, 0.1), 4, 0.72, s > 0 ? 0.4 : 2.2), () => paint),
         ...thread(
           [new Vector3(s * 1.5, 4.0, 0.6), new Vector3(s * 1.2, 4.7, 0.3), new Vector3(s * 0.75, 4.55, -0.45), new Vector3(s * 0.7, 3.75, -0.9), new Vector3(s * 0.95, 3.0, -0.95), new Vector3(s * 1.5, 2.6, -1.0)],
           (i) => (i % 2 ? "cream" : "navy"),
         ),
+        // three felt fingers that hold the marble
+        ...[[0.3, 0.3], [-0.34, 0.26], [0.02, -0.42]].flatMap(([y, z]) => {
+          const tip = new Vector3(s * 0.46, y, z).setLength(R + 0.13).add(new Vector3(0, PY - HINGE, 0.3));
+          return [at(ball(0.17, { paint: "pink", felt: true }, 16), tip.x, tip.y, tip.z), wire([tip, new Vector3(s * 0.82, tip.y + y * 0.3, tip.z), new Vector3(s * 1.3, PY - HINGE + y * 1.6, 0.25)], 0.055, 10)];
+        }),
       ],
       base.body,
       0,

@@ -59,7 +59,7 @@ export function Takes({ takes }: { takes: { text: string; why: string[] }[] }) {
           id="takes"
           acts={[
             { label: "Next take", what: "next", main: true },
-            { label: "Last one", what: "last" },
+            { label: "Previous take", what: "last" },
           ]}
         />
       </div>

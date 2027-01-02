@@ -514,7 +514,7 @@ export async function vizweight(o: Tools): Promise<Shop> {
   let hot = -1;
   return {
     id: "vizweight",
-    stop: { id: "vizweight", at: [-7 + 1.2, 1.88, -8.2], w: 5.6, h: 3.5, yaw: 74, pitch: 5, slim: { at: [-7 + 1.5, 1.85, -8.4], w: 3.3, h: 3.05, yaw: 76, pitch: 6 } },
+    stop: { id: "vizweight", at: [-7 + 1.2, 1.88, -8.2], w: 5.6, h: 3.5, yaw: 74, pitch: 5, slim: { at: [-7 + 1.5, 1.5, -8.4], w: 3.3, h: 3.05, yaw: 76, pitch: 6 } },
     hits: [...fruit.map((f) => f.hit), panHit, dialHit],
     grab(key, n) {
       if (key !== "fruit") return false;

@@ -17,6 +17,7 @@ export function makeWall(shared: Shared, light: Light) {
       uShadeA: { value: new Color() },
       uShadeB: { value: new Color() },
       uEdge: { value: 99 },
+      uCalm: { value: 0 },
       uTexel: { value: new Vector2(light.target?.width ?? 1, light.target?.height ?? 1) },
     },
     vertexShader: /* glsl */ `
@@ -27,6 +28,7 @@ export function makeWall(shared: Shared, light: Light) {
       ${OUT}
       uniform vec3 uA, uB, uShadeA, uShadeB;
       uniform float uEdge;
+      uniform float uCalm; // 1 while there are words to read on it
       uniform vec2 uTexel;
       varying vec3 vAt;
       void main() {
@@ -41,7 +43,7 @@ export function makeWall(shared: Shared, light: Light) {
           vec2 far = textureLod(uSunMap, uv, 5.0).rg;
           vec2 near = textureLod(uSunMap, uv, 3.0).rg;
           float h = (far.x + near.x + 1.6) / (far.y + near.y + 0.14);
-          float r = clamp(h * 0.0052, 0.006, 0.075);
+          float r = mix(clamp(h * 0.0052, 0.006, 0.075), 0.085, uCalm);
           float lod = log2(r * uTexel.x * 0.42);
           float a0 = hashed(gl_FragCoord.xy) * 6.283;
           for (int i = 0; i < 12; i++) {
@@ -54,7 +56,7 @@ export function makeWall(shared: Shared, light: Light) {
         // the light is up and to the left, and falls off a little
         float fall = smoothstep(-1.0, 1.0, dot(vAt.xy, vec2(-0.03, 0.05)));
         vec3 c = mix(field * mix(vec3(0.86), vec3(1.0), fall), field, 0.35);
-        c = mix(c, shade, s * 0.94);
+        c = mix(c, shade, s * mix(0.94, 0.5, uCalm));
         gl_FragColor = vec4(toScreen(c), 1.0);
       }`,
   });

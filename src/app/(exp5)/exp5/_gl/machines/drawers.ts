@@ -49,12 +49,13 @@ export function drawers(b: Bench): Machine {
   for (let row = 0; row < 3; row++) b.stick(X - 3.5, 0.5 + (3 - row) * CH - 0.75, front(row) - 0.8, X + 3.5, 0.5 + (3 - row) * CH - 0.75, front(row) - 0.8, 0.82, chest);
 
   const cards: (Texture | null)[] = [];
+  const labels: Texture[] = [];
   const all = Array.from({ length: N }, (_, i) => {
     const { row, col } = cell(i);
     const g = b.piece(
       [
         at(box(CW - 0.14, CH - 0.24, 0.17, { paint: PAINTS[i], bare: "none" }, 0.06), 0, 0, -0.085),
-        at(turned([[0, 0], [0.1, 0], [0.1, 0.09], [0.2, 0.16], [0.2, 0.25], [0.1, 0.3], [0, 0.3]], "brass", { seg: 24 }), 0, 0, 0, Math.PI / 2),
+        at(turned([[0, 0], [0.1, 0], [0.1, 0.09], [0.2, 0.16], [0.2, 0.25], [0.1, 0.3], [0, 0.3]], "brass", { seg: 24 }), 0, 0.28, 0, Math.PI / 2),
         at(box(CW - 0.3, 0.1, 1.7, { bare: "all", grain: "z" }, 0.03), 0, -CH / 2 + 0.2, -0.95),
         ...[-1, 1].map((s) => at(box(0.1, CH - 0.55, 1.7, { bare: "all", grain: "z" }, 0.03), s * (CW / 2 - 0.2), -0.1, -0.95)),
         at(box(CW - 0.4, 0.05, 1.0, { paint: "tomato", felt: true }, 0.02), 0, -CH / 2 + 0.27, -0.65),
@@ -71,6 +72,23 @@ export function drawers(b: Bench): Machine {
     face.position.set(0, 0.68, 0.04);
     face.receiveShadow = true;
     card.add(face);
+    // what is in it, painted on the front
+    const label = drawn(b.s.stage, 384, 128, (c, w, h) => {
+      c.clearRect(0, 0, w, h);
+      c.fillStyle = ["cream", "sky", "pink"].includes(PAINTS[i]) ? PAINT.navy : PAINT.cream;
+      c.textAlign = "center";
+      c.textBaseline = "middle";
+      const name = b.s.shots["smaller-names"][i];
+      let size = 62;
+      do c.font = `700 ${size}px ${b.s.font}`;
+      while (c.measureText(name).width > w - 24 && (size -= 2) > 20);
+      c.fillText(name, w / 2, h / 2);
+    });
+    labels.push(label.texture);
+    const tag = new Mesh(new PlaneGeometry(1.98, 0.66), new MeshStandardMaterial({ map: label.texture, transparent: true, roughness: 0.6, envMapIntensity: 0.5 }));
+    tag.position.set(0, -0.27, 0.006);
+    tag.receiveShadow = true;
+    g.add(tag);
     const open = new Spring(0, 2.6, 0.55);
     b.press(g, chest, () => pick(i));
     return { g, card, mat, open, row, land: 0, off: 0, hand: null as boolean | null };
@@ -174,7 +192,11 @@ export function drawers(b: Bench): Machine {
         const o = a.open.x;
         a.g.position.z = front(a.row) + o * OUT + 0.06 * dip(t - a.land, 7, 20);
         const up = clamp((o - 0.62) / 0.38);
-        a.card.rotation.x = -1.45 + 1.3 * up * up;
+        a.card.rotation.x = -1.45 + 1.22 * up * up;
+        // and is lifted out, near enough to be seen
+        const big = easeInOut(clamp((o - 0.72) / 0.28));
+        a.card.scale.setScalar(1 + 1.15 * big);
+        a.card.position.z = -1.3 + 1.15 * big;
         // it comes up over the front as it stands
         a.card.position.y = -CH / 2 + 0.3 + 0.78 * up;
         a.card.visible = o > 0.3;
@@ -189,6 +211,6 @@ export function drawers(b: Bench): Machine {
       at_ = -1;
       all.forEach((a) => (a.hand = null));
     },
-    dispose: () => cards.forEach((t) => t?.dispose()),
+    dispose: () => [...cards, ...labels].forEach((t) => t?.dispose()),
   };
 }

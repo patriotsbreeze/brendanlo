@@ -39,6 +39,10 @@ export type Hole = {
   close: Vector3[];
   /** Instead of frame, on a phone. */
   tall?: Vector3[];
+  /** When a phone leaves only a strip for it. */
+  low?: Vector3[];
+  /** Framed like that or not: what stands behind would be in the words. */
+  strip?: (on: boolean) => void;
   /** How far round to look from on a wide screen, if not as the others. */
   yaw?: number;
   taps: Tap[];

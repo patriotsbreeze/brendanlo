@@ -14,7 +14,7 @@ export function makeMarbles(tier: Tier, sun: Vector3) {
   const swirlA = new Float32Array(MARBLES * 3);
   const swirlB = new Float32Array(MARBLES * 3);
   const sets: [string, string][] = [
-    ["#F03A22", "#FFF2DC"],
+    ["#FFA800", "#0E1C5C"], // the one that runs: nothing else is aqua
     ["#FFC21F", "#1C46E8"],
     ["#12A877", "#FFF2DC"],
     ["#FF7FA6", "#D81F3F"],
@@ -32,7 +32,7 @@ export function makeMarbles(tier: Tier, sun: Vector3) {
     uniforms: { floorColor: { value: new Color() }, sun: { value: sun.clone().normalize() } },
     vertexShader: /* glsl */ `
       attribute vec3 swirlA, swirlB;
-      varying vec3 vP, vE, vA, vB, vW; varying mat3 vM;
+      varying float vMain; varying vec3 vP, vE, vA, vB, vW; varying mat3 vM;
       void main(){
         mat4 m = modelMatrix * instanceMatrix;
         vec4 w = m * vec4(position, 1.);
@@ -40,12 +40,12 @@ export function makeMarbles(tier: Tier, sun: Vector3) {
         mat3 r = mat3(normalize(m[0].xyz), normalize(m[1].xyz), normalize(m[2].xyz));
         vM = r;
         vE = transpose(r) * normalize(w.xyz - cameraPosition);
-        vA = swirlA; vB = swirlB;
+        vA = swirlA; vB = swirlB; vMain = gl_InstanceID == 0 ? 1. : 0.;
         gl_Position = projectionMatrix * viewMatrix * w;
       }`,
     fragmentShader: /* glsl */ `
       uniform vec3 sun;
-      varying vec3 vP, vE, vA, vB, vW; varying mat3 vM;
+      varying float vMain; varying vec3 vP, vE, vA, vB, vW; varying mat3 vM;
       uniform vec3 floorColor;
       vec3 room(vec3 d){
         vec3 sky = mix(vec3(.80,.80,.80), vec3(1.05,1.03,.98), smoothstep(0.,.8,d.y));
@@ -64,26 +64,36 @@ export function makeMarbles(tier: Tier, sun: Vector3) {
         vec3 rd = refract(e, n, 1./1.5);
         float len = -2.*dot(n, rd);
         vec3 acc = vec3(0.); float a = 0.;
-        const int N = ${tier === "low" ? 14 : 26};
+        const int N = ${tier === "low" ? 18 : 40};
         float dt = len/float(N);
+        // each pixel starts a little further in, so thin vanes don't band
+        float jit = fract(52.9829*fract(dot(gl_FragCoord.xy, vec2(.06711,.00584))));
         for (int i=0;i<N;i++){
-          vec3 q = n + rd*(float(i)+.5)*dt;
+          vec3 q = n + rd*(float(i)+jit)*dt;
           float r = length(q.xz);
-          float tw = atan(q.z,q.x) + q.y*2.5;
+          float tw = atan(q.z,q.x) + q.y*3.4;
           float v = sin(1.5*tw);
           float vane = abs(v)*r*.66;
-          float th = .15*(1.-smoothstep(.55,.84,length(q)));
+          float th = .1*(1.-smoothstep(.44,.7,length(q)));
           float d = smoothstep(th, th*.35, vane) * step(.001, th);
           float k = floor(mod((tw+3.14159)/2.0944, 3.));
-          vec3 col = k<.5 ? vA : (k<1.5 ? vB : mix(vA, vec3(1.), .12));
+          vec3 col = k<.5 ? vA : (k<1.5 ? vB : mix(vec3(.93,.97,.94), vA, .08));
           float lit = .72 + .4*clamp(q.y*.5+.5,0.,1.);
-          float al = d*.8;
+          float al = 1. - exp(-d*dt*17.);
           acc += (1.-a)*al*col*lit; a += (1.-a)*al;
+        }
+        // a few bubbles caught in the glass
+        for (int i=0;i<4;i++){
+          float k = float(i);
+          vec3 b = vec3(sin(k*2.4)*.5, cos(k*1.7)*.45, sin(k*4.1+1.)*.5);
+          vec3 w = b - n;
+          float off = length(w - rd*dot(w,rd));
+          acc += smoothstep(.055,.03,off)*.55*(1.-a*.6);
         }
         vec3 ex = normalize(n + rd*len);
         vec3 outd = refract(rd, -ex, 1.5);
         if (dot(outd,outd) < .01) outd = reflect(rd, -ex);
-        vec3 through = room(vM*outd) * vec3(.90,.98,.99);
+        vec3 through = room(vM*outd) * mix(vec3(.90,.98,.99), vec3(.42,.84,.92), vMain);
         through = min(through, vec3(1.25));
         // glass is darker toward its rim, where the way through is long and bent
         float f = 1. + dot(n, e);
@@ -111,6 +121,7 @@ export function makeMarbles(tier: Tier, sun: Vector3) {
   const s = new Vector3();
   return {
     mesh,
+    sun: mat.uniforms.sun.value as Vector3,
     floor: mat.uniforms.floorColor.value as Color,
     set(i: number, p: Vector3, q: Quaternion, scale = 1) {
       mesh.setMatrixAt(i, m.compose(p, q, scale === 1 ? one : s.setScalar(Math.max(scale, 1e-4))));

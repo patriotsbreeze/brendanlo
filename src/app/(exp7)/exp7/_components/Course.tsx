@@ -6,7 +6,7 @@ import { useWorld } from "../../../_worlds/kit/useWorld";
 import type { Told, View } from "../_scene";
 import Card, { type Score } from "./Card";
 import s from "./course.module.css";
-import { THEME } from "./theme";
+import { COAT, THEME } from "./theme";
 
 /* The page and the game are one: the address says where you are, so every
  * control is a link, Back works, and any place can be sent to somebody.
@@ -65,6 +65,8 @@ export default function Course({ data, stories, opening, intro, takes, smaller }
   const { view, item } = read(live ? hash : "", takes.length);
   const [scores, setScores] = useState<Record<string, Score>>({});
   const [played, setPlayed] = useState(false);
+  /** Whether the last thing they used was the keyboard: how to putt is told for that. */
+  const [keyed, setKeyed] = useState(false);
   const [said, setSaid] = useState("");
   const [sound, setSound] = useState(false);
   const [opened, setOpened] = useState(false);
@@ -103,6 +105,19 @@ export default function Course({ data, stories, opening, intro, takes, smaller }
     if (!live) return;
     world.current?.go(read(place, takes.length).view);
   }, [live, place, takes.length, world]);
+
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      if (!["Shift", "Control", "Alt", "Meta", "Escape"].includes(e.key)) setKeyed(true);
+    };
+    const hand = () => setKeyed(false);
+    addEventListener("keydown", key, true);
+    addEventListener("pointerdown", hand, true);
+    return () => {
+      removeEventListener("keydown", key, true);
+      removeEventListener("pointerdown", hand, true);
+    };
+  }, []);
 
   // what happens on the grass
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -155,7 +170,9 @@ export default function Course({ data, stories, opening, intro, takes, smaller }
         target.focus({ preventScroll: true });
       }
     } else if (hole) putt.current?.focus({ preventScroll: true });
-  }, [live, place, open, item, hole]);
+    // a sign, or the stand: the next Tab is its own buttons
+    else el.querySelector<HTMLElement>("n" in view ? `#take-${view.n + 1}` : "[data-club]")?.focus({ preventScroll: true });
+  }, [live, place, open, item, hole, view]);
 
   // keys, and the wheel for people who scroll
   useEffect(() => {
@@ -222,6 +239,8 @@ export default function Course({ data, stories, opening, intro, takes, smaller }
       data-open={open || undefined}
       data-golf={data}
       data-played={played || undefined}
+      data-coat={COAT[hole ?? key] ?? "pink"}
+      data-keyed={keyed || undefined}
     >
       <canvas ref={canvas} aria-hidden="true" className={s.canvas} />
       <div className={s.first}>
@@ -266,7 +285,7 @@ export default function Course({ data, stories, opening, intro, takes, smaller }
             className={s.putt}
             hidden={!hole || open}
             aria-describedby="putt-how"
-            onFocus={(e) => e.currentTarget.matches(":focus-visible") && world.current?.game.keys(true)}
+            onFocus={() => keyed && world.current?.game.keys(true)}
             onBlur={() => world.current?.game.keys(false)}
           >
             Putt
@@ -276,7 +295,7 @@ export default function Course({ data, stories, opening, intro, takes, smaller }
           </p>
           {!played && (
             <p className={`${s.hint} hint-by-ball`} aria-hidden="true">
-              Drag back, let go
+              {keyed && !matchMedia("(hover: none)").matches ? "Arrows aim, hold space" : "Drag back, let go"}
             </p>
           )}
           <p role="status" className={s.said}>
@@ -321,7 +340,7 @@ export default function Course({ data, stories, opening, intro, takes, smaller }
         <h2>My takes</h2>
         <ol>
           {takes.map((t, i) => (
-            <li key={t.text} id={`take-${i + 1}`} data-on={"n" in view && view.n === i} inert={live && !("n" in view && view.n === i)}>
+            <li key={t.text} id={`take-${i + 1}`} tabIndex={live ? -1 : undefined} data-on={"n" in view && view.n === i} inert={live && !("n" in view && view.n === i)}>
               {t.body}
             </li>
           ))}
@@ -340,7 +359,7 @@ export default function Course({ data, stories, opening, intro, takes, smaller }
       </section>
 
       {live && (
-        <section className={s.club} inert={key !== "club" || open} aria-label="Smaller things">
+        <section className={s.club} data-club tabIndex={-1} inert={key !== "club" || open} aria-label="Smaller things">
           <div className={s.name}>
             <p className={s.big}>Smaller things</p>
             <p className={s.one}>Pick a postcard.</p>

@@ -51,6 +51,8 @@
   display: grid;
   grid-template-columns: repeat(var(--n), 1fr);
   margin: 0;
+  /* cut out with a margin of the field, for when the big ribbon is behind it */
+  filter: drop-shadow(2px 0 0 var(--field)) drop-shadow(-2px 0 0 var(--field)) drop-shadow(0 2px 0 var(--field)) drop-shadow(0 -2px 0 var(--field));
 }
 .mini a {
   position: relative;
@@ -108,6 +110,9 @@
   margin-left: -0.65rem;
   border: 0.22rem solid var(--ink);
   border-radius: 0.3rem;
+  box-shadow:
+    0 0 0 2px var(--field),
+    inset 0 0 0 2px var(--field);
   pointer-events: none;
 }
 @media (max-width: 767px), (max-aspect-ratio: 4/5) {

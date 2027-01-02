@@ -55,9 +55,11 @@ const face = mirror((x, y, z) => {
 });
 const FOOT = -0.42;
 const body = (x: number, y: number, z: number) => {
-  let d = join(trunk(x, y, z), neck(x, y, z), 0.05);
-  d = join(d, collar(x, y, z), 0.022);
-  d = join(d, face(x, y, z), 0.022);
+  // (the head and the chest are too far apart to shape each other: leaving out
+  // the one that isn't near halves the work)
+  let d = y > 0.38 ? neck(x, y, z) : join(trunk(x, y, z), neck(x, y, z), 0.05);
+  if (y < 0.3) d = join(d, collar(x, y, z), 0.022);
+  if (y > 0.28) d = join(d, face(x, y, z), 0.022);
   // cut flat at the waist and the arms, as training torsos are
   d = both(d, FOOT - y, 0.012);
   const ax = Math.abs(x);
@@ -96,10 +98,10 @@ export function torso(coarse: boolean) {
     return x;
   };
   const parts = [
-    part(mold(body, [-0.31, -0.45, -0.17], [0.31, 0.36, 0.17], k * 1.35), "#b9744c", 0.16),
+    part(mold(body, [-0.31, -0.45, -0.17], [0.31, 0.36, 0.17], k * 1.7), "#b9744c", 0.16),
     part(mold(body, [-0.11, 0.345, -0.13], [0.11, 0.62, 0.14], k * 0.62), "#b9744c", 0.16),
     part(mold(hair, [-0.12, 0.39, -0.15], [0.12, 0.64, 0.12], k * 0.8), "#38242c", 0.2),
-    part(mold(shirt, [-0.33, -0.45, -0.19], [0.33, 0.33, 0.19], k * 1.35), "#2f9a94", 0.06),
+    part(mold(shirt, [-0.33, -0.45, -0.19], [0.33, 0.33, 0.19], k * 1.7), "#2f9a94", 0.06),
   ];
   return { group: g, material: m, parts };
 }

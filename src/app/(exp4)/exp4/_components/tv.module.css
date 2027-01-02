@@ -91,6 +91,13 @@
   transform: translateY(var(--peek));
 }
 
+/* Chrome skips the part of the canvas that an opaque box covers, and on a
+ * narrow window it skips the same strip at the top too, which left a dark band
+ * over the picture. A box that is not quite opaque is not counted. */
+.tv[data-world="live"] > section {
+  opacity: 0.999;
+}
+
 /* On a channel the picture has the whole window, and the remote lies along
  * the bottom of it. */
 .tv[data-world="live"]:not([data-on="0"]) .head {

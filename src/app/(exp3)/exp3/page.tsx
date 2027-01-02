@@ -35,12 +35,14 @@ export default function Page() {
   return (
     <Block pack={pack} stops={stops}>
       <section id="start" data-stop="start" className={s.start}>
-        <div className={s.intro}>
-          <p>{ME.intro}</p>
-          <Links links={ME.links} className={s.tags} />
-          <a href="#vizweight" className={s.go}>
-            Start walking
-          </a>
+        <div className={s.front}>
+          <div className={s.intro}>
+            <p>{ME.intro}</p>
+            <Links links={ME.links} className={s.tags} />
+            <a href="#vizweight" className={s.go}>
+              Start walking
+            </a>
+          </div>
         </div>
       </section>
 

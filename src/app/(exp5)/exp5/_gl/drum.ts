@@ -11,7 +11,7 @@ export function drum(b: Bench, x: number, z: number, shell: Paint, spot: Paint) 
   const H = 0.95;
   const geos: Geo[] = [
     turned([[0, 0], [R * 0.93, 0], [R, 0.1], [R, H - 0.22], [R * 0.95, H - 0.16]], { paint: shell, bare: (n) => n.y < -0.5 }, { seg: 48 }),
-    turned([[R * 0.9, H - 0.3], [R * 1.06, H - 0.3], [R * 1.06, H - 0.02], [R * 0.93, H + 0.04]], { bare: "all", grain: "y" }, { seg: 48 }),
+    turned([[R * 0.9, H - 0.3], [R * 1.06, H - 0.3], [R * 1.06, H - 0.02], [R * 0.96, H + 0.05], [R * 0.96, H - 0.2]], { bare: "all", grain: "y" }, { seg: 48 }),
     at(turned([[R * 1.0, 0.04], [R * 1.06, 0.04], [R * 1.06, 0.2], [R * 1.0, 0.2]], { bare: "all", grain: "y" }, { seg: 48 }), 0, 0, 0),
   ];
   for (let i = 0; i < 12; i++) {
@@ -21,7 +21,7 @@ export function drum(b: Bench, x: number, z: number, shell: Paint, spot: Paint) 
   const part = b.part(geos, { x, z, h: H + 0.3, late: 0.1, role: "drum", tap: () => poke() });
   const skin = b.piece(
     [
-      turned([[R * 0.95, -0.1], [R * 0.95, 0], [0, 0]], { paint: "cream" }, { seg: 48, ease: 0.03 }),
+      turned([[R * 1.0, -0.12], [R * 1.0, 0], [0, 0]], { paint: "cream" }, { seg: 48, ease: 0.03 }),
       turned([[0.62, -0.02], [0.62, 0.014], [0, 0.014]], { paint: spot }, { seg: 40, ease: 0 }),
     ],
     part.body,

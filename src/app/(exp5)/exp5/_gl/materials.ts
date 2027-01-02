@@ -28,11 +28,20 @@ float n3(vec3 p){
              mix(mix(h13(i+vec3(0,0,1)),h13(i+vec3(1,0,1)),f.x),mix(h13(i+vec3(0,1,1)),h13(i+vec3(1,1,1)),f.x),f.y),f.z);
 }`;
 
+// At a round edge the blended normal can point away from the eye, and that
+// pixel would be lit as black: turn it just back into view.
+const FACING = /* glsl */ `{
+  vec3 vd = normalize(vViewPosition);
+  float nd = dot(normal, vd);
+  if (nd < .04) normal = normalize(normal + vd*(.04-nd));
+  nonPerturbedNormal = normal;
+}`;
+
 export function toyMaterial(tier: Tier) {
   const m =
     tier === "low"
       ? new MeshStandardMaterial({ vertexColors: true, roughness: 0.38 })
-      : new MeshPhysicalMaterial({ vertexColors: true, roughness: 0.5, clearcoat: 1, clearcoatRoughness: 0.16 });
+      : new MeshPhysicalMaterial({ vertexColors: true, roughness: 0.5, clearcoat: 1, clearcoatRoughness: 0.08 });
   m.envMapIntensity = 0.8;
   m.onBeforeCompile = (s) => {
     s.vertexShader = s.vertexShader
@@ -71,12 +80,19 @@ export function toyMaterial(tier: Tier) {
         }`,
       )
       .replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, .72, bareW); roughnessFactor = mix(roughnessFactor, 1., feltW);")
+      .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>\n${FACING}`)
       .replace("#include <lights_physical_fragment>", `#include <lights_physical_fragment>\n${tier === "low" ? "" : "material.clearcoat *= (1.-feltW)*(1.-.8*bareW);"}`);
   };
   return m;
 }
 
-export const brassMaterial = () => new MeshStandardMaterial({ color: new Color("#F2B64A"), metalness: 0.82, roughness: 0.3, envMapIntensity: 1.9 });
+export function brassMaterial() {
+  const m = new MeshStandardMaterial({ color: new Color("#F2B64A"), metalness: 0.78, roughness: 0.3, envMapIntensity: 2.6 });
+  m.onBeforeCompile = (s) => {
+    s.fragmentShader = s.fragmentShader.replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>\n${FACING}`);
+  };
+  return m;
+}
 
 /** What the lacquer sees: a bright room with one tall window at the left. */
 export function studio(renderer: WebGLRenderer) {
@@ -88,8 +104,8 @@ export function studio(renderer: WebGLRenderer) {
       vertexShader: "varying vec3 p; void main(){ p=normalize(position); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }",
       fragmentShader: `varying vec3 p; void main(){
         float y=normalize(p).y;
-        vec3 c=mix(vec3(.62,.60,.58),vec3(1.05,1.03,1.),smoothstep(-.1,.9,y));
-        c=mix(c,vec3(.42,.36,.32),smoothstep(0.02,-.25,y));
+        vec3 c=mix(vec3(.30,.285,.265),vec3(.34,.36,.40),smoothstep(-.1,.9,y));
+        c=mix(c,vec3(.30,.25,.21),smoothstep(0.02,-.25,y));
         gl_FragColor=vec4(c,1.); }`,
     }),
   );
@@ -101,8 +117,8 @@ export function studio(renderer: WebGLRenderer) {
   for (let i = 0; i < 2; i++)
     for (let k = 0; k < 3; k++) {
       const p = new Mesh(g, pane);
-      p.scale.set(3.6, 3, 1);
-      p.position.set(-14 + i * 4, 6 + k * 3.5, 13 - i * 2.4);
+      p.scale.set(4.4, 3.3, 1);
+      p.position.set(-15 + i * 4.1, 5 + k * 3.7, 11 + i * 2.6);
       p.lookAt(0, 2, 0);
       s.add(p);
     }

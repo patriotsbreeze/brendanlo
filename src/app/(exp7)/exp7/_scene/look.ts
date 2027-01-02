@@ -40,6 +40,9 @@ export const C = {
   leafLight: "#4fb05a",
 } as const;
 
+/** What shade looks like on the plaza's color of the moment. */
+export const shadeOn = { value: new Color("#7d1440") };
+
 /** Shared by everything that sways. */
 export const wind = { value: 0 };
 
@@ -103,6 +106,11 @@ export function makeLook(stage: Stage) {
   const glow = new MeshBasicMaterial({ vertexColors: true, toneMapped: false });
   /** Painted-on shade where things meet the ground: color with alpha. */
   const shade = new MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  // the shade on the plaza is the red one; on the grass it's green and stays so
+  shade.onBeforeCompile = (s) => {
+    s.uniforms.uShade = shadeOn;
+    s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nuniform vec3 uShade;").replace("#include <color_fragment>", "#include <color_fragment>\nif (vColor.r > vColor.g) diffuseColor.rgb = uShade;");
+  };
   /** Cloth on a pole: free toward +x. */
   const cloth = new MeshStandardMaterial({ vertexColors: true, roughness: 0.8, side: DoubleSide });
   cloth.onBeforeCompile = sway("transformed.z += sin(uWind * 5.0 - position.x * 5.5) * position.x * 0.2; transformed.y += sin(uWind * 4.0 - position.x * 4.0) * position.x * 0.06;");

@@ -82,7 +82,7 @@ export async function create(env: WorldEnv, data: Data, tell: Tell) {
   if (env.reduced || scrolled() > 0.3) opening.skip();
   let told: StopId | null | undefined;
   let inked = "";
-  let gone = false; // off the end, among the ordinary page
+  let gone = false; // at the end, where the ordinary page comes up
   const look = { x: 0, y: 0, tx: 0, ty: 0 };
   let flick = 0; // screens of scroll a second
   let jump: { from: number; to: number; t: number; d: number } | null = null;
@@ -139,6 +139,7 @@ export async function create(env: WorldEnv, data: Data, tell: Tell) {
     const reach = (vwNow() * 0.5 * (FAR + 9)) / FAR + 4.4;
     wall.u.uEdge.value = w.wipe > 0 ? reach - w.wipe * reach * 2 : 999;
     field.set(w.wipe > 0.5 ? B.field : A.field);
+    wall.u.uCalm.value = clamp(sheets.open.x);
     if (light.target) light.draw(renderer);
 
     look.x = damp(look.x, look.tx, 4, dt);
@@ -146,7 +147,9 @@ export async function create(env: WorldEnv, data: Data, tell: Tell) {
     if (Math.abs(look.x - look.tx) + Math.abs(look.y - look.ty) > 0.002) moving = true;
     // past the end of the road the page is an ordinary one, and the ribbon scrolls away with it
     const past = Math.max(0, scrolled() - road.length) * 10;
-    if (past > 2 !== gone) env.root.toggleAttribute("data-past", (gone = past > 2));
+    // and the little ribbon makes way for it a moment before
+    const foot = scrolled() > road.length - 0.25;
+    if (foot !== gone) env.root.toggleAttribute("data-past", (gone = foot));
     camera.position.set(look.x * 0.9, look.y * 0.55 - past, FAR);
     camera.lookAt(0, -past, 0);
 

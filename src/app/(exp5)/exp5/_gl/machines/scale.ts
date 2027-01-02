@@ -173,7 +173,9 @@ export function scale(b: Bench): Machine {
     const f = fruit[n];
     return f.hand ? f.hand === "plate" : now >= f.land - 0.1 && now < f.eaten;
   };
-  const say = () => b.say({ apple: here("apple"), banana: here("banana") });
+  /** Still in its spoon, on the plate, or eaten. */
+  const where = (n: Name) => (here(n) ? "plate" : !fruit[n].hand && now < fruit[n].eaten ? "waiting" : "eaten");
+  const say = () => b.say({ apple: where("apple"), banana: where("banana") });
   let now = 0;
   let own = -1;
   const hold = new Plane();
@@ -306,7 +308,10 @@ export function scale(b: Bench): Machine {
       // the phone says what the app would by now
       const both = here("apple") && here("banana");
       const none = !here("apple") && !here("banana");
-      const want = hands ? (both ? 2 : none ? 3 : 1) : t < fruit.apple.land ? 0 : t < fruit.banana.land ? 1 : t < fruit.banana.eaten ? 2 : 3;
+      const should = PLATE + (here("apple") ? FRUIT.apple : 0) + (here("banana") ? FRUIT.banana : 0);
+      const waiting = where("apple") === "waiting" || where("banana") === "waiting";
+      // it weighs while the needle moves; the photo is up the rest of the time
+      const want = !waiting && none ? 3 : waiting ? 0 : Math.abs(grams - should) > 4 ? 2 : both ? 0 : 1;
       if (want !== own) {
         own = want;
         phone.show(want);

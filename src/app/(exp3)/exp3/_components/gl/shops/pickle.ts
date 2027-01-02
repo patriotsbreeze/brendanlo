@@ -465,7 +465,7 @@ export async function pickle(o: Tools): Promise<Shop> {
   let wave = 0;
   return {
     id: "pickle-ai",
-    stop: { id: "pickle-ai", at: [7 + 1.4, 1.75, -35.1], w: 7.9, h: 4.15, yaw: -84, pitch: 3, slim: { at: [7 + 1.6, 1.3, -37.1], w: 4.4, h: 3.3, yaw: -86, pitch: 4 } },
+    stop: { id: "pickle-ai", at: [7 + 1.4, 1.75, -35.1], w: 7.9, h: 4.15, yaw: -84, pitch: 3, slim: { at: [7 + 1.6, 1.05, -37.1], w: 4.4, h: 3.3, yaw: -86, pitch: 4 } },
     hits: [target(me, 1.3, 1.95, 1.1, [0.1, 0.95, 0.05], "you"), target(her, 1.2, 1.9, 1, [0.1, 0.95, 0], "them")],
     tap(key) {
       if (key === "you") {

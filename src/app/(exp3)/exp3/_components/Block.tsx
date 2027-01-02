@@ -118,7 +118,7 @@ export default function Block({ pack, stops, children }: { pack: Pack; stops: { 
           <h1 className={s.name}>{pack.name}</h1>
           <Nav
             stops={stops}
-            here={here}
+            here={state === "flat" ? undefined : here}
             live={live}
             sound={sound}
             onSound={() => {

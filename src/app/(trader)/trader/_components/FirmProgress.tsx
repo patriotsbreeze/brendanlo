@@ -1,12 +1,11 @@
 "use client";
 
-import { useEffect } from "react";
 import { share } from "../_lib/attempts";
 import type { DrillSpec } from "../_lib/drills";
 import { useTrader } from "./TraderProvider";
 import { TLink } from "./TLink";
 import { IntentLink } from "../firms/IntentLink";
-import { warmOn, warmWhenIdle } from "./run/load";
+import { warmOn } from "./run/load";
 
 const pct = (n: number) => `${Math.round(n * 100)}%`;
 
@@ -14,7 +13,6 @@ const pct = (n: number) => `${Math.round(n * 100)}%`;
  * the score that is strong on the real test. */
 export function FirmProgress({ drills }: { drills: readonly DrillSpec[] }) {
   const { attempts, status } = useTrader();
-  useEffect(warmWhenIdle, []);
   if (drills.length === 0) return null;
   return (
     <table className="table firmRows">

@@ -51,7 +51,7 @@ export function clockwork(root: HTMLElement, stops: Stop[], narrow: boolean) {
     const next = boxes[i + 1];
     if (i === 0) {
       put(0, s.play[0]);
-      put(vh * 0.12, s.play[1]);
+      put(vh * (narrow ? 0.5 : 0.95), s.play[1]);
     } else {
       put(b.arrive, s.enter + s.play[0]);
       if (s.beats) b.items.forEach((x, n) => x > b.arrive && x < b.leave && s.beats![n] !== undefined && put(x, s.enter + s.beats![n]));
@@ -60,9 +60,10 @@ export function clockwork(root: HTMLElement, stops: Stop[], narrow: boolean) {
     }
     at[s.id] = i ? Math.min(max, b.arrive + (b.leave - b.arrive) * (s.beats ? 0.005 : narrow ? 0.02 : 0.35)) : 0;
     if (next) {
-      const gone = i ? b.leave + b.rest + b.h : vh * 0.7;
+      const gone = i ? b.leave + b.rest + b.h : vh * (narrow ? 0.55 : 1);
       const come = next.arrive - (vh - next.rest);
-      const x = gone + (come - gone) * 0.4;
+      // early, so the color is past the words' place before the next ones rise
+      const x = gone + (come - gone) * 0.15;
       put(Math.min(Math.max(x, xs[xs.length - 1] + vh * 0.2), next.arrive - vh * 0.5), s.drum);
     }
   });

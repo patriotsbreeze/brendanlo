@@ -28,11 +28,11 @@ export const CARD = {
 };
 
 /** The middle has to fit the narrow slice a phone shows of a 4:3 picture. */
-export const midScale = (aspect: number) => (aspect < 0.75 ? 0.5 : aspect < 1.15 ? 0.74 : 1);
+export const midScale = (aspect: number) => (aspect < 0.75 ? 0.46 : aspect < 1.15 ? 0.74 : 1);
 
 export const LINES = [
-  { path: BRENDAN.d, w: BRENDAN.w, y: 575, size: 0.226 },
-  { path: LO.d, w: LO.w, y: 800, size: 0.3 },
+  { path: BRENDAN.d, w: BRENDAN.w, y: 550, size: 0.226 },
+  { path: LO.d, w: LO.w, y: 824, size: 0.3 },
 ];
 
 export const wedge = (r: number, deg: number) => {

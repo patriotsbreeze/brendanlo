@@ -70,7 +70,9 @@ export default function Box({ ch, name, children }: { ch: number; name: string; 
       const css = getComputedStyle(el);
       const big = css.getPropertyValue("--big").trim() || "sans-serif";
       const txt = css.getPropertyValue("--text").trim() || "sans-serif";
-      const [{ makeShow }] = await Promise.all([import("../_shows/index"), document.fonts.load(`48px ${big}`), document.fonts.load(`700 20px ${txt}`)]);
+      // a font that does not come is no reason not to play
+      const fonts = Promise.allSettled([document.fonts.load(`48px ${big}`), document.fonts.load(`700 20px ${txt}`)]);
+      const [{ makeShow }] = await Promise.all([import("../_shows/index"), fonts]);
       if (!alive) return;
       const ctx: Ctx = { fonts: { big, text: txt }, pics: {}, sfx: { knock() {}, puff() {} }, still: reduced, takes, small };
       const mine = Object.entries(pics).filter(([key]) => key.startsWith({ 1: "viz", 3: "health", 4: "pickle", 5: "resource", 8: "small" }[ch] ?? "none"));

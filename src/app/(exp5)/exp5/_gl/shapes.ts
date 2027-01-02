@@ -151,7 +151,15 @@ export function sawn(outline: Pt[], d: number, c: Cover = {}, o: { holes?: Pt[][
   e.translate(0, 0, -(d - 2 * b) / 2);
   e.deleteAttribute("uv");
   e.clearGroups();
-  return dress(toCreasedNormals(e, 0.5), c);
+  const g = toCreasedNormals(e, 0.5);
+  // the two flat faces stay flat right up to the rounded edge
+  const pos = g.attributes.position;
+  const nor = g.attributes.normal;
+  for (let i = 0; i < pos.count; i += 3) {
+    const z = pos.getZ(i);
+    if (Math.abs(z - pos.getZ(i + 1)) + Math.abs(z - pos.getZ(i + 2)) < 1e-5) for (let k = 0; k < 3; k++) nor.setXYZ(i + k, 0, 0, Math.sign(z));
+  }
+  return dress(g, c);
 }
 
 export const wire = (points: Vector3[] | Curve<Vector3>, r = 0.05, seg = 60, closed = false): Geo =>

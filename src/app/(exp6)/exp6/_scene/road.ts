@@ -78,8 +78,9 @@ export function makeRoad(stops: Stop[]) {
     stops,
     length,
     at,
-    /** Where to scroll to see a stop at its best. */
-    rest: (i: number) => (i === 0 ? 0 : starts[i] + stops[i].hold / 2),
+    /** Where to scroll to see a stop at its best. The last one has the foot of
+     * the page coming up under it. */
+    rest: (i: number) => (i === 0 ? 0 : i === last ? length - 0.05 : starts[i] + stops[i].hold / 2),
     /** The same place counted in stops: 2.5 is half way from the third to the fourth. */
     along(y: number) {
       let i = last;

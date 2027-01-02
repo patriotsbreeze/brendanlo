@@ -442,7 +442,7 @@ export function sidewalk(c: Ctx, auto: boolean): Show {
           g.lineTo(cx, cy - sy * L);
           g.stroke();
         }
-        if (f.full) hint(g, b.x + b.w / 2, b.y + b.h * 0.86, b.w * 0.09, clock, "#ffd36a");
+        if (f.full) hint(g, b.x + b.w / 2, b.y + b.h * 0.925, b.w * 0.075, clock, "#ffd36a");
       } else if (fly < 1.1 && !c.still) {
         ITEMS.forEach((it, i) => {
           const m = ease((fly - i * 0.12) / 0.5);

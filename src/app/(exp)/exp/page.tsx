@@ -38,17 +38,11 @@ const STATUS_LABELS = {
   cart: ", one of the app’s made-up sample carts.",
 };
 
+// A plain link even to this site's own pages: every one of them has another root
+// layout, so it is a full page load either way (route-groups.md), and <Link> would
+// fetch the page's data first and throw it away.
 function A({ l }: { l: L }) {
-  // no prefetch: most go to another root layout (a full page load anyway,
-  // route-groups.md), and the warm-up only left "preloaded but not used"
-  // warnings (round-5 review F9)
-  return l.href.startsWith("/") ? (
-    <Link href={l.href} prefetch={false}>
-      {l.label}
-    </Link>
-  ) : (
-    <a href={l.href}>{l.label}</a>
-  );
+  return <a href={l.href}>{l.label}</a>;
 }
 
 /* One real commit under each tier-1 stage (spec-final 3.6.3), from
@@ -288,8 +282,8 @@ export default function ExpPage() {
               sus ’26, eagle scout, 2nd @ nyc hackathon, 1x journal of cell biology paper.
             </p>
             <nav aria-label="me elsewhere" className={s.headLinks}>
-              {/* prefetched, unlike A's links: it shares this root layout, so
-                  the click opens it at once */}
+              {/* <Link>, unlike A: it shares this root layout, so it is
+                  fetched ahead and the click opens it at once */}
               <Link href="/exp/resume">resume</Link>
               <a href="https://github.com/patriotsbreeze">github</a>
               <a href="https://www.linkedin.com/in/brendan-lo-8b0b80247/">linkedin</a>
@@ -366,14 +360,10 @@ export default function ExpPage() {
       <footer className={s.footer}>
         <p>
           other versions:{" "}
-          <Link href="/" prefetch={false}>
-            brendanlo.dev
-          </Link>{" "}
-          and{" "}
-          <Link href="/experimental" prefetch={false}>
-            /experimental
-          </Link>
-          .
+          {/* other root layouts: see A */}
+          {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
+          <a href="/">brendanlo.dev</a> and{" "}
+          <a href="/experimental">/experimental</a>.
         </p>
         <p>
           i enjoy going to hackathons (esp b/c free things + prizes). i also rank restaurants on{" "}

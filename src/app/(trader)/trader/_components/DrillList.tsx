@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useMemo } from "react";
+import { useMemo } from "react";
 import { share, type Attempt } from "../_lib/attempts";
 import type { DrillSpec } from "../_lib/drills";
-import { warmOn, warmWhenIdle } from "./run/load";
+import { warmOn } from "./run/load";
 import { TLink } from "./TLink";
 import { useTrader } from "./TraderProvider";
 
@@ -55,7 +55,6 @@ export function DrillList({ drills, compact = false }: { drills: readonly DrillS
   const { status, attempts } = useTrader();
   const mine = useMemo(() => byDrill(attempts), [attempts]);
   const ready = status !== "loading";
-  useEffect(warmWhenIdle, []);
   // Not loaded is not the same as never tried, so neither is claimed.
   const failed = status === "error";
 

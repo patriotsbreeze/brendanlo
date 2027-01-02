@@ -29,6 +29,9 @@ export const STOPS = [
 ] as const;
 export type StopId = (typeof STOPS)[number];
 
+/** Stops whose words stand at the right, so the marble crosses the window. */
+export const RIGHT: ReadonlySet<StopId> = new Set<StopId>(["sidewalk", "pickle-ai", "proteus", "smaller"]);
+
 /** ground, the words on it (4.5:1 or better), and its shadow: always a darker
  * version of the ground, never gray. */
 export type Look = { ground: string; ink: string; shade: string };

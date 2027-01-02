@@ -189,7 +189,7 @@ export function vizweight(kit: Kit): Hole {
   const phone = phoneSign(kit, kit.shots.vizweight ?? [], -1.5, -6.1, 0.42, 3.9, C.yellow);
   shades.pool(-1.5, -6.1, 0.8, 0.6, "#7d1440", 0.7);
   const trees = [
-    { x: -3.7, z: -3.2, h: 3.9, turn: 1 },
+    { x: -4.5, z: -2.9, h: 3.8, turn: 1 },
     { x: 5.2, z: -5.4, h: 4.2, turn: 3 },
   ];
   for (const t of trees) shades.pool(t.x, t.z, 0.5, 0.5, "#7d1440", 0.65);

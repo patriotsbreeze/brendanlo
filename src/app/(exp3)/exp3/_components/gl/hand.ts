@@ -36,16 +36,22 @@ export function makeHand(stage: Stage, o: { reduced: boolean; shots: Partial<Rec
   const look = { x: 0, y: 0 };
   let dead = false;
 
+  /** Whose picture is on each. */
+  const on = new Map<Phone, StopId>();
   const dev = (id: StopId | null): Phone => (id && screens.get(id)?.wide ? tablet : phone);
   function put() {
     if (!shown) return;
     const s = screens.get(shown);
     if (!s) return;
     const d = dev(shown);
-    phone.group.visible = d === phone;
-    tablet.group.visible = d === tablet;
     const tex = shot >= 0 ? s.shots.get(shot) : (s.live ?? s.shots.get(0));
-    if (tex) d.setScreen(tex);
+    if (tex) {
+      d.setScreen(tex);
+      on.set(d, shown);
+    }
+    // out of sight while it still has the last shop's picture on it
+    phone.group.visible = d === phone && on.get(d) === shown;
+    tablet.group.visible = d === tablet && on.get(d) === shown;
   }
   async function fetchShot(id: StopId, n: number) {
     const s = screens.get(id);

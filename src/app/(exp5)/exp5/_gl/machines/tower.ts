@@ -88,13 +88,12 @@ export function tower(b: Bench): Machine {
   /* the wall */
   const wall = b.part(
     [
-      at(box(HALF * 2 + 0.5, TOP - LOW + 0.9, 0.24, { paint: "cream", bare: "none" }, 0.08), 0, (TOP + LOW) / 2 + 0.05, 0),
+      at(box(HALF * 2 + 0.5, TOP - LOW + 0.9, 0.24, { paint: "pink", bare: "none" }, 0.08), 0, (TOP + LOW) / 2 + 0.05, 0),
       ...[-1, 1].map((s) => at(box(0.26, TOP + 1.2, 1.3, { bare: "all", grain: "y" }, 0.09), s * (HALF + 0.13), (TOP + 1.2) / 2, 0.35)),
       at(box(HALF * 2 + 0.9, 0.24, 1.35, { paint: "tomato", bare: "x" }, 0.09), 0, TOP + 1.05, 0.35),
       ...pins.map(([x, y]) => at(rod(PIN, 1.0), x, y, 0.1, Math.PI / 2)),
       ...pins.map(([x, y]) => at(ball(PIN * 1.7, "brass", 12), x, y, 1.1)),
       ...[-1.5, -0.5, 0.5, 1.5].map((k) => at(box(0.12, 1.05, 0.95, { bare: "all", grain: "y" }, 0.05), k * STEP, LOW - 0.02, 0.58)),
-      ...[-1.6, 1.6].map((x) => at(turned([[0, 0], [0.8, 0], [0.8, 0.06], [0, 0.06]], { paint: x < 0 ? "cobalt" : "marigold" }, { seg: 40, ease: 0.02 }), x, x < 0 ? 5.6 : 4.4, 0.12, Math.PI / 2)),
     ],
     { x: cx, z: cz, h: 9, axis: "x" },
   );
@@ -152,8 +151,8 @@ export function tower(b: Bench): Machine {
       bin: -1,
       slot: 1.3,
       geos: [
-        face3(turned([[0.14, -0.3], [0.46, -0.3], [0.46, -0.2], [0.14, -0.2]], { paint: "pink" })),
-        face3(turned([[0.14, 0.2], [0.46, 0.2], [0.46, 0.3], [0.14, 0.3]], { paint: "pink" })),
+        face3(turned([[0.14, -0.3], [0.46, -0.3], [0.46, -0.2], [0.14, -0.2]], { paint: "marigold" })),
+        face3(turned([[0.14, 0.2], [0.46, 0.2], [0.46, 0.3], [0.14, 0.3]], { paint: "marigold" })),
         face3(turned(Array.from({ length: 23 }, (_, i) => [i % 2 ? 0.4 : 0.36, -0.2 + i * 0.018] as [number, number]), { paint: "jade" }, { ease: 0 })),
         face3(turned([[0.14, -0.3], [0.18, -0.3], [0.18, 0.32], [0.14, 0.32]], { paint: "tomato" })),
       ],
@@ -185,7 +184,7 @@ export function tower(b: Bench): Machine {
   const BASKET = 1.52 + SIZE * 0.92;
 
   const wide = screen(b, { shots: b.s.shots.resource, aspect: 1800 / 1260, w: 4.7, x: 4.75, z: 1, ry: -0.27, paint: "tomato", foot: "cobalt", lift: 1.7 });
-  const d = drum(b, 0.7, 5.6, "tomato", "marigold");
+  const d = drum(b, cx + 0.5, 6, "tomato", "marigold");
 
   /* the marble */
   const fx = cx;
@@ -196,7 +195,6 @@ export function tower(b: Bench): Machine {
   const inn = b.now;
   path.knock("funnel");
   path.carry(3.3, (u, o) => void swirl(-0.8 + (u * 9 + u * u * 6) * 2.2, 0.72 * (1 - u ** 2.6) + 0.02, o), 1);
-  const drop = b.now;
   const mine = find(0, R, 0, 0);
   const from = path.end.clone().sub(path.origin);
   path.carry(0.2, (u, o) => void o.set(from.x + (cx + mine.p[0] - from.x) * u, from.y + (TOP - from.y) * u * u, face), 0.3);
@@ -209,13 +207,13 @@ export function tower(b: Bench): Machine {
   }, 0.6);
   mine.hits.forEach((h) => path.knocks.push({ t: b.t0 + t1 + h, name: "pin", vel: 0.6, at: new Vector3() }));
   const e = path.end.clone().sub(path.origin);
-  const way = line([e.x, 1.95, face], [cx + 0.1, 1.84, face + 0.8], [cx + 0.7, 1.62, face + 2.2], [cx + 1.5, 1.34 + R * 0.5, face + 3.6]);
-  b.part([gutter(way, "cobalt", { n: 30 }), ...post(0.95, undefined, 0.15).map((g) => at(g, cx + 1.15, 0, face + 3)), ...post(1.15, undefined, 0.15).map((g) => at(g, cx + 0.05, 0, face + 0.3))], { h: 2.6, late: 0.08 });
+  const way = line([e.x, 1.95, face], [cx, 1.84, face + 0.8], [cx + 0.02, 1.62, face + 2.2], [cx + 0.12, 1.34 + R * 0.5, face + 3.6]);
+  b.part([gutter(way, "cobalt", { n: 30 }), ...post(0.95, undefined, 0.15).map((g) => at(g, cx + 0.08, 0, face + 3)), ...post(1.15, undefined, 0.15).map((g) => at(g, cx + 0.05, 0, face + 0.3))], { h: 2.6, late: 0.08 });
   b.railing(way, 0.5, 0.12, 6);
   path.hop(e.x, 1.95, face, 0.01);
   path.knock("wood");
   path.roll(way, { v: 0.8, max: 4 });
-  path.hop(0.7, d.top + R, 5.6, 0.7);
+  path.hop(cx + 0.5, d.top + R, 6, 0.7);
   const end = b.now;
   path.knock("drum");
   parts.forEach((p, i) => (p.go = inn + 0.25 + i * 0.75));
@@ -266,7 +264,7 @@ export function tower(b: Bench): Machine {
 
   return {
     bench: b,
-    best: drop + 0.1,
+    best: inn + 1.5,
     play: [inn, t1 + mine.n / HZ],
     feed: [cx, 9.4, face],
     views: b.s.narrow

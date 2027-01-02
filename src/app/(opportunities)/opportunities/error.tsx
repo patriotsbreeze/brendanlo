@@ -14,7 +14,9 @@ export default function TabError({ unstable_retry }: { error: Error; unstable_re
   const button = useRef<HTMLButtonElement>(null);
   // This may be an old failure the browser kept: ask once before saying so for good.
   useEffect(() => {
-    if (Date.now() - tried < 15_000) return;
+    // Having just been pressed, it was asked: once is enough, and another would take
+    // the button away again.
+    if (pressed || Date.now() - tried < 15_000) return;
     tried = Date.now();
     unstable_retry();
   }, [unstable_retry]);

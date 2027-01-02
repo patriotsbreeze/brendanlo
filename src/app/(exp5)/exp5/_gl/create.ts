@@ -7,9 +7,10 @@ import { font } from "../../../_worlds/kit/textures";
 import type { World, WorldEnv } from "../../../_worlds/kit/useWorld";
 import { bus } from "../_lib/bus";
 import { poster } from "../_lib/letters";
-import { LOOKS, STOPS, type StopId } from "../_lib/look";
+import { LOOKS, RIGHT, STOPS, type StopId } from "../_lib/look";
 import { veil } from "../_lib/veil";
 import { Bench, flood, nudge, reach, type Build, type Machine, type Shared, type Tap } from "./bench";
+import { contact } from "./contact";
 import { makeGround } from "./ground";
 import { Loose } from "./loose";
 import { machines } from "./machines";
@@ -35,8 +36,11 @@ export type Run = World & {
 };
 
 const NEXT = 19; // from one machine to the next, toward the viewer
-const SUN = new Vector3(-6.4, 7.4, 7.2).normalize();
-const OPEN = 2.5; // the poster tipping over, in seconds
+// the sun stands behind the words, so shadows run away from them
+const SUNS = [-7.8, 7.8].map((x) => new Vector3(x, 7.2, 4.4).normalize());
+const sunAt = (id: StopId) => SUNS[RIGHT.has(id) ? 1 : 0];
+const OPEN = 2; // the poster tipping over, in seconds
+const OFF = 1.45; // when in that time the marble is let go
 
 type Placed = { id: StopId; m: Machine; b: Bench; enter: number; drum: number; from: Vector3; /** how much faster its color must run to be everywhere before its words are read */ rush: number };
 
@@ -50,13 +54,13 @@ export async function create(env: WorldEnv): Promise<Run> {
   try {
     let t0 = performance.now();
     scene.environment = studio(renderer);
-    scene.environmentIntensity = 0.62;
+    scene.environmentIntensity = 0.6;
     const family = await font(root, "--jost", 700);
 
     mark("light", t0);
-    const ground = makeGround();
-    const marbles = makeMarbles(env.tier, SUN);
-    const sun = new DirectionalLight(new Color("#FFF2DD"), 3.1);
+    const ground = makeGround(NEXT, sunAt);
+    const marbles = makeMarbles(env.tier, SUNS[0]);
+    const sun = new DirectionalLight(new Color("#FFF0D8"), 3.6);
     sun.castShadow = renderer.shadowMap.enabled;
     sun.shadow.mapSize.setScalar(env.tier === "high" ? 2048 : 1024);
     sun.shadow.bias = -0.0004;
@@ -65,7 +69,7 @@ export async function create(env: WorldEnv): Promise<Run> {
     const box = sun.shadow.camera;
     box.near = 1;
     box.far = 70;
-    const hemi = new HemisphereLight(new Color("#FFFFFF"), new Color(), 0.85);
+    const hemi = new HemisphereLight(new Color("#FFEBCF"), new Color(), 0.78);
     const world = new Group();
     scene.add(ground.mesh, marbles.mesh, sun, sun.target, hemi, world);
 
@@ -98,14 +102,30 @@ export async function create(env: WorldEnv): Promise<Run> {
     placed.forEach((p, i) => {
       p.m.update(p.m.best, 0);
       p.b.outline = outline(p.b);
+      p.b.feet = contact(p.b);
+      if (narrow) {
+        const v = p.m.views;
+        const has = (k: number) => (!v[k].fit || v[k].fit!.includes("screen") ? 1 : 0);
+        p.b.room = (role, t) => {
+          // the drum comes up when the marble is about to need it, the screen
+          // on the way to its own shot
+          if (role === "drum") return clamp((t - p.m.play[1] + 0.3) / 0.35);
+          if (role === "machine") return 1;
+          let k = 0;
+          while (k < v.length - 1 && t >= v[k + 1].t) k++;
+          const n = Math.min(k + 1, v.length - 1);
+          const u = n === k ? 0 : clamp((t - v[k].t) / (v[n].t - v[k].t));
+          return has(k) === has(n) ? has(k) : has(n) ? clamp(u * 2.5 - 0.5) : clamp(1 - u * 2.5);
+        };
+      }
       if (i) {
         const was = placed[i - 1].b;
         const f = p.m.views[0];
         const hit = was.outline.drum;
         const by = (x: number, y: number, z: number) => p.from.clone().add(new Vector3(x, y, z));
-        keys.push({ t: p.enter + 0.03, az: keys[keys.length - 1].az * 0.6, el: 28, bench: was, at: [...hit, by(-4, 0, 0), by(4, 0, 0), by(0, 5, -1), by(0, 0, 2.5)] });
+        keys.push({ wide: i === 1 ? 1 : 0, t: p.enter + 0.03, az: keys[keys.length - 1].az * 0.6, el: 28, bench: was, at: [...hit, ...was.outline.machine, by(0, 0, 2.5)] });
         // then up and over with it, to meet the machine as it comes out of the floor
-        keys.push({ ...f, t: p.enter + 0.75, el: 30, bench: p.b, at: [...hit, ...p.b.outline.machine], zoom: narrow ? 0.95 : 0.9 });
+        keys.push({ ...f, t: p.enter + 0.85, el: 30, bench: p.b, at: [...hit, ...p.b.outline.machine, ...(narrow ? [] : p.b.outline.screen)], zoom: narrow ? 0.95 : 0.9 });
       }
       for (const v of p.m.views) keys.push({ ...v, t: v.t + p.enter, bench: p.b, wide: i ? 0 : 1 });
       // it holds still until the words have gone, then goes after the marble
@@ -119,8 +139,12 @@ export async function create(env: WorldEnv): Promise<Run> {
     let T = 0;
     let k = 0; // which machine the marble is in
     let rolling = false;
+    const light = SUNS[0].clone();
     let opened = reduced || env.root.dataset.skip !== undefined || window.scrollY > 40;
     let opening = 0;
+    /** On arrival the marble rolls to its arm by itself, and waits there. */
+    let lead = !opened;
+    let sky = false; // or it comes down from above first, when sent again
     let jump: { to: number; t: number; cut: boolean; from: StopId; x: number; z: number } | null = null;
     let shown: StopId | null = null;
     let rising = false;
@@ -148,7 +172,7 @@ export async function create(env: WorldEnv): Promise<Run> {
     };
 
     const paper = (() => {
-      const el = root.querySelector<SVGSVGElement>("[data-poster]");
+      const el = root.querySelector<SVGSVGElement>(`[data-poster="${narrow ? "narrow" : "wide"}"]`);
       const p = poster(narrow);
       return (): Pose | null => {
         const r = el?.getBoundingClientRect();
@@ -157,6 +181,15 @@ export async function create(env: WorldEnv): Promise<Run> {
       };
     })();
 
+    const blocks = [...root.querySelectorAll<HTMLElement>("[data-words]")];
+    let told: StopId | null | undefined;
+    /** Only one stop's words are to be seen: those on their own color, once
+     * the machine before has gone and theirs is beside them. */
+    const tell = (id: StopId | null) => {
+      if (told === id) return;
+      told = id;
+      blocks.forEach((w) => w.toggleAttribute("data-now", w.closest<HTMLElement>("[data-stop]")?.dataset.stop === id));
+    };
     const show = (id: StopId) => {
       if (shown === id) return;
       shown = id;
@@ -176,11 +209,16 @@ export async function create(env: WorldEnv): Promise<Run> {
       const now = at(T);
       if (now !== k) {
         placed[k].m.reset?.();
+        // loose marbles belong to the machine they were dropped on
+        loose.clear();
         k = now;
       }
       const p = placed[k];
       const t = T - p.enter;
-      const wave = jump?.cut ? flood(jump.t * 1.6) : p.b.drum ? flood(t * p.rush) : 999;
+      // and goes round with them, as the color runs out
+      light.copy(sunAt(k && !jump?.cut ? placed[k - 1].id : p.id)).lerp(sunAt(p.id), k && !jump?.cut ? easeInOut(clamp(t / 0.9)) : 1).normalize();
+      marbles.sun.copy(light);
+      const wave = jump?.cut ? flood(jump.t * 2.1) : p.b.drum ? flood(t * p.rush) : 999;
       const under = jump?.cut ? jump.from : k ? placed[k - 1].id : p.id;
       const cx = jump?.cut ? jump.x : p.from.x;
       const cz = jump?.cut ? jump.z : p.from.z;
@@ -193,7 +231,10 @@ export async function create(env: WorldEnv): Promise<Run> {
       scene.background = null;
       renderer.setClearColor(wave > 68 ? LOOKS[p.id].ground : LOOKS[under].ground);
       // the ink changes once the new color is under about half of the words
-      show(wave > 16 ? p.id : under);
+      // (after a jump they are all in place, so it waits for all of them)
+      const here = wave > (jump?.cut ? 58 : 16);
+      show(here ? p.id : under);
+      tell(!here ? under : jump || reduced || !k || t > Math.min(0.8, p.m.play[0]) ? p.id : null);
 
       placed.forEach((q, i) => {
         const tq = T - q.enter;
@@ -210,22 +251,18 @@ export async function create(env: WorldEnv): Promise<Run> {
       run.at(T, pos, rot);
       p.m.nudgeMarble?.(t, pos);
       let size = 1;
-      if (!opened) {
-        // it comes down onto the O as the letters land
-        const s = opening - 1.45;
-        const fall = 0.62;
-        const y = s < 0 ? 40 : s < fall ? 9 * (1 - (s / fall) ** 2) : 0.75 * Math.abs(Math.sin((s - fall) * 9)) * Math.exp(-(s - fall) * 6);
-        pos.y += y;
-      } else if (jump) size = jump.cut ? clamp((jump.t - 0.45) / 0.25) : clamp(1 - jump.t / 0.16);
+      if (!opened) pos.y += sky ? 9 * (1 - clamp((opening - 0.7) / 0.6) ** 2) : (p.m as Letters).hang;
+      else if (jump) size = jump.cut ? clamp((jump.t - 0.45) / 0.25) : clamp(1 - jump.t / 0.16);
       marbles.set(0, pos, rot, size);
       loose.balls.forEach((b, i) => marbles.set(i + 1, b.p, b.q, b.size));
       marbles.mesh.count = loose.balls.length + 1;
 
       // sunlight through the runner, where its shadow falls
       const u = ground.uniforms;
-      const down = pos.y / SUN.y;
-      (u.glint.value as Vector3).set(pos.x - SUN.x * down, pos.z - SUN.z * down, size * clamp(1.3 - pos.y / 1.5));
+      const down = pos.y / light.y;
+      (u.glint.value as Vector3).set(pos.x - light.x * down, pos.z - light.z * down, size * clamp(1.3 - pos.y / 1.5));
       u.glintR.value = R * 0.95;
+      u.sway.value = T;
       const beat = p.m.beat?.(t);
       u.beatR.value = beat ? beat.r : -1;
       if (beat) (u.beat.value as Vector3).set(p.b.group.position.x + beat.x, p.b.group.position.z + beat.z, beat.fade);
@@ -237,7 +274,7 @@ export async function create(env: WorldEnv): Promise<Run> {
       let q = film(T);
       if (!opened) {
         const a = paper();
-        if (a) q = blend(a, q, easeInOut(clamp((opening - 0.12) / 1.75)));
+        if (a) q = blend(a, q, easeInOut(clamp((opening - (narrow ? 0.4 : 0.26)) / 1.3)));
       }
       aim(camera, q, W, H, target);
       // the sun's shadow follows, in whole texels so that edges don't crawl
@@ -251,7 +288,7 @@ export async function create(env: WorldEnv): Promise<Run> {
       const px = (2 * s) / sun.shadow.mapSize.x;
       const snap = (n: number) => Math.round(n / (px * 8)) * px * 8;
       sun.target.position.set(snap(target.x + 1), 0, snap(target.z - 1));
-      sun.position.copy(sun.target.position).addScaledVector(SUN, 34);
+      sun.position.copy(sun.target.position).addScaledVector(light, 34);
     };
 
     const knocks = path.knocks;
@@ -291,7 +328,12 @@ export async function create(env: WorldEnv): Promise<Run> {
         window.scrollTo({ top: y, behavior: "instant" });
         more = true;
         if (T >= run.length - 0.01 || y >= clock.max - 1) roll(false);
+      } else if (lead && window.scrollY < 24) {
+        if (opening > OFF) T = Math.min(placed[0].m.play[0], T + dt);
+        if (T >= placed[0].m.play[0]) lead = false;
+        more = true;
       } else {
+        lead = false;
         const to = wanted();
         if (reduced) T = to;
         else if (Math.abs(to - T) > 13) go(to);
@@ -301,12 +343,13 @@ export async function create(env: WorldEnv): Promise<Run> {
       if (!opened) {
         opening += dt;
         if (window.scrollY > 24) opening += dt * 3;
-        (placed[0].m as Letters).settle(opening);
+        (placed[0].m as Letters).settle(sky ? 99 : opening);
         more = true;
         if (opening >= OPEN) {
           opened = true;
           (placed[0].m as Letters).settle(99);
           root.dataset.open = "";
+          sky = false;
         }
       }
       heard(was, T);
@@ -317,6 +360,7 @@ export async function create(env: WorldEnv): Promise<Run> {
     });
 
     const go = (t: number) => {
+      lead = false;
       if (reduced) {
         stage.wake();
         return;
@@ -327,7 +371,11 @@ export async function create(env: WorldEnv): Promise<Run> {
     const roll = (on: boolean) => {
       if (reduced) on = false;
       rolling = on;
-      if (on) opened = true;
+      if (on) {
+        opened = true;
+        lead = false;
+        (placed[0].m as Letters).settle(99);
+      }
       bus.set({ rolling: on });
       stage.wake();
     };
@@ -474,7 +522,8 @@ export async function create(env: WorldEnv): Promise<Run> {
       k = 0;
       loose.clear();
       opened = false;
-      opening = 1.35;
+      opening = 0.7;
+      lead = sky = true;
       delete root.dataset.open;
       stage.wake();
     };
@@ -530,6 +579,7 @@ export async function create(env: WorldEnv): Promise<Run> {
           set(id: StopId, sec?: number) {
             const p = placed.find((q) => q.id === id)!;
             opened = true;
+            lead = false;
             root.dataset.open = "";
             jump = null;
             (placed[0].m as Letters).settle(99);

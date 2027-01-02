@@ -27,6 +27,8 @@ export function resource(c: Ctx, auto: boolean): Show {
   let gone = 0;
   let drag: { x: number; dx: number } | null = null;
   let slide = 0;
+  /** 0 alone in the middle of the stage, 1 moved over for its listing. */
+  let aside = 0;
   let item = { x: 0, y: 0, r: 1 };
   let card: Box = { x: 0, y: 0, w: 0, h: 0 };
   const given: number[] = [];
@@ -187,6 +189,7 @@ export function resource(c: Ctx, auto: boolean): Show {
       if (step === 2 && since > (auto ? 1.6 : 2.6) && !c.still) next();
       if (auto && step === 0 && since > 1.7) snap();
       if (auto && step === 1 && since > 2.4) claim();
+      aside = c.still || !f.full ? Math.min(1, step) : damp(aside, Math.min(1, step), 6, dt);
       const q = f.free;
       let x: number, y: number, u: number;
       if (!f.full) {
@@ -194,13 +197,13 @@ export function resource(c: Ctx, auto: boolean): Show {
         x = 214;
         y = 286;
       } else if (f.wide) {
-        u = Math.min(q.h * 0.72, q.w * 0.3);
-        x = q.x + q.w * 0.33;
-        y = q.y + q.h * 0.78;
+        u = Math.min(q.h * 0.72, q.w * 0.3) * lerp(1.12, 1, aside);
+        x = q.x + q.w * lerp(0.5, 0.33, aside);
+        y = q.y + q.h * lerp(0.8, 0.78, aside);
       } else {
-        u = Math.min(q.w * 0.56, q.h * 0.4);
-        x = q.x + q.w * (step ? 0.5 : 0.5);
-        y = q.y + q.h * 0.42;
+        u = Math.min(q.w * 0.56, q.h * 0.4) * lerp(1.18, 1, aside);
+        x = q.x + q.w * 0.5;
+        y = q.y + q.h * lerp(0.7, 0.42, aside);
       }
       stage(g, f, x, y, u, clock);
       const lot = LOTS[at];

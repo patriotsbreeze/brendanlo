@@ -53,8 +53,19 @@ export class Path {
     return this.end.clone().sub(this.origin);
   }
   /** Something is touched now: a sound, and whatever the machine does. */
-  knock(name: string, vel = 1) {
-    this.knocks.push({ t: this.t, name, vel, at: this.end.clone() });
+  knock(name: string, vel = 1, t = this.t) {
+    this.knocks.push({ t, name, vel, at: this.end.clone() });
+    return t;
+  }
+  /** When it first gets past x, between t and now. Its own floor's x. */
+  passes(x: number, t: number) {
+    const p = new Vector3();
+    for (const leg of this.legs)
+      for (let u = 0; u < leg.dur; u += 1 / RATE) {
+        if (leg.t0 + u < t) continue;
+        leg.f(u, p);
+        if (p.x - this.origin.x >= x) return leg.t0 + u;
+      }
     return this.t;
   }
   start(x: number, y: number, z: number) {

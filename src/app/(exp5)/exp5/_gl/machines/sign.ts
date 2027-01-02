@@ -54,7 +54,7 @@ export function sign(b: Bench): Machine {
       g.fillStyle = ink;
       g.textBaseline = "alphabetic";
       const M = 46;
-      let size = 140;
+      let size = 190;
       let rows: string[] = [];
       for (; size > 40; size -= 2) {
         g.font = `700 ${size}px ${b.s.font}`;
@@ -71,7 +71,10 @@ export function sign(b: Bench): Machine {
         rows.push(row);
         if (rows.length * size * 1.0 < h - M * 1.7 && rows.every((r) => g.measureText(r).width <= w - M * 2)) break;
       }
-      rows.forEach((r, k) => g.fillText(r, M, M + size * 0.78 + k * size * 1.0));
+      // spread to the board's height, and in the middle of it
+      const lead = Math.min(size * 1.2, rows.length > 1 ? (h - M * 2 - size * 0.8) / (rows.length - 1) : size);
+      const first = (h - lead * (rows.length - 1) - size * 0.72) / 2 + size * 0.72;
+      rows.forEach((r, k) => g.fillText(r, M, first + k * lead));
     }),
   );
   const mats = [0, 1, 2].map((i) => new MeshStandardMaterial({ map: pics[Math.min(i, n - 1)].texture, roughness: 0.42, envMapIntensity: 0.55 }));

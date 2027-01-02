@@ -43,16 +43,23 @@
   width: min(100%, 420px);
 }
 
-/* the street map: square corners, as wide as its box */
+/* the street map: square corners, as wide as its box unless the screen is
+ * short (the sizes street.module.css gives the same map on /exp) */
 .still[data-map] img {
   display: block;
-  width: 100%;
+  width: min(100%, calc(82svh * 360 / 498.6));
+  margin-inline: auto;
   max-height: none;
   border-radius: 0;
   background: #17241e;
 }
 
 @media (min-width: 960px) {
+  .still[data-map] img {
+    width: min(100%, calc((100svh - 400px) * 360 / 498.6));
+    margin-inline: 0;
+  }
+
   .pin {
     grid-template-columns: minmax(0, 480px) 1fr;
     align-items: center;

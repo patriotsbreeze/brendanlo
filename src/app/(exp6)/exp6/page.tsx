@@ -128,6 +128,9 @@ export default function Page() {
                 </li>
               ))}
             </ul>
+            <a href="#start" className={`${x.tag} ${x.again}`} data-go="start">
+              Back to the start
+            </a>
           </div>
         </div>
       </footer>

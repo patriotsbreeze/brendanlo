@@ -23,6 +23,7 @@ export function home(kit: Kit): Hole {
 
   const bag = new Bag();
   const shades = new Shades();
+  const farShades = new Shades();
   const { turf } = makeGreen(look, bag, shades, { wall, bounds: { x0: -2.6, x1: 2.6, z0: -5, z1: 4.6 }, cups: [cup], kerb: [C.red, C.white, 0.62] });
   flamingo(bag, 2.7, 0.9, 2.5, 0.95);
   flamingo(bag, 3.5, 0.2, 3.5, 0.8);
@@ -39,15 +40,16 @@ export function home(kit: Kit): Hole {
   const mill = makeWindmill(look, 0.6, -9.2, 0.62, 1.25);
   const dino = makeDino(look, 5.9, -8, 2.3, 1.05);
   const sign = makeSign(kit, -3.3, -6.2, 0.62, 1, "Mini Golf", "Play it");
-  shades.pool(0.6, -9.2, 2.3, 2.3, "#7d1440", 0.7).pool(6.1, -8.2, 3, 1.9, "#7d1440", 0.6);
+  farShades.pool(0.6, -9.2, 2.3, 2.3, "#7d1440", 0.7).pool(6.1, -8.2, 3, 1.9, "#7d1440", 0.6);
   const trees = [
     { x: -3.6, z: -11.2, h: 2.7, turn: 0.6 },
     { x: 9.4, z: 0.9, h: 4.3, turn: 3.6 },
     { x: 7.2, z: -11.4, h: 5, turn: 0.4 },
   ];
-  for (const t of trees) shades.pool(t.x, t.z, 0.55, 0.55, "#7d1440", 0.65);
+  for (const t of trees) farShades.pool(t.x, t.z, 0.55, 0.55, "#7d1440", 0.65);
   const palm = palms(look, trees);
-  group.add(turf, bag.mesh(look.paint), shades.mesh(look.shade), flag.group, mill.group, dino.group, sign.group, ...palm.meshes);
+  const far = [farShades.mesh(look.shade), mill.group, dino.group, sign.group, ...palm.meshes];
+  group.add(turf, bag.mesh(look.paint), shades.mesh(look.shade), flag.group, ...far);
 
   mill.onLand = () => {
     kit.fx.puff(group.position.x + 0.6, FLOOR + 0.1, group.position.z - 9.2, 26, 3.4);
@@ -62,6 +64,8 @@ export function home(kit: Kit): Hole {
     cup,
     frame: [new Vector3(-2, FLOOR, 4), new Vector3(2.7, FLOOR, 4), new Vector3(7.6, 4.8, -7.6), new Vector3(0.6, 5.6, -9.2), new Vector3(-2.2, 0, -1)],
     tall: [new Vector3(-2, FLOOR, 4), new Vector3(2.4, FLOOR, 4), new Vector3(1.6, 5.2, -9.2), new Vector3(-3.6, 3.4, -6.2)],
+    low: [new Vector3(-2.4, FLOOR, 4.4), new Vector3(2.4, FLOOR, 4.4), new Vector3(2.4, 2, -4), new Vector3(-2, 0, -4)],
+    strip: (on) => far.forEach((o) => (o.visible = !on)),
     close: [new Vector3(-2, 0, -4), new Vector3(2, 0, -4), new Vector3(0, 2, -2.6)],
     taps: [
       { at: new Vector3(0.6, 2, -9.2), r: 2, go: () => void (mill.fly() && kit.sound.puff(300, 0.5, 2.5)) },

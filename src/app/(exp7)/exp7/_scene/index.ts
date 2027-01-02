@@ -9,6 +9,7 @@ import type { WorldEnv } from "../../../_worlds/kit/useWorld";
 import { rig, type Rect, type Shot } from "./camera";
 import { makeFx } from "./fx";
 import { makeGame, type Say } from "./game";
+import { COAT } from "../_components/theme";
 import { makeGround } from "./ground";
 import type { Hole, HoleId, Kit, Stop, Tap } from "./hole";
 import { makeLook, wind } from "./look";
@@ -55,8 +56,8 @@ export async function create(env: WorldEnv) {
   const { reduced } = env;
   const look = makeLook(stage);
   // far off, the plaza fades into a wall of the same haze
-  scene.fog = new Fog("#f79bab", 60, 150);
-  const haze = new Mesh(new SphereGeometry(20, 12, 8), new MeshBasicMaterial({ color: "#f79bab", side: BackSide, fog: false, depthTest: false, depthWrite: false }));
+  const fog = (scene.fog = new Fog("#f79bab", 60, 150));
+  const haze = new Mesh(new SphereGeometry(20, 12, 8), new MeshBasicMaterial({ side: BackSide, fog: false, depthTest: false, depthWrite: false }));
   haze.renderOrder = -10;
   haze.frustumCulled = false;
   haze.onBeforeRender = () => {
@@ -65,7 +66,7 @@ export async function create(env: WorldEnv) {
   };
   scene.add(haze);
   scene.add(new AmbientLight("#ffc9d8", 0.35));
-  makeGround(stage);
+  const plaza = makeGround(stage, fog, haze.material);
   const data = JSON.parse(env.root.dataset.golf ?? "{}") as Data;
   const [club, cabin] = await Promise.all([font(env.root, "--club"), font(env.root, "--cabin", 600)]);
   const fx = makeFx(look, reduced);
@@ -80,6 +81,7 @@ export async function create(env: WorldEnv) {
   const built = new Map<HoleId, Built>();
   const stops = new Map<"takes" | "club", { stop: Stop } & Rise>();
   let view: View = { hole: "home", open: false };
+  let painted: HoleId | "takes" | "club" = "home";
   let live = false;
   let touched = 0;
   let clock = 0;
@@ -121,12 +123,15 @@ export async function create(env: WorldEnv) {
     const w = wide();
     if ("hole" in v) {
       const h = built.get(v.hole)?.hole;
+      const rect = room(v.open ? "open" : v.hole === "home" ? "home" : "hole");
+      const strip = !w && Boolean(h?.low) && rect.y1 - rect.y0 < 260;
+      h?.strip?.(strip);
       if (h)
         return {
-          pts: placed(h.group, v.open ? h.close : w ? h.frame : (h.tall ?? h.frame)),
+          pts: placed(h.group, v.open ? h.close : w ? h.frame : ((strip ? h.low : h.tall) ?? h.frame)),
           yaw: v.hole === "home" ? (w ? 0.62 : 0.42) : w ? (h.yaw ?? 0.66) : 0.2,
           pitch: v.hole === "home" ? (w ? 0.55 : 0.6) : w ? 0.74 : 0.92,
-          rect: room(v.open ? "open" : v.hole === "home" ? "home" : "hole"),
+          rect,
         };
     }
     else {
@@ -203,11 +208,18 @@ export async function create(env: WorldEnv) {
     if (!live) return;
     if ("stop" in v) stops.get(v.stop)?.stop.turn("n" in v ? v.n : 0, wide(), cut || reduced || !("stop" in was && was.stop === v.stop));
     const s = shot(v);
+    low = s.rect.y1;
     cam.lean(1);
     cam.go(s, cut);
     light(s, cut);
     stand(cut || reduced);
     const h = "hole" in v ? (built.get(v.hole)?.hole ?? null) : null;
+    const spot = "hole" in v ? v.hole : v.stop;
+    if (spot !== painted) {
+      const [x, z] = spot === "takes" || spot === "club" ? STOPS[spot] : PLOT[spot];
+      plaza.paint(COAT[spot] ?? "pink", x, z, cut || reduced);
+      painted = spot;
+    }
     const same = "hole" in was && "hole" in v && was.hole === v.hole;
     // back from a project whose hole is done: a new ball
     const done = game.phase === "in" && "open" in v && !v.open;
@@ -294,6 +306,7 @@ export async function create(env: WorldEnv) {
     clock = t;
     let busy = cam.step(dt);
     if (sun(dt)) busy = true;
+    if (plaza.step(dt)) busy = true;
     // the motors rest when nobody has touched anything for a while
     const idle = t - touched > 45;
     const play = game.phase === "roll" || game.phase === "swing" || game.phase === "drop";
@@ -334,15 +347,18 @@ export async function create(env: WorldEnv) {
 
   // "Drag back, let go" sits by the ball until the first putt
   const note = env.root.getElementsByClassName("hint-by-ball");
+  let low = 1e4; // the foot of the free part
   function hint() {
     const el = note[0] as HTMLElement | undefined;
     if (!el) return;
-    const on = game.phase === "wait" && !game.aiming && "hole" in view && !view.open;
+    const on = game.phase === "wait" && (!game.aiming || env.root.dataset.keyed !== undefined) && "hole" in view && !view.open;
     const b = game.ball();
     if (on && b && game.hole) {
       v3.set(b.x + game.hole.group.position.x, b.y, b.z + game.hole.group.position.z).project(camera);
       const x = clamp(((v3.x + 1) / 2) * stage.size.w - el.offsetWidth / 2, 12, stage.size.w - el.offsetWidth - 12);
-      el.style.transform = `translate(${x.toFixed(1)}px, ${(((1 - v3.y) / 2) * stage.size.h + (wide() ? 74 : 26)).toFixed(1)}px)`;
+      // under the ball, but never over the buttons below the picture
+      const y = Math.min(((1 - v3.y) / 2) * stage.size.h + (wide() ? 74 : 22), low - el.offsetHeight);
+      el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
     }
     el.style.opacity = on ? "1" : "0";
   }
@@ -350,6 +366,7 @@ export async function create(env: WorldEnv) {
     cam.resize(w, h);
     if (live) {
       const s = shot(view);
+      low = s.rect.y1;
       cam.go(s, true);
       light(s, true);
       stand(true);
@@ -363,6 +380,7 @@ export async function create(env: WorldEnv) {
   cam.resize(canvas.clientWidth, canvas.clientHeight);
   {
     const s = shot(view);
+    low = s.rect.y1;
     cam.go(s, true);
     light(s, true);
     sun(1);

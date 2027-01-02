@@ -84,3 +84,10 @@ h2 {
     font-size: clamp(3.4rem, 18.4vw, 9rem);
   }
 }
+/* a short phone: the name on one line leaves the green its room */
+@media (max-width: 820px) and (max-height: 740px) and (orientation: portrait) {
+  h1 {
+    font-size: 14.4vw;
+    white-space: nowrap;
+  }
+}
