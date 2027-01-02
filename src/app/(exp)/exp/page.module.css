@@ -19,6 +19,14 @@
   top: 8px;
 }
 
+/* pressed: a heavier line than the hover's 2 px (exp.css) */
+.skip:active,
+.headLinks a:active,
+.t3 a:active,
+.footer a:active {
+  text-decoration-thickness: 3px;
+}
+
 /* ---------- header ---------- */
 
 .head {

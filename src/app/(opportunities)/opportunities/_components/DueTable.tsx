@@ -38,7 +38,7 @@ export function DueTable({ due }: { due: Due[] }) {
                 <span className="muted">{x.org}</span>
               </td>
               <td>
-                <OLink href={rowHref(x.tab, x.id)}>{x.tab}</OLink>
+                <OLink prefetch={false} href={rowHref(x.tab, x.id)}>{x.tab}</OLink>
               </td>
               <td>{x.mark ?? ""}</td>
             </tr>

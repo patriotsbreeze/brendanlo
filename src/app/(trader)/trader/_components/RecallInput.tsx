@@ -53,6 +53,7 @@ export function RecallInput({ q, onAnswer, locked }: { q: RecallQ; onAnswer: (g:
           disabled={locked || !gone}
           placeholder={gone ? "" : "wait"}
           inputMode={digits ? "numeric" : "text"}
+          enterKeyHint="go"
           data-numeric={digits ? "" : undefined}
           autoCapitalize="characters"
           autoComplete="off"

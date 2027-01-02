@@ -22,7 +22,8 @@
 /* A page's opening paragraph, then whatever comes next, apart. */
 .lede + .section,
 .lede + .callout,
-.lede + .tsNext {
+.lede + .tsNext,
+.lede + .overviewRoom {
   margin-top: 28px;
 }
 
@@ -77,8 +78,11 @@
   text-decoration: none;
 }
 
-a.card:hover {
-  border-color: var(--ink);
+/* As every :hover here: a tap would leave it stuck on. */
+@media (hover: hover) {
+  a.card:hover {
+    border-color: var(--ink);
+  }
 }
 
 .card h3 {
@@ -650,8 +654,10 @@ details.more[open] > summary {
   color: var(--ink);
 }
 
-.button.runSkip:hover {
-  background: var(--field);
+@media (hover: hover) {
+  .button.runSkip:hover {
+    background: var(--field);
+  }
 }
 
 .runSkip kbd {
@@ -696,8 +702,10 @@ details.more[open] > summary {
   cursor: pointer;
 }
 
-.runChoice:hover {
-  border-color: var(--ink);
+@media (hover: hover) {
+  .runChoice:hover {
+    border-color: var(--ink);
+  }
 }
 
 .runChoice:active {
@@ -1032,8 +1040,10 @@ a.card:has(.drillMine) {
   color: var(--buy);
 }
 
-.obTrade:hover:not(:disabled) {
-  filter: brightness(0.95);
+@media (hover: hover) {
+  .obTrade:hover:not(:disabled) {
+    filter: brightness(0.95);
+  }
 }
 
 .obTrade:disabled {
@@ -1460,8 +1470,10 @@ a.card:has(.drillMine) {
   cursor: pointer;
 }
 
-.rankMove:hover:not(:disabled) {
-  border-color: var(--ink);
+@media (hover: hover) {
+  .rankMove:hover:not(:disabled) {
+    border-color: var(--ink);
+  }
 }
 
 .rankMove:disabled {
@@ -1522,4 +1534,233 @@ a.card:has(.drillMine) {
 .rows.tsFirms .tsWeakest {
   white-space: normal;
   min-width: 8rem;
+}
+
+/* ---- the overview's room ---- */
+
+/* Your part of the overview, which comes after the page. OverviewStats keeps
+ * the room it took last time (.held), with what loads it, so the page below
+ * stays put. */
+.overviewRoom {
+  display: flow-root;
+}
+
+.overviewWait {
+  display: none;
+}
+
+.held > .overviewWait {
+  display: block;
+}
+
+/* ---- presses ---- */
+
+/* A press shows at once (zetamath.css has the plain links, tabs and buttons), and a
+ * link holds the look until its page is there: TLink puts a .linkWait in it while
+ * one is on the way. No transitions, so there is no wait to see it. */
+.trader a:has(.linkWait) {
+  color: var(--soft);
+}
+
+.trader summary:active {
+  background: var(--field);
+}
+
+.trader a.card:active,
+.trader a.card:has(.linkWait) {
+  border-color: var(--ink);
+  background: var(--field);
+  color: inherit;
+}
+
+/* As the tab you are on. */
+.trader .tabs a:has(.linkWait) {
+  color: var(--ink);
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 5px;
+}
+
+/* The waiting link's grey would not read on a button. */
+.trader a.button:has(.linkWait) {
+  background: #555555;
+  color: var(--bg);
+}
+
+.button.runSkip:active:not(:disabled) {
+  background: var(--rule);
+}
+
+.rankMove:active:not(:disabled) {
+  background: var(--field);
+}
+
+.obTrade:active:not(:disabled),
+.obCount:active {
+  filter: brightness(0.85);
+}
+
+/* ---- touch ---- */
+
+/* Small links take a finger over more than their text. The area is an empty box
+ * over the link, so nothing moves or looks bigger. Each stops short of the next
+ * thing to press. Links in running text stay as they are. */
+@media (pointer: coarse) {
+  .testGuide a.button.small,
+  .jumpLinks a,
+  .drillGroup > h3 a,
+  .kicker a,
+  .table a {
+    position: relative;
+  }
+
+  .testGuide a.button.small::after,
+  .jumpLinks a::after,
+  .drillGroup > h3 a::after,
+  .kicker a::after,
+  .table a::after {
+    content: "";
+    position: absolute;
+  }
+
+  /* Down only: the example questions open right above it. */
+  .testGuide a.button.small::after {
+    inset: 0 0 -14px;
+  }
+
+  .jumpLinks a::after {
+    inset: -12px -4px;
+  }
+
+  .drillGroup > h3 a::after {
+    inset: -12px -8px -8px;
+  }
+
+  .kicker a::after {
+    inset: -16px -6px -8px;
+  }
+
+  /* As far as its row goes. */
+  .table a::after {
+    inset: -6px;
+  }
+
+  /* Over the foot of the line above, which is not for pressing: in front of it for
+   * the finger, but the pressed grey stays behind its own words. */
+  .testGuide details.more > summary {
+    position: relative;
+    margin-top: -10px;
+    padding-top: 10px;
+    background-clip: content-box;
+  }
+
+  /* With no button under it, down as well. */
+  .testGuide details.more:last-child:not([open]) > summary {
+    margin-bottom: -12px;
+    padding-bottom: 12px;
+  }
+}
+
+/* ---- a test on screen ---- */
+
+/* A window tall from where it starts, however short the question, so that the page
+ * can scroll it to the top: on a phone the keyboard then leaves the answer in
+ * view. Less the room kept above it (the page's scroll padding and this margin). */
+.runner.countdown,
+.runner.test,
+.mm.playing {
+  min-height: calc(100svh - 16px);
+}
+
+.mm {
+  scroll-margin-top: 16px;
+}
+
+/* Room for the widest number and for " short", so the line does not wrap
+ * differently, and move the submit button, as trades go in. */
+.obTally b {
+  display: inline-block;
+}
+
+.obCash b {
+  min-width: 5.5ch;
+}
+
+.obNet b {
+  min-width: 3.5ch;
+}
+
+.obNotShort {
+  visibility: hidden;
+}
+
+/* ---- while your stats load ---- */
+
+/* Taller than the window, so that the footer is out of sight already and does not
+ * jump down when the tables come in. Not the empty pages, which are divs. */
+.trader p.holding {
+  min-height: 100svh;
+}
+
+/* As wide with a dash as with a number, so the names stay where they are. A phone
+ * has no room to spare: there it would only wrap the names. */
+@media (min-width: 641px) {
+  .firmRows .r {
+    width: 3.4rem;
+  }
+}
+
+/* ---- touch, while a test is on ---- */
+
+/* As above: an empty box over each, short of the next one's. */
+@media (pointer: coarse) {
+  .obCount,
+  .rankMove,
+  .runSkip,
+  .runFoot .link,
+  .obActions .link,
+  .mmPlay > .quit {
+    position: relative;
+  }
+
+  .obCount::after,
+  .rankMove::after,
+  .runFoot .link::after,
+  .obActions .link::after,
+  .mmPlay > .quit::after {
+    content: "";
+    position: absolute;
+  }
+
+  .obTrade {
+    min-height: 44px;
+  }
+
+  .obCount::after {
+    inset: -10px -3px;
+  }
+
+  .rankMove::after {
+    inset: -7px -4px;
+  }
+
+  .runFoot .link::after {
+    inset: -12px -9px;
+  }
+
+  .obActions .link::after {
+    inset: -11px -9px;
+  }
+
+  .mmPlay > .quit::after {
+    inset: -11px -8px;
+  }
+
+  /* zetamath.css has these a little smaller. */
+  .button.small.runSkip::after,
+  .button.small.boundGo::after,
+  .ranker > .button.small::after,
+  .recallRow .button.small::after {
+    inset: -8px -4px;
+  }
 }

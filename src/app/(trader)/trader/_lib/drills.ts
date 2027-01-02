@@ -1,5 +1,5 @@
 import type { EngineId, EngineOptions } from "./questions.ts";
-import { MARKET_DRILLS } from "./market.ts";
+import { MARKET_DRILLS } from "./marketDrills.ts";
 import { AREAS, skillOf, SKILLS, type Area } from "./skills.ts";
 
 /* Every test and drill /trader can run. A firm's tests are simulators of the

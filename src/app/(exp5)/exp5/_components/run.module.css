@@ -1,0 +1,765 @@
+/* Two pages in one. Without the toy: sheets of color, one a stop, with
+ * drawings and his screens in wooden frames. With it (.root not flat, and
+ * scripts on): the sheets turn clear, the canvas is behind everything, and
+ * the words keep to the part of the window the machines leave free. */
+
+.root {
+  --ground: #2b50e2;
+  --ink: #fff1d6;
+  --shade: #1630a0;
+  --edge: clamp(1.25rem, 4.5vw, 5rem);
+  color: var(--ink);
+}
+.root :focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 4px;
+  border-radius: 6px;
+}
+.root a {
+  color: inherit;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.2em;
+}
+.root a:hover {
+  text-decoration-thickness: 4px;
+}
+.root ul,
+.root ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.canvas {
+  display: none;
+}
+
+/* ---- the way about ---- */
+.nav {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 1.5rem;
+  padding: max(0.9rem, env(safe-area-inset-top)) var(--edge) 0.9rem;
+  color: var(--ink);
+  font-weight: 600;
+  font-size: 1.0625rem;
+}
+.home {
+  font-weight: 700;
+  font-size: 1.25rem;
+  text-decoration: none;
+  letter-spacing: -0.01em;
+  padding: 0.4rem 0;
+}
+.names {
+  display: none;
+  margin-left: auto;
+}
+.names ul {
+  display: flex;
+  gap: 0.35rem;
+}
+.names a {
+  display: block;
+  padding: 0.45rem 0.6rem;
+  text-decoration: none;
+  border-radius: 8px;
+}
+.names a:hover {
+  text-decoration: underline;
+}
+.names a[aria-current] {
+  background: var(--ink);
+  color: var(--ground);
+}
+.all {
+  margin-left: auto;
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 0.6rem 0;
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+}
+@media (min-width: 1180px) {
+  .names {
+    display: block;
+  }
+  .all {
+    display: none;
+  }
+}
+
+/* ---- wooden blocks to press ---- */
+.block {
+  font: inherit;
+  font-weight: 600;
+  font-size: 1.0625rem;
+  line-height: 1.1;
+  min-height: 46px;
+  padding: 0.7rem 1.05rem 0.75rem;
+  border: 0;
+  border-radius: 9px;
+  background: var(--ink);
+  color: var(--ground);
+  box-shadow: 0 5px 0 var(--shade);
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: transform 90ms;
+}
+.block:hover {
+  transform: translateY(-1px);
+}
+.block:active {
+  transform: translateY(4px);
+  box-shadow: 0 1px 0 var(--shade);
+  transition: none;
+}
+.plain {
+  font: inherit;
+  font-weight: 600;
+  font-size: 1.0625rem;
+  min-height: 46px;
+  padding: 0.5rem 0.25rem;
+  background: none;
+  border: 0;
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.22em;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.plain:hover {
+  text-decoration-thickness: 4px;
+}
+.plain:active {
+  transform: translateY(2px);
+}
+
+/* ---- words ---- */
+.stop {
+  position: relative;
+  background: var(--g);
+  color: var(--i);
+  padding: 6rem var(--edge) 5rem;
+}
+.words {
+  max-width: 35rem;
+}
+.art {
+  display: block;
+  width: 100%;
+  max-width: 44rem;
+  margin: 2rem 0 0;
+  overflow: visible;
+  filter: drop-shadow(13px 13px 0 var(--s));
+}
+@media (min-width: 900px) {
+  .stop:not(:first-of-type) {
+    display: grid;
+    grid-template-columns: minmax(0, 35rem) minmax(0, 1fr);
+    column-gap: clamp(2rem, 6vw, 7rem);
+    align-items: center;
+  }
+  .stop[data-flow] .words {
+    grid-column: 1 / -1;
+    max-width: none;
+  }
+  .stop[data-flow] h2 {
+    margin-bottom: 2.6rem;
+  }
+  .art {
+    margin: 0;
+  }
+  .row {
+    grid-column: 1 / -1;
+  }
+  .stop[data-flow] ul,
+  .stop[data-flow] ol {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr));
+    gap: 0 clamp(2rem, 5vw, 5rem);
+  }
+  .stop[data-flow] li ul {
+    display: flex;
+    gap: 0.3rem 1.3rem;
+  }
+}
+.card {
+  display: block;
+  width: 100%;
+  height: 14rem;
+  object-fit: cover;
+  object-position: top;
+  border: 9px solid #d9a05e;
+  border-radius: 12px;
+  box-shadow: 10px 11px 0 var(--s);
+  margin-bottom: 1.4rem;
+  background: #fff;
+}
+.note {
+  flex: 1 1 100%;
+  min-height: 1.42em;
+  margin: 0 !important;
+  font-weight: 600;
+}
+.words .hint {
+  margin: 0.9rem 0 0;
+  font-weight: 600;
+}
+.dial {
+  display: flex;
+  align-items: center;
+  font-weight: 600;
+  gap: 0.15rem;
+}
+.dial span {
+  min-width: 4.2rem;
+  text-align: center;
+}
+.dial button {
+  font: inherit;
+  font-size: 1.5rem;
+  line-height: 1;
+  width: 44px;
+  height: 44px;
+  color: inherit;
+  background: none;
+  border: 2.5px solid currentColor;
+  border-radius: 50%;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.dial button:active {
+  background: var(--ink);
+  color: var(--ground);
+}
+.even {
+  min-width: 12.2rem;
+}
+.push {
+  min-width: 7.5rem;
+  touch-action: none;
+}
+.words h1,
+.words h2 {
+  font-weight: 700;
+  font-size: clamp(3.25rem, 7.1vw, 7.25rem);
+  line-height: 0.86;
+  letter-spacing: -0.035em;
+  margin: 0 0 1.1rem -0.04em;
+  text-wrap: balance;
+}
+.words p {
+  margin: 0 0 0.85em;
+  text-wrap: pretty;
+}
+.words .line {
+  font-size: clamp(1.375rem, 1.9vw, 1.75rem);
+  font-weight: 500;
+  line-height: 1.14;
+  letter-spacing: -0.012em;
+  margin-bottom: 1.1rem;
+}
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem 1.3rem;
+  font-weight: 600;
+}
+.links a {
+  display: inline-block;
+  padding: 0.35rem 0;
+}
+.hands {
+  display: none;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin: 0 0 1.35rem;
+}
+.turn,
+.dock {
+  display: none;
+}
+
+/* ---- the flat page's screens ---- */
+.row {
+  display: flex;
+  gap: 1.5rem;
+  overflow-x: auto;
+  margin: 1.5rem calc(var(--edge) * -1) 0;
+  padding: 0.5rem var(--edge) 1rem;
+}
+.row figure {
+  margin: 0;
+  flex: 0 0 auto;
+}
+.row[data-shape="phone"] figure {
+  width: min(15rem, 62vw);
+}
+.row[data-shape="wide"] figure {
+  width: min(36rem, 84vw);
+}
+.row figcaption {
+  font-weight: 600;
+  margin-top: 0.7rem;
+}
+.frame {
+  padding: 10px;
+  border-radius: 34px;
+  background: #d9a05e linear-gradient(100deg, #e3b073, #cf9350 40%, #e0ab6c 70%, #cb8d4b);
+  box-shadow: 14px 16px 0 var(--s, var(--shade));
+}
+[data-shape="wide"] .frame {
+  border-radius: 16px;
+}
+.frame img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 25px;
+}
+[data-shape="wide"] .frame img {
+  border-radius: 7px;
+}
+
+/* ---- big screens, and the list of everything ---- */
+.big,
+.list {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  width: 100vw;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  background: var(--ground);
+  color: var(--ink);
+}
+.big[open] {
+  display: grid;
+  grid-template-rows: 1fr auto;
+  justify-items: center;
+  align-items: center;
+  gap: 1rem;
+  padding: 1.25rem 1rem max(1.25rem, env(safe-area-inset-bottom));
+}
+.big .frame {
+  min-height: 0;
+}
+.big[data-shape="phone"] .frame img {
+  height: calc(100dvh - 8.5rem);
+  max-height: 940px;
+  width: auto;
+}
+.big[data-shape="wide"] .frame img {
+  width: min(92vw - 20px, (100dvh - 9rem) * 1.4286);
+}
+.bar {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+.bar p {
+  margin: 0;
+  min-width: 6rem;
+  font-weight: 700;
+  font-size: 1.375rem;
+}
+.list[open] {
+  padding: max(1rem, env(safe-area-inset-top)) var(--edge) max(1.5rem, env(safe-area-inset-bottom));
+  overflow-y: auto;
+}
+.list > button {
+  display: block;
+  margin-left: auto;
+}
+.list li a {
+  display: block;
+  font-weight: 700;
+  font-size: min(4rem, 10.4vw, 5.5dvh);
+  line-height: 1;
+  letter-spacing: -0.03em;
+  text-decoration: none;
+  padding: 0.28em 0;
+}
+.list li a:hover {
+  text-decoration: underline;
+}
+
+/* ---- lists ---- */
+.things h3 {
+  font-size: clamp(1.75rem, 2.6vw, 2.5rem);
+  line-height: 1;
+  letter-spacing: -0.025em;
+  margin: 0 0 0.6rem;
+}
+.things li {
+  margin-bottom: 3rem;
+}
+.also li {
+  margin-bottom: 0.7rem;
+}
+.take {
+  font-weight: 600;
+  font-size: clamp(1.6rem, 2.6vw, 2.4rem);
+  line-height: 1.08;
+  letter-spacing: -0.02em;
+}
+.takes li {
+  margin-bottom: 3rem;
+}
+.words .quiet {
+  margin: 2.5rem 0 0.4rem;
+  font-weight: 600;
+}
+.versions {
+  columns: 2;
+  gap: 1.5rem;
+  font-size: 1rem;
+}
+.versions li {
+  break-inside: avoid;
+}
+.versions a {
+  font-weight: 600;
+  display: inline-block;
+  padding: 0.2rem 0;
+}
+
+/* ---- the poster ---- */
+.poster {
+  display: block;
+  overflow: visible;
+}
+.small {
+  display: none;
+}
+.letter {
+  animation: up 520ms cubic-bezier(0.3, 1.5, 0.5, 1) backwards;
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+}
+.waiting {
+  animation: rock 900ms ease-in-out 700ms infinite alternate;
+}
+.track {
+  animation: drop 420ms cubic-bezier(0.5, 0, 0.9, 0.6) 560ms backwards;
+}
+@keyframes drop {
+  from {
+    transform: translateY(-4px);
+    opacity: 0;
+  }
+}
+@keyframes up {
+  from {
+    transform: scaleY(0);
+  }
+}
+@keyframes rock {
+  from {
+    transform: none;
+  }
+  to {
+    transform: translate(0.34px, 0.02px) rotate(42deg);
+  }
+}
+.stop:first-of-type {
+  padding-top: 5.4rem;
+  min-height: 100dvh;
+}
+.wide {
+  width: min(91vw, (100dvh - 9rem) * 2.2);
+  /* the rail stands above the drawing's own box */
+  margin: min(10.4vw, 18.4dvh) auto 0;
+}
+/* the blocks say it, very large */
+.stop:first-of-type h1 {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.stop:first-of-type .words > p {
+  font-size: clamp(1.125rem, 2.5vh, 1.4375rem);
+  line-height: 1.32;
+}
+@media (min-width: 768px) {
+  /* beside LO, under BRENDAN */
+  .stop:first-of-type .words {
+    position: absolute;
+    top: 0;
+    height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    padding-bottom: 6rem;
+    max-width: min(34rem, 48vw);
+  }
+}
+@media (max-width: 767px) {
+  .wide {
+    display: none;
+  }
+  .small {
+    display: block;
+    width: min(100vw - 2 * var(--edge), (50svh - 9rem) * 0.94);
+    margin: 3.4rem auto 1.6rem;
+  }
+  .stop:first-of-type .words {
+    margin-top: 0;
+  }
+}
+
+/* ==== with the toy ==== */
+@media (scripting: enabled) {
+  .root:not([data-world="flat"]) {
+    & .canvas {
+      display: block;
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100lvh;
+      z-index: 0;
+      opacity: 0;
+      touch-action: pan-y;
+    }
+    & main {
+      position: relative;
+      z-index: 1;
+      pointer-events: none;
+    }
+    & .nav {
+      position: fixed;
+      pointer-events: none;
+    }
+    & .nav > *,
+    & .words :is(a, button, p, h1, h2, h3, li) {
+      pointer-events: auto;
+    }
+    & .stop {
+      background: none;
+      color: var(--ink);
+      padding: 0 var(--edge) 105vh;
+      min-height: 0;
+    }
+    & .stop:first-of-type {
+      padding-top: 5.4rem;
+      padding-bottom: 0;
+      height: 235vh;
+    }
+    & .stop:last-of-type {
+      padding-bottom: 0;
+    }
+    & .words {
+      width: 35vw;
+      max-width: 33rem;
+      user-select: text;
+    }
+    & .stop[data-stop="takes"] .words {
+      width: 29.5vw;
+    }
+    & .stop[data-side="right"] .words {
+      margin-left: auto;
+    }
+    & .takes p {
+      font-size: 1.375rem;
+      line-height: 1.34;
+    }
+    & .stop:not([data-flow], :first-of-type) {
+      height: calc(100vh + 175vh);
+    }
+    & .stop:not([data-flow], :first-of-type) .words {
+      position: sticky;
+      /* a block too tall for the window sticks once its end is up */
+      top: min(max(6.25rem, 13vh), 100vh - var(--tall, 0px) - 5.5rem);
+    }
+    & .stop:last-of-type {
+      height: 190vh;
+    }
+    & .hands,
+    & .turn {
+      display: flex;
+    }
+    & .row,
+    & .art,
+    & .card {
+      display: none;
+    }
+    & .stop:not(:first-of-type) {
+      display: block;
+    }
+    & .stop[data-flow] :is(ul, ol) {
+      display: block;
+    }
+    & .stop[data-flow] .links {
+      display: flex;
+    }
+    & .stop[data-flow] h2 {
+      margin-bottom: 1.1rem;
+    }
+    & .stop[data-stop="smaller"] h2 {
+      font-size: clamp(2.5rem, 4.7vw, 4.9rem);
+      margin-bottom: 2rem;
+    }
+    & .turn {
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0 1.25rem;
+      margin-top: 0.6rem;
+    }
+    & .turn ul {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.2rem;
+      margin-left: -0.6rem;
+    }
+    & .turn li button {
+      font: inherit;
+      font-weight: 600;
+      color: inherit;
+      background: none;
+      border: 0;
+      border-radius: 8px;
+      min-height: 44px;
+      padding: 0.35rem 0.6rem;
+      cursor: pointer;
+    }
+    & .turn li button:hover {
+      text-decoration: underline;
+    }
+    & .turn li button[aria-pressed="true"] {
+      background: var(--ink);
+      color: var(--ground);
+    }
+    & .dock {
+      display: flex;
+      position: fixed;
+      z-index: 2;
+      left: var(--edge);
+      bottom: max(1.1rem, env(safe-area-inset-bottom));
+      gap: 1.1rem;
+      opacity: 0;
+    }
+    & .things li {
+      min-height: 42vh;
+      margin: 0;
+    }
+    & .stop[data-stop="takes"] {
+      height: 520vh;
+    }
+    & .stop[data-stop="takes"] .words {
+      position: sticky;
+      top: max(6.25rem, 13vh);
+    }
+    & .takes li {
+      margin: 0;
+    }
+    /* still read out in order; seen only while the sign shows it */
+    & .takes li:not([data-on]) {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+    & .take {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+  }
+  .root[data-world="live"] {
+    /* a stop's words wait until its own color is under them */
+    & .words:not([data-now]) {
+      opacity: 0;
+    }
+    & .words[data-now] {
+      transition: opacity 120ms;
+    }
+    & .canvas {
+      opacity: 1;
+      transition: opacity 180ms;
+    }
+    & .dock {
+      opacity: 1;
+      transition: opacity 300ms 200ms;
+    }
+    & .poster {
+      opacity: 0;
+      transition: opacity 120ms 200ms;
+    }
+  }
+}
+@media (scripting: enabled) and (max-width: 767px) {
+  .root:not([data-world="flat"]) {
+    /* the toy above, the words below; the canvas melts into the page, which
+       is the same color */
+    & .canvas {
+      height: 52svh;
+      mask-image: linear-gradient(#000 92%, transparent);
+    }
+    & .stop .words,
+    & .stop[data-stop="takes"] .words {
+      width: auto;
+      max-width: none;
+    }
+    & .stop:not(:first-of-type, [data-stop="takes"]) {
+      height: auto !important;
+      padding-top: 0;
+      padding-bottom: 85vh;
+    }
+    & .stop:not([data-flow], :first-of-type) .words {
+      position: static;
+    }
+    & .stop:first-of-type {
+      height: auto;
+      padding-bottom: 80vh;
+    }
+    & .stop[data-stop="takes"] {
+      height: 420vh;
+    }
+    & .stop[data-stop="takes"] .words {
+      top: 54svh;
+    }
+    & .stop:last-of-type {
+      padding-bottom: 6.5rem !important;
+    }
+    & .hint {
+      display: none;
+    }
+    & .dock {
+      left: 0;
+      right: 0;
+      bottom: 0;
+      padding: 0.6rem var(--edge) max(0.8rem, env(safe-area-inset-bottom));
+      background: var(--ground);
+      gap: 0.4rem;
+      justify-content: space-between;
+      white-space: nowrap;
+      transition: background-color 260ms;
+    }
+    & .dock button {
+      padding-inline: clamp(0.25rem, 2.6vw, 1rem);
+      font-size: clamp(1rem, 4.4vw, 1.0625rem);
+    }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .letter,
+  .waiting,
+  .track {
+    animation: none;
+  }
+}

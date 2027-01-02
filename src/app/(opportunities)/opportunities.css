@@ -1,0 +1,64 @@
+/* /opportunities alone, on top of owner.css. */
+
+/* The two views of research, pressed and still on the way: shown as it will be. */
+.spans .link:has(> .pending) {
+  color: var(--ink);
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 5px;
+}
+
+.spans:has(.pending) .link[aria-pressed="true"]:not(:has(> .pending)) {
+  color: var(--soft);
+  text-decoration: none;
+}
+
+/* The box beside its words, not over them. */
+.toolbarRow label.tiny {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* As wide as the longer of its two words, so nothing moves when it says "copied". */
+.copy {
+  display: inline-grid;
+  justify-items: center;
+}
+
+.copy > span {
+  grid-area: 1 / 1;
+}
+
+.copy > .off {
+  visibility: hidden;
+}
+
+/* On its own line, so the note box keeps its width. */
+.markRow .problemNote {
+  flex-basis: 100%;
+}
+
+/* Room for a finger. */
+@media (pointer: coarse) {
+  .toolbarRow label.tiny,
+  .toolbarRow .link {
+    min-height: 40px;
+  }
+
+  .markRow select,
+  .markRow input {
+    min-height: 44px;
+  }
+
+  /* Up and down only: the next source is right beside it. */
+  .cardBody > .tiny a {
+    position: relative;
+  }
+
+  .cardBody > .tiny a::after {
+    content: "";
+    position: absolute;
+    inset: -8px 0;
+  }
+}

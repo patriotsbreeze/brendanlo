@@ -19,7 +19,9 @@ export function Game({ settings, first, startedAt, onFinish, onQuit }: Props) {
   const [problem, setProblem] = useState(first);
   const [entry, setEntry] = useState("");
   const [solved, setSolved] = useState<Solved[]>([]);
-  const [elapsed, setElapsed] = useState(0);
+  /** Whole seconds, so that the clock draws once a second. */
+  const [left, setLeft] = useState(settings.seconds);
+  const line = useRef<SVGLineElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const log = useRef<Solved[]>([]);
   const over = useRef(false);
@@ -34,10 +36,18 @@ export function Game({ settings, first, startedAt, onFinish, onQuit }: Props) {
       over.current = true;
       onFinish(log.current, settings);
     };
+    let x = 0;
     const tick = () => {
       const now = performance.now() - startedAt;
-      if (now >= total) finish();
-      else setElapsed(now);
+      if (now >= total) {
+        finish();
+        return;
+      }
+      setLeft(Math.max(0, Math.ceil((total - now) / 1000)));
+      // The tape's line moves ten times a second. By hand, because drawing the
+      // whole game that often is work in the way of someone typing.
+      const to = Math.round((now / total) * 1000);
+      if (to !== x) line.current?.setAttribute("x2", String((x = to)));
     };
     const interval = setInterval(tick, 100);
     const buzzer = setTimeout(finish, Math.max(0, total - (performance.now() - startedAt)));
@@ -81,7 +91,7 @@ export function Game({ settings, first, startedAt, onFinish, onQuit }: Props) {
     <section className="game" aria-label="game">
       <div className="status">
         <span>
-          <b>{Math.max(0, Math.ceil((total - elapsed) / 1000))}</b> seconds
+          <b>{left}</b> seconds
         </span>
         <span>
           <b>{solved.length}</b> solved
@@ -107,7 +117,7 @@ export function Game({ settings, first, startedAt, onFinish, onQuit }: Props) {
           onChange={(e) => onType(e.target.value)}
         />
       </div>
-      <Tape solved={solved} total={total} elapsed={elapsed} />
+      <Tape solved={solved} total={total} elapsed={0} line={line} />
       <button type="button" className="link quit" onClick={onQuit}>
         quit
       </button>

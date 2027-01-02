@@ -87,7 +87,8 @@ export const accountHint = {
  * another one that logs in on this browser. A run keeps its answers here, as
  * played: the server sends them back only to the stats tab, so until it has
  * them this is the only copy. */
-type Queue = Record<string, { run: Run; username: string }>;
+type Queued = { run: Run; username: string };
+type Queue = Record<string, Queued>;
 
 const QUEUE = "zetamath.queue";
 /** Before accounts: bare runs, every one of them the owner's. */
@@ -97,19 +98,21 @@ let memory: Queue = {};
 let stuck = false;
 const adopted = new Set<string>();
 
-function load(): Queue {
-  const stored = read(QUEUE);
+/** A queue as some tab stored it, or null if it is not one. */
+function parseQueue(stored: unknown): Queue | null {
+  if (typeof stored !== "object" || stored === null) return null;
   const out: Queue = {};
-  if (stuck || typeof stored !== "object" || stored === null) Object.assign(out, memory);
-  else {
-    for (const v of Object.values(stored) as { run?: unknown; username?: unknown }[]) {
-      const run = parseRun(v?.run);
-      if (run && typeof v.username === "string" && USERNAME.test(v.username)) {
-        out[run.id] = { run, username: renamed(v.username) };
-      }
+  for (const v of Object.values(stored) as { run?: unknown; username?: unknown }[]) {
+    const run = parseRun(v?.run);
+    if (run && typeof v.username === "string" && USERNAME.test(v.username)) {
+      out[run.id] = { run, username: renamed(v.username) };
     }
   }
-  return adoptOld(out);
+  return out;
+}
+
+function load(): Queue {
+  return adoptOld((stuck ? null : parseQueue(read(QUEUE))) ?? { ...memory });
 }
 
 function adoptOld(queue: Queue): Queue {
@@ -166,5 +169,22 @@ export const unsynced = {
   /** Give up on an account's runs, because it is being deleted. */
   forget(username: string) {
     save(Object.fromEntries(Object.entries(load()).filter(([, q]) => q.username !== username)));
+  },
+  /** Another tab on this address saved runs, or had them confirmed: what its
+   * queue held then. Not what is stored by now, since a quick save has been
+   * confirmed and taken out again before this hears of it. */
+  onChange(listener: (queued: readonly Queued[]) => void) {
+    const heard = (e: StorageEvent) => {
+      if (e.key !== QUEUE || e.newValue === null) return;
+      let queue: Queue | null = null;
+      try {
+        queue = parseQueue(JSON.parse(e.newValue));
+      } catch {
+        // Not something this site wrote.
+      }
+      if (queue) listener(Object.values(queue));
+    };
+    window.addEventListener("storage", heard);
+    return () => window.removeEventListener("storage", heard);
   },
 };

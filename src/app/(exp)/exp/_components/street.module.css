@@ -93,6 +93,36 @@
   align-content: start;
 }
 
+/* not hydrated yet: the room and nothing in it, to see or to focus */
+.side > [data-wait] {
+  visibility: hidden;
+}
+
+/* the spot check's room: its prompt and its button, by their own words
+ * (SpotCheck.tsx), set as spot.module.css sets them */
+.spotWait {
+  max-width: 46ch;
+}
+
+.spotWait::before {
+  content: "tap the map to check a spot. ";
+}
+
+.spotWait::after {
+  content: "check the next spot";
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+@media (scripting: none) {
+  .side > [data-wait] {
+    display: none;
+  }
+}
+
 /* ---- days: text segments over visually hidden radios ---- */
 
 /* 4 + 3 at 390; fewer a row where there's less room. */
@@ -115,13 +145,18 @@
   color: #e2ebe3;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
+  touch-action: manipulation;
 }
 
-.day:hover {
-  text-decoration: underline;
-  text-underline-offset: 0.18em;
+/* only for a mouse: after a tap a finger's hover stays on the day */
+@media (hover: hover) {
+  .day:hover {
+    text-decoration: underline;
+    text-underline-offset: 0.18em;
+  }
 }
 
+.day:active,
 .day:has(:checked) {
   background: #e2ebe3;
   color: #17241e;
@@ -193,6 +228,18 @@
   background: #e2ebe3;
 }
 
+/* held: a frame round the thumb. One rule per engine: a selector the
+ * browser doesn't know drops its whole rule. */
+.track input:active::-webkit-slider-thumb {
+  outline: 2px solid #e2ebe3;
+  outline-offset: 3px;
+}
+
+.track input:active::-moz-range-thumb {
+  outline: 2px solid #e2ebe3;
+  outline-offset: 3px;
+}
+
 /* The thumb's center runs from 9px to 100% - 9px. */
 .marks span {
   position: absolute;
@@ -223,10 +270,15 @@
   text-decoration: underline;
   text-decoration-thickness: 1px;
   text-underline-offset: 0.18em;
+  touch-action: manipulation;
 }
 
 .buttons button:hover {
   text-decoration-thickness: 2px;
+}
+
+.buttons button:active {
+  text-decoration-thickness: 3px;
 }
 
 .buttons button[aria-disabled="true"] {
@@ -618,6 +670,6 @@
 }
 
 /* a click on the flat map checks a spot once SpotCheck is there (JS) */
-.clock:has([data-spotcheck]) .main[data-gl-poster] {
+.clock:has([data-spotcheck]:not([data-wait])) .main[data-gl-poster] {
   cursor: pointer;
 }

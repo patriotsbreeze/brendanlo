@@ -211,10 +211,12 @@ function listTools(server: McpServer, lists: Lists) {
     },
     ({ dueWithinDays }) =>
       answer(async () => {
+        lists.ahead();
         const [tabs, marks] = await Promise.all([lists.tabs(), lists.marks()]);
+        const read = await Promise.all(tabs.map((t) => lists.rows(t.tab)));
         const due: ReturnType<typeof brief>[] = [];
-        const counts = await each(tabs, async (t) => {
-          const rows = (await lists.rows(t.tab)) ?? [];
+        const counts = tabs.map((t, i) => {
+          const rows = read[i] ?? [];
           for (const r of rows) {
             const m = marks.get(`${t.tab}/${r.id}`);
             const left = daysUntil(str(r.deadline) || null);
@@ -258,6 +260,7 @@ function listTools(server: McpServer, lists: Lists) {
     },
     (q) =>
       answer(async () => {
+        if (!q.tab) lists.ahead();
         const [tabs, marks] = await Promise.all([q.tab ? [{ tab: q.tab }] : lists.tabs(), lists.marks()]);
         const words = plain(q.query).split(" ").filter(Boolean);
         const hits: { tab: string; row: Row; score: number }[] = [];
@@ -481,8 +484,8 @@ function listTools(server: McpServer, lists: Lists) {
     },
     ({ tab, items }) =>
       answer(async () => {
-        const there = new Set((await need(lists, tab)).map((r) => r.id));
-        const marks = await lists.marks();
+        const [rows, marks] = await Promise.all([need(lists, tab), lists.marks()]);
+        const there = new Set(rows.map((r) => r.id));
         const can = markOptions(tab);
         const results = await each(items, ({ id, status, note }) =>
           tell(id, async () => {
@@ -558,11 +561,11 @@ function pageTools(server: McpServer, lists: Lists) {
     },
     ({ page }) =>
       answer(async () => {
-        const pages = await lists.pages();
+        // The first is also what says whether this agent may see them.
+        const [pages, now] = await Promise.all([lists.pages(), page ? read(page) : null]);
         if (!page) {
           return { pages: ["home", ...pages.filter((p) => p.page !== "home" && !p.hidden).map((p) => p.page)].map((p) => ({ page: p, at: addressOf(p) })) };
         }
-        const now = await read(page);
         if (!now) throw new No("there is no page by that name.");
         return { page, at: addressOf(page), says: now };
       }),

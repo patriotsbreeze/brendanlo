@@ -364,9 +364,13 @@ export default function Index({ rows, children }: { rows: number; children: Reac
     const onLeave = () => window.clearTimeout(timer);
 
     // A stepper's later frames load as soon as a pointer is over its stage.
+    // Not where the 3d scene is up (data-gl, show.ts): it covers them and
+    // loads its own. Left unmarked, so if the scene goes, the next move warms
+    // them after all.
     const onOver = (e: PointerEvent) => {
       const st = (e.target as Element).closest("section[data-stage]");
       if (st && !st.hasAttribute("data-warm")) {
+        if (root.hasAttribute("data-gl") && st.querySelector("[data-gl-box]")) return;
         st.setAttribute("data-warm", "");
         warm(st, true);
       }

@@ -15,6 +15,7 @@ import {
   type SkillRow,
 } from "../../_lib/stats";
 import { Meter, pointsText } from "./kit";
+import { useAfterPaint } from "./useAfterPaint";
 
 const ORDER = Object.keys(AREAS) as Area[];
 
@@ -31,14 +32,21 @@ export function SkillTable({
   kinds?: readonly KindRow[];
   open?: boolean;
 }) {
+  // The button answers at once, and the rows, a hundred or more, a frame later.
+  const [pressed, setPressed] = useState(open);
   const [showKinds, setShowKinds] = useState(open);
+  const afterPaint = useAfterPaint();
+  const toggle = () => {
+    setPressed(!pressed);
+    afterPaint(() => setShowKinds(!pressed));
+  };
   const areas = ORDER.filter((a) => rows.some((r) => r.skill.area === a));
   return (
     <>
       {kinds.length > 0 && (
         <p className="note tsKindToggle">
-          <button type="button" className="link" aria-pressed={showKinds} onClick={() => setShowKinds(!showKinds)}>
-            {showKinds ? "hide" : "show"} each kind of question ({kinds.length})
+          <button type="button" className="link" aria-pressed={pressed} onClick={toggle}>
+            {pressed ? "hide" : "show"} each kind of question ({kinds.length})
           </button>
         </p>
       )}

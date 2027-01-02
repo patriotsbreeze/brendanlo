@@ -1,0 +1,63 @@
+/* /exp3's own ground: the evening's colors, which everything on the page and
+ * in the scene (gl/palette.ts) is painted with. */
+:root {
+  --zenith: #143c4e;
+  --upper: #34647e;
+  --low: #f08059;
+  --horizon: #ffb257;
+  --road: #23264a;
+  --green: #0b5a45;
+  --green-deep: #084636;
+  --enamel: #eff1ec;
+  --taxi: #ffbe3d;
+  --taxi-deep: #d98f12;
+  --ink: #14233a;
+  --steel: #41596a;
+  --red: #c53524;
+}
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+html {
+  -webkit-text-size-adjust: 100%;
+  background: var(--road);
+}
+body {
+  margin: 0;
+  background: var(--road);
+  color: var(--enamel);
+  font: 500 17px/1.45 var(--sign), "Highway Gothic", "Trebuchet MS", sans-serif;
+  font-synthesis: none;
+}
+h1,
+h2,
+h3,
+p,
+ul,
+ol,
+figure {
+  margin: 0;
+  padding: 0;
+}
+ul,
+ol {
+  list-style: none;
+}
+a {
+  color: inherit;
+}
+button {
+  font: inherit;
+  color: inherit;
+}
+img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+:focus-visible {
+  outline: 3px solid var(--taxi);
+  outline-offset: 3px;
+}

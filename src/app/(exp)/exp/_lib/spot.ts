@@ -1,9 +1,8 @@
 /* sidewalk's "check a spot": a port of street rules' queryPointReport
  * (yogendrarau/Sidewalk src/lib/legality/query.js:35-85, his commit
  * a180159) and the words of its report panel (StreetRuleReport.jsx), for
- * the page. Loaded only on the first check (SpotCheck's import()), with
- * sidewalk.json, which it imports the same way city.ts does, so the
- * bundler keeps the one data chunk both use.
+ * the page. This code comes with the page; the list's data comes later
+ * (sidewalk.ts), in the one download the 3d tile uses too.
  *
  * The port exists because query.js imports data.js, which imports the
  * app's raw json files. The distance math is the app's own, vendored
@@ -12,11 +11,11 @@
  * the scene only animates the matches it is handed. */
 
 import { SIDEWALK } from "../_data/facts";
+import { loadSidewalk, type Sidewalk as Data } from "./sidewalk";
 import { pointToGeometryMeters } from "./street-rules/geo.js";
 import { rowStatusAt } from "./street-rules/status.js";
 import type { Status, Wall } from "./street";
 
-type Data = typeof import("../_data/sidewalk.json");
 type Row = Data["rows"][number] & { d?: string; pt?: number[]; side?: string };
 type Geometry = Parameters<typeof pointToGeometryMeters>[1];
 
@@ -104,8 +103,10 @@ const low = (s: string) => s.toLowerCase().replace(/'/g, "’");
 
 let loaded: Promise<Spots> | null = null;
 export function loadSpots(): Promise<Spots> {
-  loaded ??= import("../_data/sidewalk.json").then((m) => make((m.default ?? m) as Data));
-  return loaded;
+  if (loaded) return loaded;
+  const p = loadSidewalk().then(make);
+  p.catch(() => (loaded = null)); // the next press tries again
+  return (loaded = p);
 }
 
 function make(data: Data): Spots {

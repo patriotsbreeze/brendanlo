@@ -297,16 +297,24 @@ export function hourlyOf(pay: Pay | null): number | null {
 const CHICAGO = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Chicago" });
 
 /** Whole days from today (in Chicago) to an ISO date; negative once past. */
-export function daysUntil(iso: string | null, today = new Date()): number | null {
+export function daysUntil(iso: string | null, today?: Date): number | null {
   if (!iso || !/^\d{4}-\d{2}-\d{2}/.test(iso)) return null;
-  const here = CHICAGO.format(today);
+  const here = today ? CHICAGO.format(today) : dayNow();
   const a = Date.parse(`${here}T00:00:00Z`);
   const b = Date.parse(`${iso.slice(0, 10)}T00:00:00Z`);
   return Number.isFinite(b) ? Math.round((b - a) / 86_400_000) : null;
 }
 
-/** What day it is for deadlines. */
-export const dayNow = () => CHICAGO.format(new Date());
+let last = { minute: NaN, day: "" };
+
+/** What day it is for deadlines. Worked out once a minute, as a list asks for every
+ * row: the day there only ever changes on the minute. */
+export function dayNow(): string {
+  const now = Date.now();
+  const minute = Math.floor(now / 60_000);
+  if (minute !== last.minute) last = { minute, day: CHICAGO.format(now) };
+  return last.day;
+}
 
 /** Which rows of a list are new: first listed this week, and after the rest of
  * it was. A list's first rows are all as old as each other, so none of those. */

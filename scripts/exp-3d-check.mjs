@@ -67,6 +67,9 @@ function check(id, ok, detail = "") {
   results.push({ id, ok: Boolean(ok), detail: typeof detail === "string" ? detail : JSON.stringify(detail) });
   console.log(`${ok ? "ok  " : "FAIL"} ${id}${detail ? `  ${typeof detail === "string" ? detail : JSON.stringify(detail)}` : ""}`);
 }
+// sidewalk.json: a file of its own, fetched (exp/_lib/sidewalk.ts) and kept in
+// the same maps as the scripts
+const SW_JSON = /\/sidewalk\.[^/]*\.json(\?|$)/;
 const section = (s) => ONLY.includes(s);
 
 // ---- static: 1 to 6 (the chunk half of 6 runs in desk, with the network)
@@ -494,7 +497,7 @@ async function viz1440(dsf) {
   const p = await page({ width: 1440, height: 900 }, { dsf, tag: `desk${dsf}`, init: SCAN_REC });
   const js = new Map(); // url -> body
   p.on("response", async (r) => {
-    if (r.request().resourceType() === "script" || /\.js(\?|$)/.test(r.url())) {
+    if (r.request().resourceType() === "script" || /\.js(\?|$)/.test(r.url()) || SW_JSON.test(r.url())) {
       try {
         js.set(r.url(), await r.body());
       } catch {}
@@ -861,7 +864,7 @@ async function viz1440(dsf) {
     const names = new Set([...js.keys()].map((u) => path.basename(new URL(u).pathname)));
     const was = new Set([...beforeTap].map((u) => path.basename(new URL(u).pathname)));
     const court = CHUNKS?.scenes["pickle-ai"]?.code ?? [];
-    const sw = [...(CHUNKS?.scenes.sidewalk?.code ?? []), ...(CHUNKS?.scenes.sidewalk?.data ?? [])];
+    const sw = [...(CHUNKS?.scenes.sidewalk?.code ?? []), ...[...names].filter((n) => SW_JSON.test(`/${n}`))];
     check("6 pickle-ai's chunks load after its activate, no sidewalk's", court.length > 0 && court.every((n) => names.has(n) && !was.has(n)) && !sw.some((n) => names.has(n)), {
       court,
       early: court.filter((n) => was.has(n)),
@@ -923,13 +926,13 @@ async function viz1440(dsf) {
   const cs = await stats(p);
   const red1 = share(await pixels(p, '[data-gl-box="sidewalk"]', "city-501pm.png"), "#c0271c", 24);
   await p.screenshot({ path: path.join(OUT, "city-501pm-page.png") });
-  // the city's code and its data chunk (sidewalk.json) load only now
+  // the city's code and its data (sidewalk.json) load only now
   const cityChunks = [...js.keys()].filter((u) => !before.has(u));
   const cityNames = cityChunks.map((u) => path.basename(new URL(u).pathname));
-  const swData = CHUNKS?.scenes.sidewalk?.data ?? [];
+  const swData = [...js.keys()].filter((u) => SW_JSON.test(u));
   const swCode = CHUNKS?.scenes.sidewalk?.code ?? [];
-  const cityKB = swData.reduce((n, c) => n + (CHUNKS.size.get(c) ?? Infinity), 0) / 1024;
-  check("6 sidewalk.json chunk ≤ 30 KB gzip, only with the city", swData.length >= 1 && swData.every((n) => cityNames.includes(n)) && cityKB <= 30, { kb: +cityKB.toFixed(1), n: swData.length });
+  const cityKB = swData.reduce((n, u) => n + gz(js.get(u)), 0) / 1024;
+  check("6 sidewalk.json ≤ 30 KB gzip, only with the city", swData.length === 1 && cityChunks.includes(swData[0]) && cityKB <= 30, { kb: +cityKB.toFixed(1), n: swData.length });
   check("6 sidewalk's chunks load after its activate", swCode.length > 0 && swCode.every((n) => cityNames.includes(n)), { code: swCode, loaded: cityNames });
   // 17. the readout over a red wall
   const sb = await p.locator('[data-gl-box="sidewalk"]').boundingBox();
@@ -1187,7 +1190,7 @@ async function cprDesk() {
   const p = await page({ width: 1440, height: 900 }, { tag: "cpr1440", init: CPR_REC });
   const js = new Map();
   p.on("response", async (r) => {
-    if (r.request().resourceType() === "script" || /\.js(\?|$)/.test(r.url())) {
+    if (r.request().resourceType() === "script" || /\.js(\?|$)/.test(r.url()) || SW_JSON.test(r.url())) {
       try {
         js.set(r.url(), await r.body());
       } catch {}
@@ -1543,7 +1546,7 @@ async function cityDesk() {
   const p = await page({ width: 1440, height: 900 }, { tag: "city", init: SW_REC });
   const js = new Map();
   p.on("response", async (r) => {
-    if (r.request().resourceType() === "script" || /\.js(\?|$)/.test(r.url())) {
+    if (r.request().resourceType() === "script" || /\.js(\?|$)/.test(r.url()) || SW_JSON.test(r.url())) {
       try {
         js.set(r.url(), await r.body());
       } catch {}
@@ -1683,9 +1686,9 @@ async function cityDesk() {
   }
   const st7 = await p.evaluate(() => window.__sw.slice());
   check("14f a tap off the carts checks that spot", Boolean(c7?.shown && TITLES.includes(c7.h2) && st7.includes("dive")), { spot, h2: c7?.h2, states: st7 });
-  // 6: sidewalk.json is one chunk, shared by the city and the check
+  // 6: sidewalk.json comes once, shared by the city and the check
   const proj = [...js.values()].filter((b) => b.toString().includes('"proj":')).length;
-  check("6 sidewalk.json one chunk, shared by the city and the check", proj === 1, { chunks: proj });
+  check("6 sidewalk.json comes once, shared by the city and the check", proj === 1, { files: proj });
   // 28: axe with a card open (after its 200 ms rise)
   await p.waitForTimeout(500);
   await p.addScriptTag({ path: path.join(ROOT, "node_modules/axe-core/axe.js") });
@@ -1806,7 +1809,7 @@ async function cityOff() {
     const p = await page({ width: 1440, height: 900 }, { tag: "cityoff" });
     const js = new Map();
     p.on("response", async (r) => {
-      if (/\.js(\?|$)/.test(r.url())) {
+      if (/\.js(\?|$)/.test(r.url()) || SW_JSON.test(r.url())) {
         try {
           js.set(r.url(), await r.body());
         } catch {}

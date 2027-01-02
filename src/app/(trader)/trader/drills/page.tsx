@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { DrillList } from "../_components/DrillList";
-import { TLink } from "../_components/TLink";
 import { firmBySlug, FIRMS } from "../_content/firms";
+import { IntentLink } from "../firms/IntentLink";
 import { FIRM_DRILLS, FOCUS_DRILLS } from "../_lib/drills";
 import { MARKET_DRILLS } from "../_lib/market";
 import { AREAS, skillOf, type Area } from "../_lib/skills";
@@ -62,7 +62,8 @@ export default function DrillsTab() {
         {firms.map((slug) => (
           <div key={slug} className="drillGroup">
             <h3>
-              <TLink href={`/trader/firms/${slug}`}>{firmBySlug(slug)?.name ?? pretty(slug)}</TLink>
+              {/* The cards are what this page is for: a guide is fetched when reached for. */}
+              <IntentLink href={`/trader/firms/${slug}`}>{firmBySlug(slug)?.name ?? pretty(slug)}</IntentLink>
             </h3>
             <DrillList drills={FIRM_DRILLS.filter((d) => d.firm === slug)} />
           </div>

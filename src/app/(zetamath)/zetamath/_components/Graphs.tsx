@@ -1,14 +1,19 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { memo, useEffect, useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { describeKey, OP_NAME, OPS, STANDARD_KEY } from "../_lib/problems";
 import { byDay, DAY_MS, dayKey, dayToMs, trailingMean, type Run } from "../_lib/runs";
 import { AttemptChart, WINDOW } from "./AttemptChart";
 import { clock, scoreDomain, shortDay } from "./chartKit";
 import { DayChart } from "./DayChart";
 import { EnterForm } from "./Account";
+import { ReloadWords } from "./ReloadWords";
 import { useRuns } from "./RunsProvider";
+import { Stat } from "./Stat";
 import { ZLink } from "./ZLink";
+
+export { Stat };
 
 const RANGES = [
   ["30", "last 30 days"],
@@ -17,6 +22,7 @@ const RANGES = [
 ] as const;
 
 const PAGE = 20;
+const NONE: readonly Run[] = [];
 
 export function Graphs() {
   const { status, account, runs } = useRuns();
@@ -52,7 +58,25 @@ export function Graphs() {
       (kinds[0][1] > 0 ? STANDARD_KEY : (kinds[1]?.[0] ?? STANDARD_KEY)));
   const kind = picked !== null && kinds.some(([key]) => key === picked) ? picked : fallback;
 
-  if (status === "loading") return <p className="lede holding">loading runs…</p>;
+  const view = useMemo(() => {
+    const since = range === "all" ? -Infinity : dayToMs(today) - (Number(range) - 1) * DAY_MS;
+    const everything = runs.filter((r) => r.settings === kind);
+    const history = everything.filter((r) => !r.excluded);
+    const inView = everything.filter((r) => dayToMs(r.day) >= since);
+    const counted = inView.filter((r) => !r.excluded);
+    const excluded = inView.filter((r) => r.excluded);
+    const shown = showExcluded ? inView : counted;
+    return {
+      history,
+      inView,
+      counted,
+      excluded,
+      shown,
+      earlier: (showExcluded ? everything : history).length - shown.length,
+    };
+  }, [runs, kind, range, today, showExcluded]);
+
+  if (status === "loading") return <p className="lede holding roomy">loading runs…</p>;
 
   if (!account && status === "ready") {
     return (
@@ -74,7 +98,10 @@ export function Graphs() {
         </h1>
         <p className="lede">
           {status === "error" ? (
-            "the database didn't answer. reload to try again."
+            <>
+              {"the database didn't answer. "}
+              <ReloadWords />
+            </>
           ) : (
             <>
               finish one on the <ZLink href="/zetamath">play tab</ZLink> and it shows up here.
@@ -85,14 +112,7 @@ export function Graphs() {
     );
   }
 
-  const since = range === "all" ? -Infinity : dayToMs(today) - (Number(range) - 1) * DAY_MS;
-  const everything = runs.filter((r) => r.settings === kind);
-  const history = everything.filter((r) => !r.excluded);
-  const inView = everything.filter((r) => dayToMs(r.day) >= since);
-  const counted = inView.filter((r) => !r.excluded);
-  const excluded = inView.filter((r) => r.excluded);
-  const shown = showExcluded ? inView : counted;
-  const earlier = (showExcluded ? everything : history).length - shown.length;
+  const { history, inView, counted, excluded, shown, earlier } = view;
 
   return (
     <>
@@ -101,7 +121,7 @@ export function Graphs() {
       </h1>
       {status === "error" && (
         <p role="status" className="note loadNote">
-          couldn&rsquo;t load the recorded runs, so some may be missing. reload to try again.
+          couldn&rsquo;t load the recorded runs, so some may be missing. <ReloadWords />
         </p>
       )}
       <div className="filters">
@@ -147,7 +167,7 @@ export function Graphs() {
           counted={counted}
           shown={shown}
           before={earlier}
-          excluded={showExcluded ? excluded : []}
+          excluded={showExcluded ? excluded : NONE}
           today={today}
         />
       )}
@@ -158,7 +178,8 @@ export function Graphs() {
   );
 }
 
-function Figures({
+/** Memoised: saving a tick says so in several steps, and only one changes the runs. */
+const Figures = memo(function Figures({
   history,
   counted,
   shown,
@@ -291,23 +312,12 @@ function Figures({
       )}
     </>
   );
-}
-
-export function Stat({ label, value, note }: { label: string; value: string; note: string }) {
-  return (
-    <div>
-      <dt>{label}</dt>
-      <dd>
-        <b>{value}</b>
-        <span className="note">{note}</span>
-      </dd>
-    </div>
-  );
-}
+});
 
 function RunTable({ runs, onToggle }: { runs: readonly Run[]; onToggle: () => void }) {
   const { setExcluded } = useRuns();
   const [limit, setLimit] = useState(PAGE);
+  const body = useRef<HTMLTableSectionElement>(null);
   const newest = [...runs].reverse();
   if (newest.length === 0) return null;
   return (
@@ -329,30 +339,42 @@ function RunTable({ runs, onToggle }: { runs: readonly Run[]; onToggle: () => vo
             </th>
           </tr>
         </thead>
-        <tbody>
+        <tbody ref={body}>
           {newest.slice(0, limit).map((r) => (
             <tr key={r.id} className={r.excluded ? "out" : undefined}>
-              <td>{shortDay(r.day)}</td>
+              <td tabIndex={-1}>{shortDay(r.day)}</td>
               <td>{clock(r)}</td>
               <td className="right">{r.score}</td>
               <td className="right">{r.score ? (r.seconds / r.score).toFixed(2) : ""}</td>
-              <td className="right">
-                <input
-                  type="checkbox"
-                  aria-label={`leave out the ${r.score} from ${shortDay(r.day)}, ${clock(r)}`}
-                  checked={r.excluded}
-                  onChange={(e) => {
-                    onToggle();
-                    setExcluded(r.id, e.target.checked);
-                  }}
-                />
+              <td className="right tickCell">
+                {/* The label only so that a finger anywhere in the cell ticks it. */}
+                <label className="tick">
+                  <input
+                    type="checkbox"
+                    aria-label={`leave out the ${r.score} from ${shortDay(r.day)}, ${clock(r)}`}
+                    checked={r.excluded}
+                    onChange={(e) => {
+                      onToggle();
+                      setExcluded(r.id, e.target.checked);
+                    }}
+                  />
+                </label>
               </td>
             </tr>
           ))}
         </tbody>
       </table>
       {limit < newest.length && (
-        <button type="button" className="link" onClick={() => setLimit((n) => n + 100)}>
+        <button
+          type="button"
+          className="link runsMore"
+          onClick={() => {
+            // As in ProblemList: the button goes once everything shows, so focus
+            // moves to the first new row. The page stays where it is.
+            flushSync(() => setLimit(limit + 100));
+            body.current?.rows[limit]?.cells[0].focus({ preventScroll: true });
+          }}
+        >
           show more ({newest.length - limit})
         </button>
       )}

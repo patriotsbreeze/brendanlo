@@ -3,6 +3,7 @@
 import { useMemo } from "react";
 import { share, type Attempt } from "../_lib/attempts";
 import type { DrillSpec } from "../_lib/drills";
+import { warmOn } from "./run/load";
 import { TLink } from "./TLink";
 import { useTrader } from "./TraderProvider";
 
@@ -80,7 +81,9 @@ export function DrillList({ drills, compact = false }: { drills: readonly DrillS
             return (
               <tr key={d.id}>
                 <th scope="row">
-                  <TLink href={`/trader/drills/${d.id}`}>{d.name}</TLink>
+                  <TLink href={`/trader/drills/${d.id}`} {...warmOn(d.engine)}>
+                    {d.name}
+                  </TLink>
                 </th>
                 <td className="r">{m ? pct(m.best) : "–"}</td>
                 <td className="r">{m ? pct(m.last) : "–"}</td>
@@ -97,7 +100,7 @@ export function DrillList({ drills, compact = false }: { drills: readonly DrillS
     <ul className="cards">
       {drills.map((d) => (
         <li key={d.id}>
-          <TLink className="card" href={`/trader/drills/${d.id}`}>
+          <TLink className="card" href={`/trader/drills/${d.id}`} {...warmOn(d.engine)}>
             <h3>{d.name}</h3>
             {d.official && <p className="note">{d.official}</p>}
             <p className="drillShape">

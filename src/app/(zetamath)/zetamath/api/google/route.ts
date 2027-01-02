@@ -2,24 +2,24 @@ import { cleanUsername, type Account } from "../../_lib/accounts";
 import { suggestUsername } from "../../_lib/google";
 import { call, callAsServer, readBody, respond, text } from "../../_server/db";
 import { googleUser } from "../../_server/google";
-import { keep, token } from "../../_server/session";
+import { start, token } from "../../_server/session";
 
 /* Each one takes `google`, the button's {credential, proof}, and believes it only
  * once _server/google.ts has checked it. */
 
 /** Log in with Google, or sign up when given a username. With no account for
- * that Google account yet and no username, says so, with a name to start from. */
+ * that Google account yet and no username, says so, with a name to start from.
+ * `want`: see start(). */
 export async function POST(request: Request) {
   return respond(async () => {
-    const { google, username } = await readBody(request);
+    const { google, username, want } = await readBody(request);
     const user = await googleUser(google);
-    const started = await callAsServer<{ token?: string; account: Account | null }>("google_enter", {
+    const started = await callAsServer<{ account: null } | { token: string; account: Account }>("google_enter", {
       p_google: user.sub,
       p_username: username === undefined ? null : cleanUsername(text(username)),
     });
-    if (!started.token) return { account: null, suggestion: suggestUsername(user.email) };
-    await keep(started.token);
-    return { account: started.account };
+    if (!("token" in started)) return { account: null, suggestion: suggestUsername(user.email) };
+    return start(started, want);
   });
 }
 

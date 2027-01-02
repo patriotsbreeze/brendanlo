@@ -56,23 +56,42 @@ export function quietly<T>(asked: Promise<T>): Promise<T> {
 const DEV_DIST = path.join(process.cwd(), ".data", "opportunities", "dist");
 const NAME = /^[a-z0-9][a-z0-9._-]{0,63}$/;
 
-/** A private file's bytes, or null if there is none. Throws Refused("not_owner")
- * for anyone else. */
-export const ownerFile = async (name: string) => fileFor(await token(), name);
+/** `at` is when it was uploaded, as ownerDocs() says it too. */
+type OwnerFile = { type: string; bytes: Buffer; at: string | null };
 
-/** The same, for whoever holds this token: the owner, or an agent of theirs. */
-export async function fileFor(t: string | null, name: string): Promise<{ type: string; bytes: Buffer } | null> {
+/** Files already read, for as long as this server runs. */
+const files = new Map<string, OwnerFile>();
+
+/** A private file's bytes, or null if there is none. Throws Refused("not_owner")
+ * for anyone else. One read before is sent from memory, but only once the database
+ * has told this same token that it is there and hasn't changed: that is the check
+ * that it may be seen. */
+export async function ownerFile(name: string): Promise<OwnerFile | null> {
+  const t = await token();
+  const old = process.env.NODE_ENV === "development" ? undefined : files.get(name);
+  if (old) {
+    const doc = (await docsFor(t)).find((d) => d.name === name);
+    if (!doc) return null;
+    if (doc.updated_at === old.at) return old;
+  }
+  const file = await fileFor(t, name);
+  if (file?.at) files.set(name, file);
+  return file;
+}
+
+/** The file itself, for whoever holds this token: the owner, or an agent of theirs. */
+export async function fileFor(t: string | null, name: string): Promise<OwnerFile | null> {
   if (!NAME.test(name)) return null;
   try {
-    const doc = await call<{ type: string; body: string }>("owner_doc", { p_token: t, p_name: name });
-    return { type: doc.type, bytes: Buffer.from(doc.body, "base64") };
+    const doc = await call<{ type: string; body: string; updated_at: string }>("owner_doc", { p_token: t, p_name: name });
+    return { type: doc.type, bytes: Buffer.from(doc.body, "base64"), at: doc.updated_at };
   } catch (e) {
     if (!(e instanceof Refused) || e.code !== "missing") throw e;
   }
   if (process.env.NODE_ENV !== "development") return null;
   try {
     const bytes = await readFile(path.join(DEV_DIST, name));
-    return { type: name.endsWith(".pdf") ? "application/pdf" : "application/json", bytes };
+    return { type: name.endsWith(".pdf") ? "application/pdf" : "application/json", bytes, at: null };
   } catch {
     return null;
   }
@@ -87,18 +106,33 @@ export const ownerEdits = cache(async (): Promise<Edit[]> => {
  * when a new one is uploaded, which the database says each time it is asked. */
 const kept = new Map<string, { at: string; rows: { id: string }[] }>();
 
+/** The rows in a file, or none if there is no such file. */
+function rowsIn(file: OwnerFile | null): { id: string }[] {
+  const v: unknown = file ? JSON.parse(file.bytes.toString("utf8")) : [];
+  return Array.isArray(v) ? (v as { id: string }[]) : [];
+}
+
 /** A list as uploaded, read again only once it has changed. `docs` must be what the
  * database just told this same token: that is the check that it may see the list,
- * and nothing kept is given out before it. The rows are shared between requests, so
- * they are never changed in place. */
+ * and nothing kept is given out before it. With nothing kept yet, the list is asked
+ * for straight away instead, with this same token, which is a check of its own. The
+ * rows are shared between requests, so they are never changed in place. */
 export async function rowsFor(t: string | null, name: string, docs: Promise<DocInfo[]>): Promise<{ id: string }[]> {
+  if (process.env.NODE_ENV !== "development" && !kept.has(name)) {
+    // Nobody waits for it on this path.
+    quietly(docs);
+    const file = await fileFor(t, name);
+    const rows = rowsIn(file);
+    // One that isn't there is kept too, as never uploaded, or it would be asked for
+    // each time.
+    kept.set(name, { at: file?.at ?? "", rows });
+    return rows;
+  }
   const doc = (await docs).find((d) => d.name === name);
   if (!doc && process.env.NODE_ENV !== "development") return [];
   const old = kept.get(name);
   if (doc && old?.at === doc.updated_at) return old.rows;
-  const file = await fileFor(t, name);
-  const v: unknown = file ? JSON.parse(file.bytes.toString("utf8")) : [];
-  const rows = Array.isArray(v) ? (v as { id: string }[]) : [];
+  const rows = rowsIn(await fileFor(t, name));
   if (doc) kept.set(name, { at: doc.updated_at, rows });
   return rows;
 }

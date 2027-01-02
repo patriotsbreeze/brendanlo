@@ -1,0 +1,134 @@
+/* The little ribbon. */
+.mini {
+  display: none;
+}
+[data-world="live"] .mini {
+  display: block;
+  position: fixed;
+  z-index: 3;
+  right: clamp(1.25rem, 3.6vw, 3.5rem);
+  bottom: clamp(1rem, 2.6vw, 2.4rem);
+  width: min(27rem, 40vw);
+  color: var(--ink);
+  transition: opacity 0.2s;
+}
+[data-world="live"]:is([data-opened], [data-past]) .mini {
+  opacity: 0;
+  visibility: hidden;
+}
+.over {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.sound {
+  padding: 0.3em 0.6em 0.42em;
+  font-weight: 800;
+  font-size: 1.25rem;
+  line-height: 1;
+  color: var(--print);
+  background: var(--front);
+}
+.sound:hover {
+  filter: brightness(1.12);
+}
+.sound:active {
+  transform: scale(0.95);
+}
+.here {
+  font-weight: 800;
+  font-size: 1.25rem;
+  line-height: 1;
+  width: fit-content;
+  margin-left: auto;
+  padding: 0.3em 0.55em 0.42em 1.05em;
+  color: var(--print);
+  background: var(--front);
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%, 0.5em 50%);
+}
+.mini ol {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(var(--n), 1fr);
+  margin: 0;
+  /* cut out with a margin of the field, for when the big ribbon is behind it */
+  filter: drop-shadow(2px 0 0 var(--field)) drop-shadow(-2px 0 0 var(--field)) drop-shadow(0 2px 0 var(--field)) drop-shadow(0 -2px 0 var(--field));
+}
+.mini a {
+  position: relative;
+  display: block;
+  padding: 0.5rem 0;
+  outline-offset: -2px;
+  touch-action: manipulation;
+}
+.mini svg {
+  display: block;
+  width: calc(100% + 0.5px);
+  height: 2rem;
+  transition: transform 0.22s cubic-bezier(0.3, 1.7, 0.5, 1);
+}
+.mini a:hover svg,
+.mini a:focus-visible svg {
+  transform: translateY(-0.4rem);
+}
+.mini a:active svg {
+  transform: translateY(0.15rem);
+}
+.mini a span {
+  position: absolute;
+  bottom: calc(100% - 0.3rem);
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 0.2em 0.55em 0.34em;
+  font-weight: 800;
+  font-size: 1.125rem;
+  line-height: 1;
+  white-space: nowrap;
+  color: var(--field);
+  background: var(--ink);
+  opacity: 0;
+  pointer-events: none;
+}
+.mini li:nth-last-child(-n + 4) a span {
+  left: auto;
+  right: 0;
+  transform: none;
+}
+.mini a:hover span,
+.mini a:focus-visible span {
+  opacity: 1;
+}
+.mini ol:has(a:hover) .buckle {
+  opacity: 0.35;
+}
+.buckle {
+  position: absolute;
+  top: calc(0.5rem + var(--y, 0.3) * 2rem - 0.3rem);
+  left: calc((var(--x, 0) + 0.5) * 100% / var(--n));
+  width: 1.3rem;
+  height: 1.55rem;
+  margin-left: -0.65rem;
+  border: 0.22rem solid var(--ink);
+  border-radius: 0.3rem;
+  box-shadow:
+    0 0 0 2px var(--field),
+    inset 0 0 0 2px var(--field);
+  pointer-events: none;
+}
+@media (max-width: 767px), (max-aspect-ratio: 4/5) {
+  [data-world="live"] .mini {
+    left: 1.25rem;
+    right: 1.25rem;
+    width: auto;
+    bottom: calc(0.7rem + env(safe-area-inset-bottom));
+  }
+  .here {
+    display: none;
+  }
+  /* out of the words' way */
+  .sound {
+    position: fixed;
+    top: calc(0.8rem + env(safe-area-inset-top));
+    right: 1.25rem;
+  }
+}

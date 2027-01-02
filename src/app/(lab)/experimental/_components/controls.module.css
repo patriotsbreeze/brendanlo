@@ -58,8 +58,17 @@
   background: var(--green);
 }
 
-.key:hover {
-  background: var(--key-hover);
+@media (hover: hover) {
+  .key:hover {
+    background: var(--key-hover);
+  }
+}
+
+/* only presses count: a second tap on a key never zooms the page */
+.key,
+.textButton,
+.radios label {
+  touch-action: manipulation;
 }
 
 .key:active {
@@ -80,6 +89,23 @@
   outline-offset: 3px;
 }
 
+/* 44 px to a finger, the same size to the eye */
+.textButton,
+.radios label {
+  position: relative;
+}
+
+.textButton::after,
+.radios label::after {
+  content: "";
+  position: absolute;
+  inset: -10px -6px;
+}
+
+.radios label::after {
+  inset: -6px 0;
+}
+
 .textButton {
   appearance: none;
   padding: 0;
@@ -95,6 +121,10 @@
 
 .textButton[aria-pressed="true"] {
   text-decoration-thickness: 2px;
+}
+
+.textButton:active {
+  text-decoration-thickness: 3px;
 }
 
 .value {
@@ -201,6 +231,12 @@
   cursor: pointer;
 }
 
+.radios label:active span {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
+}
+
 .radios[data-inline] {
   grid-auto-flow: column;
   justify-content: start;
@@ -236,9 +272,11 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* 44 px to a finger, in the 32 it takes up */
 .range input {
   width: 100%;
-  min-height: 32px;
+  min-height: 44px;
+  margin-block: -6px;
   accent-color: var(--ink);
 }
 
@@ -358,6 +396,12 @@
 .index a:focus-visible .indexName,
 .index a[data-active] .indexName {
   font-weight: 850;
+}
+
+.index a:active .indexName {
+  text-decoration: underline;
+  text-decoration-thickness: 3px;
+  text-underline-offset: 4px;
 }
 
 .toggles {

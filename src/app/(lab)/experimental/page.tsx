@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { Bed } from "./_components/Bed.tsx";
 import { HealthControls, IndexNav, KDial, MealControls, RuleWalk, Shortcuts, VideoFacade, type IndexRow } from "./_components/controls.tsx";
 import { NIGHT_COMMITS } from "./_components/night.ts";
@@ -298,11 +297,10 @@ export default function ExperimentalPage() {
           <a href="https://github.com/patriotsbreeze">github</a> ·{" "}
           <a href="https://www.linkedin.com/in/brendan-lo-8b0b80247/">linkedin</a> ·{" "}
           <a href="https://beliapp.co/app/brendanlo">beli</a> ·{" "}
-          {/* "/" is a different root layout, so this is a full page load either
-            * way (route-groups.md); prefetching its payload would be wasted. */}
-          <Link href="/" prefetch={false}>
-            the plain version
-          </Link>
+          {/* "/" is outside this layout, so this is a full page load either way
+            * (route-groups.md), and <Link> would ask for it twice. */}
+          {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
+          <a href="/">the plain version</a>
         </p>
         <p className={styles.small}>
           brendanlo.xyz (2025) → brendanlo.dev. this is the one where i let myself go.

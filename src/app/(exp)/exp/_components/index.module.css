@@ -47,7 +47,17 @@
   text-decoration: none;
 }
 
-.row:hover .name {
+/* only for a mouse: after a tap a finger's hover stays on the row */
+@media (hover: hover) {
+  .row:hover .name {
+    text-decoration: underline;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 0.12em;
+  }
+}
+
+/* Pressed. A desktop row needs no more: it opens on the way down (focus). */
+.row:active .name {
   text-decoration: underline;
   text-decoration-thickness: 2px;
   text-underline-offset: 0.12em;
@@ -79,6 +89,14 @@
   column-gap: 10px;
   min-height: 48px;
   padding: 9px 20px;
+}
+
+/* a phone's accordion row takes the colors it opens in while it is pressed */
+@media (max-width: 959px) {
+  .item[data-tier="2"] > .row:active {
+    background: var(--bf, var(--f));
+    color: var(--bi, var(--i));
+  }
 }
 
 .item[data-tier="2"] .name {
@@ -247,6 +265,9 @@
     grid-column: 1;
     height: 50vh;
     height: 50svh;
+    /* an empty box, but it counts as a layout shift each time the rows over
+     * it settle (0.08 of the page's score) */
+    visibility: hidden;
   }
 
   /* 12, not 14: more of the tier-2 list fits on the first screen at
@@ -436,6 +457,15 @@
   color: inherit;
 }
 
+/* pressed text: a line under it, heavier than the hover's */
+.links a:active,
+.sources summary:active,
+.commit a:active {
+  text-decoration: underline;
+  text-decoration-thickness: 3px;
+  text-underline-offset: 0.18em;
+}
+
 .sources summary {
   min-height: 44px;
   padding-block: 11px;
@@ -510,6 +540,13 @@
   cursor: zoom-in;
 }
 
+/* pressed, and until its full size is in (Lift) */
+.liftable:active .still,
+.liftable[aria-busy] .still {
+  outline: 3px solid currentColor;
+  outline-offset: -3px;
+}
+
 /* Stills: full width on a phone; on desktop --fit wide (page.tsx). */
 .still {
   display: block;
@@ -577,10 +614,18 @@
   font-size: 16px;
   cursor: pointer;
   text-decoration: none;
+  touch-action: manipulation;
 }
 
-.chip:hover {
-  text-decoration: underline;
+@media (hover: hover) {
+  .chip:hover {
+    text-decoration: underline;
+  }
+}
+
+.chip:active {
+  background: #ffffff;
+  color: #121821;
 }
 
 .chip:focus-visible {
@@ -591,7 +636,20 @@
 /* ---------- the facade (the resource demo) ---------- */
 
 .frameBox {
+  position: relative;
   width: 100%;
+}
+
+/* what the box showed, whole, behind the frame until the video is in */
+.hold {
+  position: absolute;
+  inset: 0;
+}
+
+.hold > * {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
 }
 
 /* healthar's 3d box inside its video's facade: the wrapper takes the stage's
@@ -608,6 +666,11 @@
   width: 100%;
   border: 0;
   background: #ffffff;
+}
+
+.frame[data-waiting] {
+  position: relative;
+  background: transparent;
 }
 
 
@@ -704,6 +767,12 @@
   text-decoration: underline;
   text-underline-offset: 0.18em;
   cursor: pointer;
+  touch-action: manipulation;
+}
+
+.close:active {
+  background: #ffffff;
+  color: #121821;
 }
 
 /* ---------- zetamath: the white panel, high on the red field ---------- */

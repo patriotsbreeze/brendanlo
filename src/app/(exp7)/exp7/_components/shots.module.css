@@ -1,0 +1,74 @@
+.shots {
+  --w: min(300px, 70vw);
+}
+.row {
+  position: relative;
+  display: flex;
+  gap: 26px;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  /* out to the edges of the sheet */
+  margin: 0 calc(var(--out) * -1);
+  padding: 6px var(--out) 22px;
+  scroll-padding: 0 var(--out);
+}
+.row::-webkit-scrollbar {
+  display: none;
+}
+.shot {
+  flex: none;
+  scroll-snap-align: center;
+  cursor: pointer;
+}
+.shots[data-shape="phone"] .shot {
+  width: var(--w);
+  background: #17080f;
+  padding: 7px;
+  border-radius: calc(var(--w) * 0.15);
+  box-shadow: 0 0 0 2px #5b3a49, 0 14px 0 -4px rgb(74 13 48 / 0.28);
+}
+.shot img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.shots[data-shape="phone"] img {
+  border-radius: calc(var(--w) * 0.128);
+}
+.shots[data-shape="wide"] .shot {
+  width: 100%;
+  background: #fff8ee;
+  padding: 10px;
+  border-radius: 6px;
+  box-shadow: 0 10px 0 -3px rgb(74 13 48 / 0.25);
+}
+.names {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+}
+.names button {
+  font-weight: 700;
+  font-size: 1.0625rem;
+  color: inherit;
+  background: none;
+  border: 2px solid transparent;
+  border-radius: 9px;
+  padding: 7px 13px;
+  cursor: pointer;
+}
+.names button[aria-pressed="true"] {
+  background: var(--ink);
+  color: var(--ground);
+}
+.names button:active {
+  translate: 0 2px;
+}
+
+/* nothing to press without a script */
+@media (scripting: none) {
+  .names {
+    display: none;
+  }
+}

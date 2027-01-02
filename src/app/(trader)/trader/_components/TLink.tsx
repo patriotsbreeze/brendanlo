@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link, { useLinkStatus } from "next/link";
 import { useSyncExternalStore, type ComponentProps } from "react";
 import { isShortHost, shorten } from "../_lib/hosts";
 import { inProgress, mayLeave } from "../_lib/inProgress";
@@ -15,7 +15,7 @@ export function useShortHost(): boolean {
 
 /** A link to a trader page, written "/trader/…", that says the short address on
  * a short name. With a test on it asks first, as leaving loses it. */
-export function TLink({ href, ...rest }: Omit<ComponentProps<typeof Link>, "href"> & { href: string }) {
+export function TLink({ href, children, ...rest }: Omit<ComponentProps<typeof Link>, "href"> & { href: string }) {
   const short = useShortHost();
   return (
     <Link
@@ -24,8 +24,17 @@ export function TLink({ href, ...rest }: Omit<ComponentProps<typeof Link>, "href
         if (inProgress() && !mayLeave()) e.preventDefault();
       }}
       {...rest}
-    />
+    >
+      {children}
+      <Waiting />
+    </Link>
   );
+}
+
+/** Marks its link while the page it opens is on the way, for trader.css to keep
+ * the pressed look on (.linkWait). Hidden, so it takes no room and isn't read. */
+function Waiting() {
+  return useLinkStatus().pending ? <span className="linkWait" hidden /> : null;
 }
 
 /** The bare domain from a short name: trader.brendanlo.dev to brendanlo.dev. */

@@ -1,0 +1,517 @@
+/* Two pages in one. As the server sends it: a first screen, then each project
+ * as a painted band. Once the scene is live, the root is the window, the
+ * bands are sheets that slide over the green, and everything else lies in
+ * the empty parts of the picture. */
+
+.root {
+  position: relative;
+  overflow-x: clip;
+  --bar: 64px;
+  --side: clamp(20px, 3.4vw, 56px);
+}
+.root[data-world="live"] {
+  position: fixed;
+  inset: 0;
+  height: 100dvh;
+  overflow: clip;
+  overscroll-behavior: none;
+}
+.canvas {
+  position: absolute;
+  inset: 0 0 auto;
+  width: 100%;
+  height: calc(100dvh - var(--bar));
+  touch-action: pan-y;
+}
+.root[data-world="live"] .canvas {
+  touch-action: none;
+}
+.root[data-world="flat"] .canvas {
+  display: none;
+}
+
+/* ------------------------------------------------------- the first screen */
+
+/* round the opening and the words, so the picture keeps to this screen; once
+ * the root is the window it's the window's */
+.first {
+  position: relative;
+}
+.root[data-world="live"] .first {
+  position: static;
+}
+
+.home {
+  position: relative;
+  display: grid;
+  height: 100dvh;
+  min-height: 640px;
+  grid-template: auto auto 1fr / minmax(0, 43%) 1fr;
+  padding: clamp(20px, 4.6vh, 56px) 0 calc(var(--bar) + 24px) var(--side);
+  pointer-events: none;
+}
+.root[data-world="live"] .home {
+  position: absolute;
+  inset: 0;
+  min-height: 0;
+}
+.home > * {
+  pointer-events: auto;
+}
+.hello {
+  grid-area: 1 / 1;
+}
+.home .free {
+  grid-area: 1 / 2 / 4 / 3;
+  margin: -20px 0 -16px -5vw;
+  pointer-events: none;
+}
+.play {
+  grid-area: 2 / 1;
+  justify-self: start;
+}
+.play,
+.see {
+  display: inline-block;
+  font: 400 1.6rem/1 var(--shrik);
+  text-decoration: none;
+  color: var(--plum);
+  background: var(--yellow);
+  padding: 0.62em 0.95em 0.52em;
+  border-radius: 12px 16px 11px 18px;
+  box-shadow: 0 6px 0 var(--amber);
+  transition: transform 0.12s, box-shadow 0.12s;
+}
+.play {
+  margin-top: 26px;
+}
+/* on the yellow plaza a yellow button would be lost */
+.root[data-coat="yellow"] .see {
+  color: var(--white);
+  background: var(--plum);
+  box-shadow: 0 6px 0 #260416;
+}
+.root[data-coat="yellow"] .see:active {
+  box-shadow: 0 1px 0 #260416;
+}
+.root[data-coat="yellow"] .see:focus-visible {
+  box-shadow: 0 0 0 3px var(--white);
+}
+/* no scene, no course to play */
+.play[data-flat],
+.root[data-world="flat"] .play:not([data-flat]) {
+  display: none;
+}
+.root[data-world="flat"] .play[data-flat] {
+  display: inline-block;
+}
+@media (scripting: none) {
+  .play:not([data-flat]) {
+    display: none;
+  }
+  .play[data-flat] {
+    display: inline-block;
+  }
+}
+@media (hover: hover) {
+  .play:hover,
+  .see:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 0 var(--amber);
+  }
+}
+.play:active,
+.see:active {
+  transform: translateY(5px);
+  box-shadow: 0 1px 0 var(--amber);
+}
+.play:focus-visible,
+.see:focus-visible {
+  box-shadow: 0 0 0 3px var(--white);
+}
+
+/* ------------------------------------------------------- beside the green */
+
+.hud,
+.club,
+.root[data-world="live"] .takes {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template: auto auto 1fr / minmax(0, 36%) 1fr;
+  padding: clamp(20px, 5vh, 60px) 0 calc(var(--bar) + 20px) var(--side);
+  pointer-events: none;
+}
+.hud > *,
+.club > *,
+.root[data-world="live"] .takes > * {
+  pointer-events: auto;
+}
+.name {
+  grid-area: 1 / 1;
+}
+.big {
+  font: 400 clamp(3rem, 7.6vw, 8.2rem) / 0.84 var(--shrik);
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+.one {
+  margin-top: 0.7em;
+  max-width: 17em;
+  font-size: clamp(1.2rem, 1.75vw, 1.7rem);
+  line-height: 1.22;
+  font-weight: 600;
+}
+.free {
+  pointer-events: none !important;
+}
+.hud .free,
+.club .free,
+.takes .free {
+  grid-area: 1 / 2 / 4 / 3;
+  margin: -10px 24px 0 0;
+}
+.free[data-free="open"] {
+  position: absolute;
+  inset: 40px 62% calc(var(--bar) + 20px) 20px;
+}
+.acts {
+  grid-area: 2 / 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px 24px;
+  margin-top: 28px;
+}
+.acts > *:not(.see),
+.onward > * {
+  font: 700 1.125rem/1.2 var(--cabin);
+  background: none;
+  border: 0;
+  padding: 10px 0;
+  text-decoration: underline 3px;
+  text-underline-offset: 6px;
+  cursor: pointer;
+}
+.acts > *:not(.see):active,
+.onward > *:active {
+  translate: 0 2px;
+}
+.acts > button:disabled {
+  visibility: hidden;
+}
+.count {
+  grid-area: 3 / 1;
+  align-self: start;
+  margin-top: 22px;
+  font: 400 1.7rem/1 var(--shrik);
+}
+.putt {
+  position: absolute;
+  right: 24px;
+  bottom: calc(var(--bar) + 24px);
+  font: 700 1.0625rem/1 var(--cabin);
+  color: var(--white);
+  background: var(--plum);
+  border: 0;
+  border-radius: 9px;
+  padding: 12px 16px;
+}
+.root:not([data-keyed]) .putt,
+.putt:not(:focus-visible) {
+  opacity: 0;
+  pointer-events: none;
+}
+.hint {
+  position: absolute;
+  left: 0;
+  top: 0;
+  font: 400 1.5rem/1 var(--shrik);
+  color: var(--white);
+  background: var(--plum);
+  padding: 0.55em 0.75em 0.45em;
+  border-radius: 13px 15px 12px 16px;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.25s;
+  white-space: nowrap;
+}
+.said {
+  position: absolute;
+  clip-path: inset(50%);
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+.sound {
+  position: absolute;
+  bottom: calc(var(--bar) + 18px);
+  left: var(--side);
+  font-weight: 700;
+  font-size: 1rem;
+  background: none;
+  border: 0;
+  padding: 8px 0;
+  text-decoration: underline 2px;
+  text-underline-offset: 5px;
+  cursor: pointer;
+}
+
+/* which of them shows */
+.root[data-world="live"] .home,
+.hud,
+.club,
+.root[data-world="live"] .takes {
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.18s, visibility 0s 0.18s;
+}
+.root[data-open] .sound {
+  display: none;
+}
+.root[data-view="home"] .home,
+.root[data-view="hole"]:not([data-open]) .hud,
+.root[data-view="club"]:not([data-open]) .club,
+.root[data-world="live"][data-view="takes"] .takes {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 0.3s 0.22s, visibility 0s 0.22s;
+}
+
+/* ------------------------------------------------------------- the sheets */
+
+.sheet {
+  position: relative;
+  background: var(--ground);
+  color: var(--ink);
+  --out: var(--side);
+  padding: clamp(56px, 8vw, 110px) var(--side) clamp(72px, 9vw, 130px);
+  container-type: inline-size;
+}
+/* a scalloped edge, like the awning of a stand */
+.sheet::before {
+  content: "";
+  position: absolute;
+  background: var(--ground);
+  --r: 20px;
+  inset: calc(var(--r) * -1 + 1px) 0 auto;
+  height: var(--r);
+  mask: radial-gradient(circle at 50% 100%, #000 calc(var(--r) - 0.5px), #0000 var(--r)) 0 0 / calc(var(--r) * 2) 100%;
+}
+.root[data-world="live"] .sheet {
+  position: absolute;
+  inset: 0 0 var(--bar) auto;
+  width: min(61%, 1080px);
+  --out: clamp(32px, 3.2vw, 56px);
+  padding: 40px var(--out) 48px;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--ink) 50%, transparent) transparent;
+  translate: 104% 0;
+  visibility: hidden;
+  transition: translate 0.42s cubic-bezier(0.5, 0, 0.8, 0.4), visibility 0s 0.42s;
+  z-index: 3;
+  clip-path: inset(0 0 0 0);
+  mask: radial-gradient(circle at 100% 50%, #000 19.5px, #0000 20px) 0 0 / 20px 40px repeat-y, linear-gradient(#000 0 0) 19.5px 0 / 100% 100% no-repeat;
+}
+.root[data-world="live"] .sheet::before {
+  display: none;
+}
+.root[data-world="live"] .sheet[data-on="true"] {
+  translate: 0 0;
+  visibility: visible;
+  transition: translate 0.62s cubic-bezier(0.2, 0.9, 0.25, 1);
+}
+.shut {
+  display: inline-block;
+  margin-bottom: 26px;
+  font: 700 1.0625rem/1.2 var(--cabin);
+  text-decoration: underline 2px;
+  text-underline-offset: 5px;
+  padding: 6px 0;
+}
+.onward {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 28px;
+  margin-top: 52px;
+}
+.sheet :focus-visible {
+  outline-color: var(--ink);
+  box-shadow: none;
+}
+
+/* -------------------------------------------------------------- the takes */
+
+.takes {
+  padding: clamp(56px, 8vw, 110px) var(--side);
+}
+.takes > h2 {
+  font-size: clamp(3rem, 8vw, 8rem);
+  line-height: 0.86;
+  margin-bottom: 0.5em;
+}
+.takes ol {
+  display: grid;
+  gap: 44px;
+  max-width: 900px;
+}
+.root[data-world="live"] .takes > h2 {
+  grid-area: 1 / 1;
+  font-size: clamp(2.7rem, 6.6vw, 7.4rem);
+  line-height: 0.84;
+  margin: 0;
+}
+.root[data-world="live"] .takes ol {
+  grid-area: 2 / 1;
+  display: grid;
+  margin-top: 20px;
+}
+.root[data-world="live"] .takes > ol > li {
+  grid-area: 1 / 1;
+  opacity: 0;
+  visibility: hidden;
+}
+.root[data-world="live"] .takes > ol > li[data-on="true"] {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 0.3s 0.25s;
+}
+.root[data-world="live"] .takes .acts {
+  grid-area: 3 / 1;
+  align-self: start;
+}
+/* they only take focus on the way to their buttons */
+.takes li:focus-visible,
+.club:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+/* the sign in the scene says it; here it's for ears */
+.root[data-world="live"] .takes > ol > li > p:first-child {
+  position: absolute;
+  clip-path: inset(50%);
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+
+/* --------------------------------------------------------------- on phones */
+
+@media (max-width: 820px), (max-aspect-ratio: 95/100) {
+  .root {
+    --bar: calc(56px + env(safe-area-inset-bottom, 0px));
+    --side: 20px;
+  }
+  .home,
+  .hud,
+  .club,
+  .root[data-world="live"] .takes {
+    grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr);
+    padding: calc(16px + env(safe-area-inset-top, 0px)) 20px calc(var(--bar) + 14px);
+  }
+  .home {
+    min-height: 700px;
+    height: auto;
+    min-height: 100dvh;
+  }
+  .root[data-world="live"] .home {
+    height: 100dvh;
+  }
+  .hello,
+  .name {
+    grid-area: 1 / 1;
+  }
+  .home .free,
+  .hud .free,
+  .club .free,
+  .takes .free {
+    grid-area: 2 / 1;
+    margin: 6px -14px;
+  }
+  .home .free {
+    min-height: 262px;
+  }
+  .root[data-world="live"] .home .free {
+    min-height: 0;
+  }
+  .play,
+  .acts,
+  .root[data-world="live"] .takes .acts {
+    grid-area: 3 / 1;
+    margin-top: 0;
+  }
+  .root[data-world="live"] .takes {
+    grid-template: auto minmax(0, 1fr) auto auto / minmax(0, 1fr);
+  }
+  .root[data-world="live"] .takes ol {
+    grid-area: 3 / 1;
+    max-height: 40dvh;
+    margin: 0 0 14px;
+    overflow: auto;
+    font-size: 1rem;
+    line-height: 1.4;
+  }
+  .root[data-world="live"] .takes .acts {
+    grid-area: 4 / 1;
+  }
+  .play {
+    justify-self: stretch;
+    text-align: center;
+    font-size: 1.5rem;
+  }
+  .acts {
+    position: relative;
+    gap: 8px 22px;
+  }
+  .acts > button {
+    position: absolute;
+    right: 0;
+    bottom: calc(100% + 6px);
+  }
+  .see {
+    font-size: 1.3rem;
+  }
+  .big {
+    font-size: clamp(2.7rem, 13.5vw, 5rem);
+  }
+  .one {
+    font-size: 1.125rem;
+    margin-top: 0.5em;
+  }
+  .count {
+    grid-area: 2 / 1;
+    align-self: end;
+    margin: 0 0 14px;
+    font-size: 1.35rem;
+  }
+  .sound {
+    inset: auto 14px calc(9px + env(safe-area-inset-bottom, 0px)) auto;
+    z-index: 6;
+  }
+  .hint {
+    font-size: 1.2rem;
+  }
+  .free[data-free="open"] {
+    inset: 8px 10px 62% 10px;
+  }
+  .root[data-world="live"] .sheet {
+    inset: 15dvh 0 0;
+    width: 100%;
+    --out: 20px;
+    padding: 26px 20px calc(var(--bar) + 32px);
+    translate: 0 104%;
+    mask: radial-gradient(circle at 50% 100%, #000 13.5px, #0000 14px) 50% 0 / 28px 14px repeat-x, linear-gradient(#000 0 0) 0 13.5px / 100% 100% no-repeat;
+  }
+  .shut {
+    margin-bottom: 14px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .root[data-world="live"] .sheet,
+  .root[data-world="live"] .sheet[data-on="true"] {
+    transition: opacity 0.2s;
+  }
+}

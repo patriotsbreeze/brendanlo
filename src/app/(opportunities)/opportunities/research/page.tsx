@@ -16,10 +16,10 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ v
   return (
     <>
       <nav className="spans" aria-label="research view">
-        <OLink href="/opportunities/research" className="link" aria-pressed={!nasa}>
+        <OLink prefetch={false} href="/opportunities/research" className="link" aria-pressed={!nasa}>
           professors
         </OLink>
-        <OLink href="/opportunities/research?view=nasa" className="link" aria-pressed={nasa}>
+        <OLink prefetch={false} href="/opportunities/research?view=nasa" className="link" aria-pressed={nasa}>
           NASA &amp; national labs
         </OLink>
       </nav>

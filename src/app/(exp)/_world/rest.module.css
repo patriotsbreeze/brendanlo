@@ -29,6 +29,17 @@
   border-bottom: 1px solid #c9cdd4;
 }
 
+/* a long name or link may break where it must: at 320 px one was wider
+ * than the screen and the page slid sideways */
+.words {
+  min-width: 0;
+}
+
+.words .h3,
+.words .links a {
+  overflow-wrap: anywhere;
+}
+
 .pic img {
   width: 100%;
   aspect-ratio: 16 / 10;
@@ -55,13 +66,35 @@
 }
 
 .links a {
+  position: relative;
   padding: 4px 0;
 }
 
 .sources summary {
+  position: relative;
   width: max-content;
   cursor: pointer;
   color: var(--muted);
+}
+
+/* 44 px to a finger, the same size to the eye */
+.links a::after,
+.sources summary::after {
+  content: "";
+  position: absolute;
+  inset: -6px;
+}
+
+.sources summary::after {
+  inset: -4px -8px -16px;
+}
+
+/* pressed: a heavier line than the hover's 2 px (exp.css) */
+.rest a:active,
+.sources summary:active {
+  text-decoration: underline;
+  text-decoration-thickness: 3px;
+  text-underline-offset: 0.18em;
 }
 
 .cols {

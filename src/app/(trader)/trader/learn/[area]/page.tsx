@@ -2,12 +2,19 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { TLink } from "../../_components/TLink";
 import { LESSONS, lessonOf } from "../../_content/lessons";
-import { drillById, focusDrill } from "../../_lib/drills";
+import { focusDrill } from "../../_lib/drills";
 import { AREAS, skillOf, type Area } from "../../_lib/skills";
 
 type Props = { params: Promise<{ area: string }> };
 
 const find = (area: string) => (area in AREAS ? lessonOf(area as Area) : null);
+
+/** A description of at most 160 characters, cut at a word. */
+function short(text: string): string {
+  if (text.length <= 160) return text;
+  const cut = text.slice(0, 159);
+  return `${cut.slice(0, cut.lastIndexOf(" ")).replace(/[\s.,;:(]+$/, "")}…`;
+}
 
 export function generateStaticParams() {
   return LESSONS.map((l) => ({ area: l.area }));
@@ -20,7 +27,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return lesson
     ? {
         title: lesson.title,
-        description: lesson.why.slice(0, 160),
+        description: short(lesson.why),
         alternates: { canonical: `/trader/learn/${lesson.area}` },
       }
     : {};
@@ -124,7 +131,6 @@ export default async function LessonPage({ params }: Props) {
           </ul>
         </section>
       )}
-      {drillById(`focus-${lesson.skills[0]?.skill}`) === null && null}
     </article>
   );
 }

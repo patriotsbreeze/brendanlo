@@ -21,9 +21,21 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = { themeColor: "#ffffff", colorScheme: "light" };
 
+/* Runs before anything else here loads. The runs are asked for now, not once the
+ * scripts are in and React has started, which on a phone is a second later: see
+ * askedAhead() in RunsProvider, which takes the answer. And if someone was logged
+ * in last time, <html> says so (data-known), so that a page still loading leaves
+ * room for theirs: see .roomy in zetamath.css. */
+const FIRST = `window.__zmRuns=fetch("/zetamath/api/runs",{cache:"no-store"}).then(function(r){return r.json().then(function(b){return r.ok?b:{error:b.error||"unreachable"}})}).catch(function(){return{error:"unreachable"}});
+try{if(JSON.parse(localStorage.getItem("zetamath.account")))document.documentElement.setAttribute("data-known","")}catch(e){}`;
+
 export default function ZetamathRootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en">
+    // The script above adds an attribute, which React would otherwise warn about.
+    <html lang="en" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: FIRST }} />
+      </head>
       <body>{children}</body>
     </html>
   );

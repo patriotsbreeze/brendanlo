@@ -37,30 +37,104 @@ export class Refused extends Error {
 
 type As = "anon" | "server";
 
+/** The database, or something in front of it, answered with an error. */
+class Failed extends Error {
+  readonly status: number;
+  readonly code: string;
+  constructor(fn: string, status: number, code: string, message: string) {
+    super(`${fn}: ${status} ${code} ${message}`);
+    this.status = status;
+    this.code = code;
+  }
+}
+
+/** Asked twice, these do and answer the same as asked once: reads, saves that skip
+ * what is stored already, and deleting a session by its hash. */
+const SAFE = new Set(
+  [
+    ["whoami", "read", "answers", "save", "trader_read", "trader_save", "log_out", "keep_awake"],
+    ["owner_docs", "owner_doc", "owner_edits", "owner_marks", "owner_history"],
+    ["agents", "agent_whoami", "site_page", "site_pages"],
+  ]
+    .flat()
+    .map((name) => `zetamath_${name}`),
+);
+/** What a gateway says when it could not get an answer. Not 500: that is the SQL
+ * itself failing, or running too long, and would again. */
+const GATEWAY = new Set([502, 503, 504, 520, 521, 522, 523, 524]);
+/** Failures from before anything was run: no connection made, or the API having
+ * none of its own to the database, or not having read its functions yet. */
+const NEVER_RAN = new Set(["ECONNREFUSED", "ENOTFOUND", "EAI_AGAIN", "PGRST000", "PGRST002", "PGRST003"]);
+/** A connection lost on the way, ours to the API or the API's to the database
+ * (PGRST001), when what was asked for may have been done. */
+const DROPPED = new Set(["ECONNRESET", "UND_ERR_SOCKET", "PGRST001"]);
+/** Milliseconds before asking again. */
+const PAUSE = 150;
+
+/** The code of an error reply, or of what broke the connection. */
+function codeOf(e: unknown): string {
+  if (e instanceof Failed) return e.code;
+  const { cause } = e as { cause?: { code?: unknown } };
+  return typeof cause?.code === "string" ? cause.code : "";
+}
+
+function worthAnother(fn: string, e: unknown): boolean {
+  if (NEVER_RAN.has(codeOf(e))) return true;
+  if (SAFE.has(fn)) return !(e instanceof Failed) || GATEWAY.has(e.status);
+  // The first may have gone through, and then its session is a spare that nobody
+  // has the token to. Better than turning away the right password.
+  return fn === "zetamath_log_in" && DROPPED.has(codeOf(e));
+}
+
+async function once(at: string, key: string, fn: string, args: Record<string, unknown>): Promise<unknown> {
+  const res = await fetch(`${at}/rest/v1/rpc/${fn}`, {
+    method: "POST",
+    headers: { apikey: key, "Content-Type": "application/json" },
+    body: JSON.stringify(args),
+    cache: "no-store",
+    // Less each for the ones that get two tries whatever goes wrong.
+    signal: AbortSignal.timeout(SAFE.has(fn) ? 5000 : 8000),
+  });
+  if (!res.ok) {
+    // Not the details: they can quote what was sent, and that can be a password.
+    const why = (await res.json().catch(() => null)) as { code?: string; message?: string } | null;
+    throw new Failed(fn, res.status, why?.code ?? "", why?.message ?? "");
+  }
+  // Awaited here, so that a reply cut off halfway counts as a failed try.
+  return await res.json();
+}
+
+/** What the database says to someone with no login cookie, which needs no asking.
+ * So with it down they get the log-in form, not an error, and they are logged out
+ * either way. Visitors no longer help keep it awake (api/keep-awake) by this: the
+ * cron alone has to, and does. Made afresh each time, as a caller may change it. */
+const NOBODY: Record<string, () => unknown> = {
+  zetamath_whoami: () => ({ account: null }),
+  zetamath_read: () => ({ account: null, runs: [] }),
+  zetamath_trader_read: () => ({ account: null, attempts: [] }),
+};
+
 async function send(fn: string, args: Record<string, unknown>, as: As): Promise<unknown> {
+  const dev = process.env.NODE_ENV === "development";
+  // Before NOBODY: "accounts are off here" is not "you are logged out".
+  if (!remote && !dev) throw new Refused("no_database");
+  if (!args.p_token && Object.hasOwn(NOBODY, fn)) return NOBODY[fn]();
   if (remote) {
     const key = as === "server" ? ZETAMATH_DB_SECRET : remote.key;
     // Not set up here yet, which only Google sign-in needs.
     if (!key) throw new Refused("google_off");
-    const res = await fetch(`${remote.url}/rest/v1/rpc/${fn}`, {
-      method: "POST",
-      headers: { apikey: key, "Content-Type": "application/json" },
-      body: JSON.stringify(args),
-      cache: "no-store",
-      signal: AbortSignal.timeout(8000),
-    });
-    if (!res.ok) {
-      // Not the details: they can quote what was sent, and that can be a password.
-      const why = (await res.json().catch(() => null)) as { code?: string; message?: string } | null;
-      throw new Error(`${fn}: ${res.status} ${why?.code ?? ""} ${why?.message ?? ""}`);
+    try {
+      return await once(remote.url, key, fn, args);
+    } catch (e) {
+      if (!worthAnother(fn, e)) throw e;
+      const what = e instanceof Failed ? `${e.status} ${e.code}` : codeOf(e) || (e as Error).name;
+      console.warn(`zetamath: ${fn} failed (${what.trim()}), asking again`);
+      await new Promise((r) => setTimeout(r, PAUSE));
+      return once(remote.url, key, fn, args);
     }
-    return res.json();
   }
-  if (process.env.NODE_ENV === "development") {
-    const { callDev } = await import("./devdb");
-    return callDev(fn, args, as === "server" ? "service_role" : "anon");
-  }
-  throw new Refused("no_database");
+  const { callDev } = await import("./devdb");
+  return callDev(fn, args, as === "server" ? "service_role" : "anon");
 }
 
 async function answer<T>(name: string, args: Record<string, unknown>, as: As): Promise<T> {

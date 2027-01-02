@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type RefObject } from "react";
 import { flushSync } from "react-dom";
 import type { SpotShow } from "../_gl/types";
-import type { Report, Spots, Where } from "../_lib/spot";
+import { loadSpots, type Report, type Spots, type Where } from "../_lib/spot";
 import type { Wall } from "../_lib/street";
 import { useFacadeOpen } from "./Facade";
 import { useLock } from "./Index";
@@ -29,9 +29,10 @@ import sp from "./spot.module.css";
 
 type Cur = { w: Where; r: Report; n: number };
 
-// the check's code and the list's data load on the first check (or when
-// the button is pointed at or focused), not with the page
-const loadSpots = () => import("../_lib/spot").then((m) => m.loadSpots());
+// The list's data isn't loaded with the page but once the button is on
+// screen, so by a press it is usually in. A miss here says nothing: the
+// press asks again.
+const warm = () => void loadSpots().catch(() => {});
 
 // the app's report panel, StreetRuleReport.jsx:111-113 (caveatScopeMobileFood,
 // caveatCenterline, caveatNotOnlyRule), lowercased; the last one's pair of
@@ -49,6 +50,9 @@ export default function SpotCheck({ wall, maps }: { wall: Wall; maps: RefObject<
   const [shown, setShown] = useState(false);
   const [said, setSaid] = useState("");
   const [mh, setMh] = useState(0);
+  // a press is waiting for the list (a second one then changes nothing)
+  const [busy, setBusy] = useState(false);
+  const waiting = useRef(false);
   const gen = useRef(0);
   const stop = useRef(0);
   const btn = useRef<HTMLButtonElement>(null);
@@ -62,7 +66,21 @@ export default function SpotCheck({ wall, maps }: { wall: Wall; maps: RefObject<
    * scene, and show the card when the scene is done (or now). */
   const run = useCallback(
     async (pick: (s: Spots) => Where | null) => {
-      const s = await loadSpots();
+      if (waiting.current) return;
+      waiting.current = true;
+      setBusy(true);
+      const was = gen.current;
+      let s: Spots;
+      try {
+        s = await loadSpots();
+      } catch {
+        return; // the button works again; the next press asks again
+      } finally {
+        waiting.current = false;
+        setBusy(false);
+      }
+      // the video opened in the meantime
+      if (gen.current !== was) return;
       setSpots(s);
       const w = pick(s);
       if (!w) return;
@@ -146,11 +164,25 @@ export default function SpotCheck({ wall, maps }: { wall: Wall; maps: RefObject<
 
   // the video swaps the box out: the check goes with it
   useEffect(() => {
-    if (open && gen.current) {
+    if (open) {
       gen.current++;
       setCur(null);
       setShown(false);
     }
+  }, [open]);
+
+  // IntersectionObserver for the download, never a reveal: the button is on
+  // screen once sidewalk's stage is (a hidden stage's button never is)
+  useEffect(() => {
+    const b = btn.current;
+    if (!b) return;
+    const io = new IntersectionObserver((es) => {
+      if (!es.some((e) => e.isIntersecting)) return;
+      io.disconnect();
+      warm();
+    });
+    io.observe(b);
+    return () => io.disconnect();
   }, [open]);
 
   // A fresh scene (a lost context, a new engine) starts at the city: when
@@ -204,8 +236,9 @@ export default function SpotCheck({ wall, maps }: { wall: Wall; maps: RefObject<
           ref={btn}
           type="button"
           className={sp.next}
-          onPointerEnter={() => void loadSpots()}
-          onFocus={() => void loadSpots()}
+          aria-busy={busy || undefined}
+          onPointerDown={warm}
+          onFocus={warm}
           onClick={() =>
             run((s) => {
               const w = s.stops[stop.current % s.stops.length];

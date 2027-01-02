@@ -20,9 +20,13 @@ const onOppName = [{ type: "host" as const, value: OPP_HOST }];
 const oppPage = `:page(${OPP_PAGES.join("|")})`;
 // And the lists agents make: opp.brendanlo.dev/list/scholarships.
 
+// An empty module, for what a browser is sent and never runs: see turbopack below.
+const nothing = { browser: "./src/app/_none.js" };
+
 const nextConfig: NextConfig = {
   // So that z.localhost:3000 can load the dev server's scripts.
   allowedDevOrigins: ["*.localhost"],
+  poweredByHeader: false,
   async redirects() {
     // A zetamath page reached on a short name by its long address: the short
     // one, so there is one address for each page there. Temporary (307), so
@@ -55,10 +59,28 @@ const nextConfig: NextConfig = {
     ];
   },
   async headers() {
+    // These match the address as it was asked for, before the rewrites below, so the
+    // owner's pages are named at their short names too. Only those keep other sites
+    // from framing them: the public ones may be shown inside anything. 'self' because
+    // the viewer on /opportunities frames /opportunities/api/file.
+    const ownFrames = [{ key: "Content-Security-Policy", value: "frame-ancestors 'self'" }];
+
     // The page that lets an agent in must not be shown inside another site's, where
     // a press on "allow" could be tricked out of the owner. Its address holds the
     // agent's request, so other sites get only the origin: Google's button needs that.
+    // It is last because the last rule to set a header wins.
     return [
+      { source: "/:path*", headers: [{ key: "X-Content-Type-Options", value: "nosniff" }] },
+      { source: "/admin/:path*", headers: ownFrames },
+      { source: "/opportunities/:path*", headers: ownFrames },
+      { source: "/:path*", has: onAdminName, headers: ownFrames },
+      { source: "/:path*", has: onOppName, headers: ownFrames },
+      // /exp's clips and their posters, which were asked for again on every visit.
+      // A browser may hold one for days: give a replaced clip a new name.
+      {
+        source: "/exp/v/:file*",
+        headers: [{ key: "Cache-Control", value: "public, max-age=86400, stale-while-revalidate=604800" }],
+      },
       {
         source: "/connect",
         headers: [
@@ -77,6 +99,9 @@ const nextConfig: NextConfig = {
     // reads no query, and if it ever does, "host" is taken.
     return {
       beforeFiles: [
+        // Browsers ask for this when what they opened has no head to name its icon:
+        // a file, like the resume.
+        { source: "/favicon.ico", destination: "/icon.png" },
         // What Claude reads to find out how to sign in to /mcp.
         { source: "/.well-known/oauth-protected-resource", destination: "/mcp/oauth/resource" },
         { source: "/.well-known/oauth-protected-resource/mcp", destination: "/mcp/oauth/resource" },
@@ -97,7 +122,25 @@ const nextConfig: NextConfig = {
   // The in-process Postgres `next dev` uses for /zetamath. It loads a .wasm file
   // from its own folder, so it cannot be bundled.
   serverExternalPackages: ["@electric-sql/pglite"],
+  turbopack: {
+    // Parts of Next's server that its browser code asks for only when there is no
+    // window. Turbopack does not see that a browser always has one, and sent them to
+    // every page: 15 KB, never run. The names are exactly as Next writes them, and
+    // the server still gets the real ones. If an upgrade renames one, it matches
+    // nothing here and only the 15 KB comes back.
+    resolveAlias: {
+      "../../server/request/search-params": nothing,
+      "../../server/request/params": nothing,
+      "../../server/app-render/dynamic-rendering": nothing,
+      "../../server/app-render/work-unit-async-storage.external": nothing,
+      "./unstable-rethrow.server": nothing,
+    },
+  },
   experimental: {
+    // Styles in the page itself: the stylesheet was the only thing first paint waited
+    // for. Not together with prefetchInlining, which would put them in what every
+    // link fetches ahead. Does nothing in `next dev`.
+    inlineCss: true,
     // Every page has its own root layout, so there is no shared one for a 404 and
     // src/app/global-not-found.tsx renders unmatched URLs. See
     // node_modules/next/dist/docs/01-app/03-api-reference/03-file-conventions/not-found.md

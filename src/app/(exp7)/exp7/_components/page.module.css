@@ -1,0 +1,197 @@
+/* The words. */
+
+.intro {
+  margin-top: 1.3em;
+  max-width: 30em;
+}
+.me {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 22px;
+  margin-top: 0.8em;
+  font-weight: 700;
+}
+.me a {
+  display: inline-block;
+  padding: 7px 0;
+  text-underline-offset: 5px;
+  text-decoration-thickness: 2px;
+}
+
+.line {
+  font-size: clamp(1.3rem, 2.1vw, 2rem);
+  line-height: 1.2;
+  font-weight: 600;
+  max-width: 22em;
+  text-wrap: balance;
+  margin: 0.6em 0 1.5em;
+}
+.body {
+  display: grid;
+  gap: 32px clamp(28px, 4vw, 72px);
+}
+.words {
+  display: grid;
+  gap: 1em;
+  align-content: start;
+  max-width: 34em;
+  font-size: 1.125rem;
+}
+.show {
+  min-width: 0;
+}
+/* a drawing is one phone wide, so the words go beside it */
+@container (min-width: 720px) {
+  .body[data-draw="phone"] {
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: start;
+  }
+  .body[data-draw="wide"] {
+    grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+    align-items: start;
+  }
+}
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 24px;
+  font-weight: 700;
+}
+.links a {
+  display: inline-block;
+  padding: 8px 0;
+  text-underline-offset: 5px;
+  text-decoration-thickness: 2px;
+}
+/* room to spare: the links go beside the words */
+@container (min-width: 960px) {
+  .body:not([data-draw]) .words {
+    grid-template-columns: minmax(0, 32em) 1fr;
+    gap: 1em clamp(40px, 7vw, 120px);
+    max-width: none;
+  }
+  .body:not([data-draw]) .words > p {
+    grid-column: 1;
+  }
+  .body:not([data-draw]) .links {
+    grid-area: 1 / 2;
+    align-content: start;
+    max-width: 24em;
+  }
+  .body:not([data-draw]) .words > :last-child:not(.links, p) {
+    grid-column: 2;
+    grid-row: 2 / span 2;
+  }
+}
+.watch {
+  justify-self: start;
+  font: 400 1.25rem/1 var(--shrik);
+  color: var(--plum);
+  background: var(--pop);
+  border: 0;
+  padding: 0.75em 1em 0.62em;
+  border-radius: 10px 14px 10px 15px;
+  box-shadow: 0 5px 0 rgb(0 0 0 / 0.3);
+  cursor: pointer;
+}
+.watch:active {
+  transform: translateY(4px);
+  box-shadow: 0 1px 0 rgb(0 0 0 / 0.3);
+}
+.video {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border: 0;
+  border-radius: 8px;
+}
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+  gap: 40px 32px;
+  margin: 2.4em 0 4em;
+}
+.cards img,
+.blank {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 3 / 2;
+  object-fit: cover;
+  object-position: top;
+  background: #fff;
+  border: 8px solid #fff8ee;
+  box-shadow: 0 3px 0 #e2b9a6, 0 10px 22px rgb(140 40 70 / 0.22);
+}
+.blank {
+  display: grid;
+  place-items: center;
+  background: var(--blue);
+  color: var(--yellow);
+  font: 400 2.6rem/0.95 var(--shrik);
+  text-align: center;
+  padding: 0 12%;
+}
+.cards h3,
+.also h3 {
+  font-size: 1.6rem;
+  margin: 0.85em 0 0.35em;
+}
+.also {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
+  gap: 12px 32px;
+  margin: 1em 0 4em;
+}
+.also h3 {
+  font-size: 1.3rem;
+}
+.versions {
+  margin-top: 1.4em;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
+  gap: 2px 32px;
+}
+.versions a {
+  display: inline-block;
+  font-weight: 700;
+  padding: 8px 0;
+  text-underline-offset: 5px;
+}
+.cards ~ h2 {
+  font-size: clamp(2.2rem, 4vw, 3.6rem);
+}
+
+.take {
+  font: 400 clamp(1.5rem, 2.5vw, 2.4rem) / 1.12 var(--shrik);
+  text-wrap: pretty;
+}
+.why {
+  margin-top: 1em;
+  display: grid;
+  gap: 0.7em;
+  max-width: 36em;
+}
+
+@media (max-width: 820px), (max-aspect-ratio: 95/100) {
+  .intro {
+    font-size: 1rem;
+    line-height: 1.38;
+    margin-top: 0.9em;
+  }
+  .me {
+    font-size: 1rem;
+    gap: 0 18px;
+    margin-top: 0.3em;
+  }
+  .words {
+    font-size: 1.0625rem;
+  }
+}
+
+/* nothing to press without a script */
+@media (scripting: none) {
+  .watch {
+    display: none;
+  }
+}

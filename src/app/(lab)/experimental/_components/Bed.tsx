@@ -9,7 +9,8 @@ import type { UVMapper } from "./BedCanvas.tsx";
 import { useCapability, useReducedMotion } from "./capability.ts";
 import { Poster, POSTER_PAD } from "./Poster.tsx";
 import { lab, useLab, type Probe } from "./store.ts";
-import { picksOf, restingTensor } from "./views.ts";
+import { usePicks } from "./usePicks.ts";
+import { restingTensor } from "./views.ts";
 import styles from "./bed.module.css";
 
 // ssr:false has to live in a client file (lazy-loading.md); this keeps three
@@ -203,15 +204,16 @@ export function Bed({ bed, label, idle, previewIdle }: Props) {
     commit({ ...p, pressed: false });
   };
 
-  const state = useLab((s) => s);
-  const probe = state.probe[bed];
-  const readout = useMemo(() => {
-    const picks = picksOf(state);
-    const fallback = (picks.preview && previewIdle?.[picks.preview]) || (picks.swag && previewIdle?.swag) || idle;
-    if (!probe) return fallback;
-    const t = restingTensor(bed, cols, rows, picks);
-    return t.describe(cellAtUV(probe.u, probe.v, t.cols, t.rows)) || fallback;
-  }, [state, probe, bed, idle, previewIdle, cols, rows]);
+  const picks = usePicks(bed);
+  // the probed cell, -1 for none: moves inside one cell change nothing here
+  const cell = useLab((s) => {
+    const p = s.probe[bed];
+    return p ? cellAtUV(p.u, p.v, cols, rows) : -1;
+  });
+  const probing = cell >= 0;
+  const tensor = useMemo(() => (probing ? restingTensor(bed, cols, rows, picks) : null), [probing, bed, cols, rows, picks]);
+  const fallback = (picks.preview && previewIdle?.[picks.preview]) || (picks.swag && previewIdle?.swag) || idle;
+  const readout = tensor?.describe(cell) || fallback;
 
   return (
     <div className={styles.bed}>
@@ -236,7 +238,7 @@ export function Bed({ bed, label, idle, previewIdle }: Props) {
         onBlur={release}
         onClick={onClick}
       >
-        <Poster bed={bed} />
+        <Poster bed={bed} picks={picks} frozen={live} />
         {cap?.ok && near && !lost ? (
           <BedCanvas
             bed={bed}

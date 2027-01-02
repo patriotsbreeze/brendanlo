@@ -1,7 +1,8 @@
 "use client";
 
+import { memo } from "react";
 import type { Op } from "../_lib/problems";
-import { ENOUGH, keptAnswers, missRate, weakSpots, type Spot, type Stats } from "../_lib/stats";
+import { ENOUGH, keptAnswers, missRate, type Spot, type Stats } from "../_lib/stats";
 import { TRICKS } from "../_lib/tricks";
 import { opWord, pct, secs } from "./statsKit";
 import { ZLink } from "./ZLink";
@@ -16,7 +17,16 @@ const tenths = (ms: number) => (ms / 1000).toFixed(1);
 
 /** The kinds of problem that hold you up most in this period, worst first,
  * each with what it costs you and where to start on it. */
-export function WeakSpots({ stats, onPick }: { stats: Stats; onPick: (op: Op) => void }) {
+export const WeakSpots = memo(function WeakSpots({
+  stats,
+  spots,
+  onPick,
+}: {
+  stats: Stats;
+  /** weakSpots(stats) */
+  spots: readonly Spot[];
+  onPick: (op: Op) => void;
+}) {
   const kept = keptAnswers(stats);
 
   if (stats.detailed === 0) {
@@ -47,7 +57,6 @@ export function WeakSpots({ stats, onPick }: { stats: Stats; onPick: (op: Op) =>
     );
   }
 
-  const spots = weakSpots(stats);
   if (spots.length === 0) {
     return (
       <p>nothing stands out: no kind of problem is clearly slower than the rest of its operation.</p>
@@ -77,7 +86,7 @@ export function WeakSpots({ stats, onPick }: { stats: Stats; onPick: (op: Op) =>
       </ol>
     </>
   );
-}
+});
 
 function WeakSpot({ spot, top, onPick }: { spot: Spot; top: number; onPick: (op: Op) => void }) {
   const { kind, mean, base, cost } = spot;

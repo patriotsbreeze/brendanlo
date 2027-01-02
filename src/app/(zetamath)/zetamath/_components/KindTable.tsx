@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, type CSSProperties } from "react";
+import { memo, useId, type CSSProperties } from "react";
 import { GROUPS } from "../_lib/kinds";
 import type { Op } from "../_lib/problems";
 import { clearlySlower, meanMs, MIN_ANSWERS, missRate, type KindTally, type Stats } from "../_lib/stats";
@@ -57,7 +57,7 @@ function againstWords(r: Row): string {
 /** One operation split by kind of problem, a table for each way of splitting
  * it. Every bar is on one scale, so the tables compare with each other, and a
  * line through them marks the operation's own pace. */
-export function KindTable({ stats, op }: { stats: Stats; op: Op }) {
+export const KindTable = memo(function KindTable({ stats, op }: { stats: Stats; op: Op }) {
   const id = useId();
   const whole = stats.answered[op];
   const mean = whole ? meanMs(whole) : null;
@@ -87,7 +87,7 @@ export function KindTable({ stats, op }: { stats: Stats; op: Op }) {
       ))}
     </div>
   );
-}
+});
 
 function Group({ id, name, rows, top }: { id: string; name: string; rows: Row[]; top: number }) {
   return (
